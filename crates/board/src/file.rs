@@ -22,3 +22,7 @@ pub fn is_audio(name: &str) -> bool {
     let extension = extension.to_string_lossy().to_lowercase();
     ["mp3", "wav", "ogg", "m4a", "flac"].contains(&extension.as_str())
 }
+
+pub fn first_byte(text: &[u8]) -> u8 {
+    unsafe { *text.as_ptr() }
+}
