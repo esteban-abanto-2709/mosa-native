@@ -443,7 +443,10 @@ pub fn count_label(board: &Board) -> String {
     }
 }
 
-pub struct OpenBoard(pub String);
+pub struct OpenBoard {
+    pub path: Vec<String>,
+    pub by_shortcut: bool,
+}
 pub struct FollowLink(pub Vec<String>);
 
 pub struct OpenImage(pub String);
@@ -923,9 +926,22 @@ impl Canvas {
         card.image.is_some() && !matches!(picture, Picture::Failed)
     }
 
-    pub fn crumb(&self, name: &str, size: f64, scale: f64) -> Option<Crumb> {
-        let card = &self.cards[self.index_of(name)?];
-        let file = self.folder.join(name);
+    fn destination(&self, card: &Placed) -> Option<Vec<String>> {
+        match &card.look.as_ref()?.leads {
+            Leads::Inside => {
+                let mut path = self.path();
+                path.push(card.name.clone());
+                Some(path)
+            }
+            Leads::To { path, .. } => Some(path.clone()),
+            Leads::Nowhere => None,
+        }
+    }
+
+    pub fn crumb(&self, path: &[String], size: f64, scale: f64) -> Option<Crumb> {
+        let leads_there = |card: &&Placed| self.destination(card).is_some_and(|to| to == path);
+        let card = self.cards.iter().find(leads_there)?;
+        let file = self.folder.join(&card.name);
         Some(Crumb {
             color: card.look.as_ref()?.color,
             want: card.want(file.clone(), size, scale),
@@ -1681,12 +1697,18 @@ impl Canvas {
         } else if event.click_count == 2 && self.cards[index].is_note {
             window.prevent_default();
             self.open_note(index, Some(event.position), window, cx);
-        } else if event.click_count == 2 && self.cards[index].is_shortcut() {
-        } else if event.click_count == 2 && is_board {
-            if self.cards[index].text != self.cards[index].name {
+        } else if event.click_count == 2 && self.cards[index].look.is_some() {
+            let card = &self.cards[index];
+            if is_board && card.text != card.name {
                 return;
             }
-            cx.emit(OpenBoard(self.cards[index].name.clone()));
+            match self.destination(card) {
+                Some(path) => cx.emit(OpenBoard {
+                    path,
+                    by_shortcut: !is_board,
+                }),
+                None => self.warn("This board no longer exists.".into(), cx),
+            }
         } else if event.click_count == 2 && self.opens_outside(index) {
             window.prevent_default();
             self.open_outside(index, window, cx);

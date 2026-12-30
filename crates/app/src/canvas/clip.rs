@@ -322,21 +322,42 @@ impl Canvas {
         for line in &grabbed.lines {
             self.show_line(None, Some(line));
         }
-        let mut to = self.path();
-        to.push(board);
-        self.send_to_board(names, to, window, cx);
+        let card = self.index_of(&board).map(|index| &self.cards[index]);
+        if let Some(to) = card.and_then(|card| self.destination(card)) {
+            self.send_to_board(names, to, window, cx);
+        }
+    }
+
+    pub(super) fn takes_cards<'a>(
+        &self,
+        board: &Placed,
+        cards: impl IntoIterator<Item = &'a str>,
+    ) -> bool {
+        let here = self.path();
+        let Some(to) = self.destination(board).filter(|to| *to != here) else {
+            return false;
+        };
+        let next = to.strip_prefix(&here[..]).and_then(|inside| inside.first());
+        !cards
+            .into_iter()
+            .any(|card| Some(card) == next.map(String::as_str))
     }
 
     pub(super) fn boards_to_go(&self) -> Vec<(String, Vec<String>)> {
         let mut parent = self.path();
         let parent = parent.pop().map(|_| ("Parent board".into(), parent));
-        let is_free = |card: &&Placed| card.is_board() && !self.selected.contains(&card.name);
-        let boards = self.cards.iter().filter(is_free).map(|card| {
-            let mut path = self.path();
-            path.push(card.name.clone());
-            (card.name.clone(), path)
-        });
-        parent.into_iter().chain(boards).collect()
+        let mut boards = Vec::from_iter(parent);
+        let (inside, shortcuts): (Vec<_>, _) = { self.cards.iter() }.partition(|it| it.is_board());
+        for card in inside.into_iter().chain::<Vec<_>>(shortcuts) {
+            let selected = self.selected.iter().map(String::as_str);
+            let is_free = !self.selected.contains(&card.name) && self.takes_cards(card, selected);
+            if let Some(to) = self.destination(card).filter(|_| is_free)
+                && !boards.iter().any(|(_, path)| *path == to)
+            {
+                boards.push((card.text.clone(), to));
+            }
+        }
+        boards
     }
 
     pub(super) fn send_selected(

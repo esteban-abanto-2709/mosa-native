@@ -32,6 +32,7 @@ mod tag_panel;
 mod tags;
 mod theme;
 mod toolbar;
+mod trail;
 mod trash;
 mod view_menu;
 mod viewed;

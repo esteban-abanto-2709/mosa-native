@@ -262,10 +262,12 @@ impl Canvas {
             }
         };
         match self.layers().into_iter().rev().find(is_over)? {
-            Layer::Card(index) if self.cards[index].is_board() => {
-                Some(self.cards[index].name.clone())
+            Layer::Card(index) => {
+                let dragged = grabbed.spots.iter().map(|(at, _)| &*self.cards[*at].name);
+                let card = &self.cards[index];
+                self.takes_cards(card, dragged).then(|| card.name.clone())
             }
-            _ => None,
+            Layer::Column(_) => None,
         }
     }
 
