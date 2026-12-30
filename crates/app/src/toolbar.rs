@@ -128,6 +128,7 @@ pub enum CardAction {
     ConvertToHeading,
     ConvertToNote,
     CreateShortcut,
+    CreateSynced,
     FindOriginal,
 }
 
@@ -138,6 +139,7 @@ impl CardAction {
             CardAction::ConvertToHeading => "Convert to Heading",
             CardAction::ConvertToNote => "Convert to Note",
             CardAction::CreateShortcut => "Create a Shortcut to This Board",
+            CardAction::CreateSynced => "Create Synced Copy",
             CardAction::FindOriginal => "Find Original Board",
         }
     }
@@ -148,6 +150,7 @@ impl CardAction {
             CardAction::ConvertToHeading => "icons/heading.svg",
             CardAction::ConvertToNote => "icons/sticky-note.svg",
             CardAction::CreateShortcut => "icons/square-arrow-out-up-right.svg",
+            CardAction::CreateSynced => "icons/copy.svg",
             CardAction::FindOriginal => "icons/locate-fixed.svg",
         }
     }
@@ -179,6 +182,7 @@ pub struct CardTools {
     pub can_restack: bool,
     pub takes_color: bool,
     pub action: Option<CardAction>,
+    pub can_sync: bool,
     pub color: Option<u32>,
     pub board_icon: Option<Glyph>,
     pub has_only_images: bool,
@@ -449,8 +453,10 @@ pub fn card_menu(
     } else {
         ("Lock Position", "icons/lock.svg")
     };
-    let action = tools.action.map(|action| {
-        let on_event = on_event.clone();
+    let sync = tools.can_sync.then_some(CardAction::CreateSynced);
+    let act = on_event.clone();
+    let actions = tools.action.into_iter().chain(sync).map(move |action| {
+        let on_event = act.clone();
         let click = move |window: &mut Window, cx: &mut App| {
             on_event(ToolEvent::Act(action), window, cx);
         };
@@ -477,7 +483,7 @@ pub fn card_menu(
         .aria_label("More options")
         .min_w(px(224.))
         .p(px(8.))
-        .children(action)
+        .children(actions)
         .children(layers.into_iter().flatten())
         .child(menu_item(label, icon, click, cx));
     Some(menu)

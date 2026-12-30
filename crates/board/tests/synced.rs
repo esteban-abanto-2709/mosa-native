@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use board::{Card, Content, Error, Place, Shift, Source, Style, change_board, open};
+use board::{
+    Card, Content, Error, Parcel, Place, Shift, Source, Style, change_board, copy_cards,
+    create_synced, open,
+};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -168,4 +171,69 @@ fn a_look_that_changed_outside_leaves_both_boards_alone() {
     let result = change_board(dir.path(), &[], &[shift], &[], &[]);
     assert!(matches!(result, Err(Error::Moved(name)) if name == "Ana.synced"));
     assert_eq!(read("board.json"), HOME);
+}
+
+#[test]
+fn a_copy_of_a_copy_leads_to_the_note() {
+    let dir = project(&[("Cast/Ana.md", "Ana"), ("Cast/board.json", CAST)]);
+    let cast = ["Cast".to_string()];
+    let copy = create_synced(dir.path(), &cast, "Ana.md", 21, 22).unwrap();
+    assert_eq!((&*copy.name, copy.color), ("Ana 2.synced", Some(0x112233)));
+    assert_eq!((copy.position, copy.comment), (Some((21.0, 22.0)), None));
+    let other = create_synced(dir.path(), &cast, &copy.name, 41, 42).unwrap();
+    assert_eq!(other.name, "Ana 3.synced");
+    let text = fs::read_to_string(dir.path().join("Cast/Ana 3.synced")).unwrap();
+    assert_eq!(text, "Note=Cast/Ana.md\n");
+    assert_eq!(
+        layout(&dir, "Cast/board.json")["cards"][2],
+        json!({ "name": "Ana 3.synced", "x": 41, "y": 42 })
+    );
+    for name in ["Gone.md", "board.json"] {
+        let result = create_synced(dir.path(), &cast, name, 0, 0);
+        assert!(matches!(result, Err(Error::Gone(gone)) if gone == name));
+    }
+}
+
+#[test]
+fn only_a_note_that_has_copies_is_duplicated_as_another() {
+    let dir = project(&[
+        ("Cast/Ana.md", "Ana"),
+        ("Cast/board.json", CAST),
+        ("Bo.md", "Bo"),
+    ]);
+    let copy = |path: &str, name: &str| {
+        let path: Vec<_> = path.split_terminator('/').map(String::from).collect();
+        let cards = vec![(name.to_string(), Some((7, 8)))];
+        let parcel = Parcel {
+            path,
+            cards,
+            lines: Vec::new(),
+        };
+        copy_cards(dir.path(), &parcel, &[])
+            .unwrap()
+            .cards
+            .remove(0)
+    };
+    assert_eq!(copy("Cast", "Ana.md"), "Ana.md");
+    create_synced(dir.path(), &[], "Bo.md", 0, 0).unwrap();
+    assert_eq!(copy("", "Bo.md"), "Bo 3.synced");
+    assert_eq!(copy("", "Bo 2.synced"), "Bo 4.synced");
+    for name in ["Bo 3.synced", "Bo 4.synced"] {
+        let text = fs::read_to_string(dir.path().join(name)).unwrap();
+        assert_eq!(text, "Note=Bo.md\n", "{name}");
+    }
+
+    create_synced(dir.path(), &["Cast".into()], "Ana.md", 0, 0).unwrap();
+    let name = copy("Cast", "Ana.md");
+    let cards = layout(&dir, "board.json")["cards"].clone();
+    let entry = cards
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|it| it["name"] == *name);
+    let expected = json!({ "name": name, "x": 7, "y": 8, "comment": "Hers", "locked": true });
+    assert_eq!(entry, Some(&expected));
+
+    assert_eq!(copy("", "Cast"), "Cast 2");
+    assert!(dir.path().join("Cast 2/Ana.md").exists());
 }

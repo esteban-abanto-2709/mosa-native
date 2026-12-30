@@ -5,8 +5,10 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use crate::create::names_in;
+pub(crate) use crate::references::pointer;
 use crate::references::{Copy, find_copies, follow, inside, read_copy, write_copy};
 use crate::shortcut::real_path;
+use crate::transfer::split_number;
 use crate::trash::{board_dir, find_in_trash, is_plain, rename_entry};
 use crate::{
     Card, ColumnChange, Content, Error, Layout, LineChange, Place, Shift, entry_name, normalized,
@@ -76,13 +78,34 @@ pub(crate) fn dress(root: &Path, file: &Path, copy: Card) -> Card {
 }
 
 pub(crate) fn find_original(root: &Path, file: &Path) -> Option<(Vec<String>, String)> {
-    let target = read_copy(file).ok()?;
-    if !is_note(root, &target) {
-        return None;
-    }
-    let mut path = real_path(root, &target).unwrap_or(target);
+    let mut path = real_note(root, &read_copy(file).ok()?)?;
     let name = path.pop()?;
     Some((path, name))
+}
+
+fn real_note(root: &Path, target: &[String]) -> Option<Vec<String>> {
+    let real = || real_path(root, target).unwrap_or_else(|| target.to_vec());
+    is_note(root, target).then(real)
+}
+
+pub(crate) fn noted(root: &Path, target: &[String]) -> Option<Vec<String>> {
+    let real = real_note(root, target)?;
+    Some(real.iter().map(|name| normalized(name)).collect())
+}
+
+pub(crate) fn note_of(root: &Path, path: &[String], name: &str) -> Option<Vec<String>> {
+    let target = if is_synced(name) {
+        read_copy(&board_dir(root, path).join(name)).ok()?
+    } else {
+        [path, &[name.to_string()]].concat()
+    };
+    noted(root, &target)
+}
+
+pub(crate) fn free_copy(dir: &Path, note: &[String]) -> Result<String, Error> {
+    let name = note.last().map_or("", String::as_str);
+    let stem = split_number(stem(name)).map_or(stem(name), |(stem, _)| stem);
+    free_stem(&names_in(dir)?, stem, EXTENSION)
 }
 
 pub fn change_board(
@@ -299,7 +322,14 @@ pub(crate) fn take_look(card: &mut Map<String, Value>) -> Map<String, Value> {
 fn free_note(dir: &Path, own: &str, extension: &str) -> Result<String, Error> {
     let mut taken = names_in(dir)?;
     taken.remove(&own.to_lowercase());
-    let stem = own.rfind('.').map_or(own, |dot| &own[..dot]);
+    free_stem(&taken, stem(own), extension)
+}
+
+fn stem(name: &str) -> &str {
+    name.rfind('.').map_or(name, |dot| &name[..dot])
+}
+
+fn free_stem(taken: &HashSet<String>, stem: &str, extension: &str) -> Result<String, Error> {
     let is_free = |stem: &String| {
         let mut names = [NOTE, EXTENSION].into_iter();
         names.all(|extension| !taken.contains(&format!("{stem}{extension}").to_lowercase()))

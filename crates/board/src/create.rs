@@ -9,7 +9,7 @@ use crate::references::follow;
 use crate::trash::board_dir;
 use crate::{
     Board, Card, Content, Error, IGNORED, Layout, Place, Shift, Style, link, normalized, read_note,
-    replace, shortcut, temporary_beside, write_color,
+    replace, shortcut, synced, temporary_beside, write_color,
 };
 
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
@@ -167,6 +167,21 @@ pub fn create_shortcut(
     let text = format!("Board={}\n", target.join("/"));
     let (dir, name) = (board_dir(root, path), name + shortcut::EXTENSION);
     add_file(root, &dir, &name, x, y, |to| fs::write(to, text))
+}
+
+pub fn create_synced(
+    root: &Path,
+    path: &[String],
+    name: &str,
+    x: i64,
+    y: i64,
+) -> Result<Card, Error> {
+    let dir = board_dir(root, path);
+    let target = synced::note_of(root, path, name).ok_or_else(|| Error::Gone(name.into()))?;
+    let name = synced::free_copy(&dir, &target)?;
+    add_file(root, &dir, &name, x, y, |to| {
+        fs::write(to, synced::pointer(&target))
+    })
 }
 
 fn add_file(

@@ -105,6 +105,7 @@ const ARROW: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2
 const LINE_HALF: f64 = 60.0;
 const LINE_DRAFT: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M0 120 114 6" stroke="#000" stroke-width="2"/><path d="M120 0 116 11 109 4z"/></svg>"##;
 const SHORTCUT_OFFSET: (f64, f64) = (60.0, 50.0);
+const SYNCED_OFFSET: f64 = 20.0;
 const SAME_HEIGHT: f64 = 0.01;
 const VIEW_MARGIN: f64 = 200.0;
 const FRAMES: usize = 5;
@@ -274,6 +275,10 @@ impl Placed {
     fn wear(&mut self, place: &Place) {
         self.place.wear(place);
         self.fit();
+    }
+
+    fn is_synced(&self) -> bool {
+        self.is_lost || self.source.is_some()
     }
 
     fn takes_tags(&self) -> bool {
@@ -963,7 +968,7 @@ impl Canvas {
     }
 
     pub fn shows_other_boards(&self) -> bool {
-        let is_other = |card: &Placed| card.is_shortcut() || card.is_lost || card.source.is_some();
+        let is_other = |card: &Placed| card.is_shortcut() || card.is_synced();
         self.cards.iter().any(is_other)
     }
 
@@ -1043,6 +1048,7 @@ impl Canvas {
             can_restack: self.can_restack(),
             takes_color,
             action,
+            can_sync: self.can_sync(),
             color: color.filter(|_| is_same),
             board_icon,
             has_only_images: self.selected_columns.is_empty()
@@ -1170,12 +1176,13 @@ impl Canvas {
     }
 
     pub fn act(&mut self, action: CardAction, window: &mut Window, cx: &mut Context<Self>) {
-        if self.card_action() != Some(action) {
+        if action != CardAction::CreateSynced && self.card_action() != Some(action) {
             return;
         }
         let style = match action {
             CardAction::ConvertToBoard => return self.convert_chosen_column(window, cx),
             CardAction::CreateShortcut => return self.create_shortcut(window, cx),
+            CardAction::CreateSynced => return self.create_synced(window, cx),
             CardAction::FindOriginal => return self.find_original(cx),
             CardAction::ConvertToHeading => Some(Style::Heading),
             CardAction::ConvertToNote => None,
@@ -1197,6 +1204,29 @@ impl Canvas {
         let y = (spot.y + SHORTCUT_OFFSET.1).round() as i64;
         let (root, path) = (self.root.clone(), self.path());
         let work = move || board::create_shortcut(&root, &path, &to, x, y);
+        self.add_card(work, window, cx);
+    }
+
+    fn can_sync(&self) -> bool {
+        let mut cards = self.selected_cards();
+        let is_note = cards.next().is_some_and(|card| card.is_note);
+        is_note && cards.next().is_none() && self.selected_columns.is_empty()
+    }
+
+    fn create_synced(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.settle_down(window, cx);
+        if !self.can_sync() {
+            return;
+        }
+        let Some(card) = self.selected_cards().next() else {
+            return;
+        };
+        let (name, spot) = (card.name.clone(), card.spot);
+        self.waits_for_new = true;
+        let x = (spot.x + SYNCED_OFFSET).round() as i64;
+        let y = (spot.y + SYNCED_OFFSET).round() as i64;
+        let (root, path) = (self.root.clone(), self.path());
+        let work = move || board::create_synced(&root, &path, &name, x, y);
         self.add_card(work, window, cx);
     }
 
@@ -1510,7 +1540,9 @@ impl Canvas {
         self.cards.push(Placed::new(card));
         if mem::take(&mut self.waits_for_new) {
             self.select_only(index);
-            if self.cards[index].is_swatch() {
+            if self.cards[index].source.is_some() {
+                self.focus(window, cx);
+            } else if self.cards[index].is_swatch() {
                 self.focus(window, cx);
                 cx.emit(OpenSwatch(self.cards[index].name.clone()));
             } else if self.cards[index].is_note {
@@ -2001,6 +2033,9 @@ impl Canvas {
         cx: &mut Context<Self>,
     ) {
         self.history.finish(way, step);
+        if self.cards.iter().any(Placed::is_synced) {
+            cx.emit(Released);
+        }
         while let Some(way) = self.history.next() {
             self.travel(way, window, cx);
         }
@@ -2505,6 +2540,7 @@ impl Canvas {
                     columns,
                     lines: deleted,
                 }));
+                cx.emit(Released);
                 this.finish(Some(way), step, window, cx);
             });
         };

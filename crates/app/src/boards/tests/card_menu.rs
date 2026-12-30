@@ -82,6 +82,7 @@ fn each_selection_shows_only_its_actions(cx: &mut TestAppContext) {
         "Cut",
         "Copy",
         "Duplicate",
+        "Create Synced Copy",
         "Move to Board",
         "Move to Trash",
         "Bring to Front",
@@ -253,7 +254,7 @@ fn cards_go_to_the_parent_board_with_the_keys(cx: &mut TestAppContext) {
     let (dir, boards, cx) = open(cx);
     enter(&boards, "Menu", cx);
     open_on(&boards, "Drinks.md", cx);
-    keys("down down down down right", cx);
+    keys("down down down down down right", cx);
     assert!(actions(cx).contains(&"Parent board".into()));
     keys("enter", cx);
     assert!(!is_open(cx));

@@ -197,3 +197,75 @@ fn a_copy_moves_alone_and_colors_its_note_in_another_board(cx: &mut TestAppConte
     keys("secondary-z", cx);
     assert_eq!(layout(&dir), was);
 }
+
+fn chosen(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Vec<String> {
+    settle(cx);
+    let [cards, ..] = selected(boards, cx);
+    cards
+}
+
+#[gpui_kit::test]
+fn a_copy_is_created_from_both_menus_and_undone_at_once(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    let (before, at) = (layout(&dir), spot(&boards, NOTE, cx));
+    let twin = "Guest list 2.synced";
+    select(&boards, &[NOTE], cx);
+    use_tool("More options", cx);
+    press("Create Synced Copy", cx);
+    assert_eq!(chosen(&boards, cx), [twin]);
+    assert_eq!(spot(&boards, twin, cx), (at.0 + 20.0, at.1 + 20.0));
+    assert_eq!(read(&dir, twin), "Note=Guest list.md\n");
+    let ((text, place), (copy, other)) = (note(&boards, NOTE, cx), note(&boards, twin, cx));
+    assert_eq!((text, place.tags), (copy, other.tags));
+    keys("secondary-z", cx);
+    assert!(!dir.path().join(twin).exists());
+    assert_eq!(layout(&dir), before);
+    keys("secondary-y", cx);
+    assert_eq!(read(&dir, twin), "Note=Guest list.md\n");
+
+    select(&boards, &[NOTE], cx);
+    keys("secondary-d", cx);
+    assert_eq!(chosen(&boards, cx), ["Guest list 3.synced"]);
+    keys("secondary-z", cx);
+    assert!(!dir.path().join("Guest list 3.synced").exists());
+
+    select(&boards, &[NOTE, twin], cx);
+    use_tool("More options", cx);
+    assert!(!has_tool("Create Synced Copy", cx));
+    cx.simulate_keystrokes("escape");
+    select(&boards, &["Lantern.svg"], cx);
+    use_tool("More options", cx);
+    assert!(!has_tool("Create Synced Copy", cx));
+}
+
+#[gpui_kit::test]
+fn a_deleted_note_stays_in_its_copy_and_is_synced_again_when_undone(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    let (text, before) = (read(&dir, NOTE), names(&boards, cx));
+    select(&boards, &[NOTE], cx);
+    use_tool("More options", cx);
+    press("Create Synced Copy", cx);
+    let twin = "Guest list 2.synced";
+    select(&boards, &[NOTE], cx);
+    keys("delete", cx);
+    wait(cx);
+    let own = "Guest list 2.md";
+    let left = names(&boards, cx);
+    assert_eq!(left.len(), before.len(), "{left:?}");
+    assert!(left.contains(&own.into()));
+    enter(&boards, own, cx);
+    cx.simulate_input("still ");
+    keys("escape", cx);
+    let typed = read(&dir, own);
+    assert!(typed.contains("still ") && typed.len() == text.len() + 6);
+    keys("secondary-z", cx);
+    wait(cx);
+    assert_eq!(
+        (read(&dir, NOTE), read(&dir, twin)),
+        (typed, "Note=Guest list.md\n".into())
+    );
+    assert_eq!(note(&boards, NOTE, cx).0, note(&boards, twin, cx).0);
+    keys("secondary-z", cx);
+    wait(cx);
+    assert_eq!(names(&boards, cx), before);
+}
