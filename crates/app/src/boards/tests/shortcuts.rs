@@ -223,3 +223,11 @@ fn a_shortcut_follows_its_board_while_it_is_shown(cx: &mut TestAppContext) {
     fs::write(&layout, home.replace("#7fc8a9", "#112233")).unwrap();
     until("the new color", cx, |cx| color(cx) == 0x112233);
 }
+
+#[gpui_kit::test]
+fn a_shortcut_that_is_searched_is_selected_in_its_board(cx: &mut TestAppContext) {
+    let (_dir, boards, cx) = crew(cx);
+    search_and_enter("gone", cx);
+    assert_eq!(path(&boards, cx), "Characters");
+    assert_eq!(chosen(&boards, cx), ["Lost.shortcut"]);
+}

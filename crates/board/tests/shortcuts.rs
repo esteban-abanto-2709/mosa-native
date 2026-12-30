@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::Path;
 
+use board::search::{Group, Kind, Place, Texts};
 use board::{Content, Original, Shortcut, create_shortcut, open, read_trash, trash};
 use tempfile::TempDir;
 
@@ -99,4 +100,25 @@ fn a_shortcut_is_created_beside_others_with_the_same_name() {
     let cards = open(dir.path(), &["Crew".into()]).unwrap().cards;
     assert!(cards.contains(&second));
     assert!(make(&[]).is_err() && make(&["Gone".into()]).is_err());
+}
+
+#[test]
+fn a_shortcut_is_found_by_the_name_of_its_board() {
+    let dir = project("Board=Menu/Hot\n");
+    let layout =
+        r#"{ "cards": [{ "name": "Way.shortcut", "tags": ["Later"], "comment": "Ask" }] }"#;
+    fs::write(dir.path().join("Crew/board.json"), layout).unwrap();
+    let texts = Texts::read(dir.path());
+    let found = |groups: Vec<Group>| {
+        let crew = groups.into_iter().find(|it| it.about.path == ["Crew"]);
+        let Group { about, hits } = crew.unwrap();
+        assert_eq!((about.boards, about.cards), (1, 0));
+        let place = Place::Card("Way.shortcut".into());
+        assert_eq!((hits[0].kind, &hits[0].place), (Kind::Shortcut, &place));
+        hits[0].label.text.clone()
+    };
+    assert_eq!(found(texts.search("hot")), "Hot");
+    assert_eq!(found(texts.tagged("later")), "Hot");
+    assert_eq!(found(texts.commented("ask")), "Hot");
+    assert!(texts.search("way").is_empty());
 }
