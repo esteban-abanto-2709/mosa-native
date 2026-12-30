@@ -74,9 +74,26 @@ like the board, with an arrow, and a double click opens the original.
 - Its name, icon, color, cover and cards are those of the original: change them there. Deleting the
   shortcut does not delete the board.
 
-A `.synced` file, made by Mosa, is a copy of a note that shares its text, with a line
-`Note=Characters/Ana.md`: its path from the project folder. Here it is drawn as a file. To change the
-text, edit the note it names.
+**Synced copies of a note** show the same note in more than one place, such as a rule that several
+boards need to have in view. Use one when the text must stay the same everywhere. If each place will
+tell it in its own way, write another note. To lead to a whole board, use a shortcut.
+
+- It is a file on the board where it is seen, such as `Scenes/Ana.synced`, with one line: the path of
+  the note from the project folder, with the exact names.
+
+  ```
+  Note=Characters/Ana.md
+  ```
+
+- It goes in `board.json` like any card, by its full name and with its own `x` and `y`:
+  `"name": "Ana.synced"`.
+- The path leads to a `.md` file, never to another `.synced`. If that note does not exist, the card
+  says "Note not found".
+- The text exists only once, in the note it names. To change it, edit that `.md`: every copy shows it.
+- `color`, `style`, `tags`, `w` and `h` are also those of the note: write them in the entry of the
+  note, in its own board. In the entry of the copy they do nothing.
+- Its position, `comment` and `locked` are its own.
+- Links in the text start from the folder of the note, not from the one of the copy.
 
 ## `board.json`
 
@@ -210,7 +227,7 @@ Work out the sizes before you write the positions:
   and between paragraphs, headings, lists and other blocks 8 more, which already counts the blank
   line. Between the items of a list, 10 more. With a width of 300 a line fits about 36 letters, and
   a longer one takes two or more: `ceil(letters / 36)`. For other widths, `(w - 24) / 7.5` letters.
-  Each level of a list takes 27 of width.
+  Each level of a list takes 27 of width. A synced copy has the size of its note.
 - **Inside a note:** a row of a table is 16 plus 20 for each line of its tallest cell, and the
   columns share the width by the length of their text. A callout and a code block add 16. A divider is 1, with 16 above and
   below.
