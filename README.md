@@ -132,6 +132,7 @@ On a board:
 | Click a selected column's title  | Edits it                                    |
 | Click the corner of a column     | Collapses it to its title, or expands it    |
 | `Delete` on a selected column    | Sends it and its cards to the trash         |
+| Select a column, click the dots  | Turns it into a board with its cards        |
 | Drag the dot of a selected card  | Draws a line to where it is dropped         |
 | Click a line                     | Selects it, with its tools at the left      |
 | Drag a line                      | Moves it with its cards                     |
@@ -296,6 +297,10 @@ on its layer.
 **Lock Position**, behind the dots, keeps the selected cards and columns from being moved or resized by
 mistake. A small padlock shows which ones are locked. They can still be edited, and a locked card inside a
 column moves with it.
+
+When a column grows too much, **Convert to Board**, behind the dots, puts a board in its place, with its title,
+its color and the lines that reached it. Its cards wait in the Unsorted tray of the new board, in the same order.
+If another program adds something to that board before you undo, the board stays above the column.
 
 PNG, JPG, WebP, SVG and GIF files show as images, and GIFs play while they are in view. Adding a
 file copies it into the folder of the board, with its own name or `photo 2.png` if that name is
