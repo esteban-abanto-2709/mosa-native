@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use board::{Content, Original, Shortcut, open, read_trash, trash};
+use board::{Content, Original, Shortcut, create_shortcut, open, read_trash, trash};
 use tempfile::TempDir;
 
 const HOME: &str =
@@ -83,4 +83,20 @@ fn a_shortcut_in_the_trash_still_shows_its_board() {
     };
     assert_eq!(shortcut.name, "Hot");
     assert_eq!(shortcut.original.unwrap().path, ["Menu", "Hot"]);
+}
+
+#[test]
+fn a_shortcut_is_created_beside_others_with_the_same_name() {
+    let dir = project("Board=Crew\n");
+    let to = ["Menu".to_string(), "Hot".into()];
+    let make = |to: &[String]| create_shortcut(dir.path(), &["Crew".into()], to, 60, 50);
+    assert_eq!(make(&to).unwrap().name, "Hot.shortcut");
+    let second = make(&to).unwrap();
+    assert_eq!(second.name, "Hot 2.shortcut");
+    assert_eq!(second.position, Some((60.0, 50.0)));
+    let written = fs::read_to_string(dir.path().join("Crew/Hot 2.shortcut")).unwrap();
+    assert_eq!(written, "Board=Menu/Hot\n");
+    let cards = open(dir.path(), &["Crew".into()]).unwrap().cards;
+    assert!(cards.contains(&second));
+    assert!(make(&[]).is_err() && make(&["Gone".into()]).is_err());
 }

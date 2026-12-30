@@ -124,12 +124,12 @@ impl Canvas {
                 .item(PopupMenuItem::new("Send to Back").on_click(restack(false)))
                 .separator();
         }
-        if let Some(convert) = self.conversion() {
+        if let Some(action) = self.card_action() {
             let click = run(&this, move |this, window, cx| {
-                this.convert(convert, window, cx);
+                this.act(action, window, cx);
             });
             menu = menu
-                .item(PopupMenuItem::new(convert.label()).on_click(click))
+                .item(PopupMenuItem::new(action.label()).on_click(click))
                 .separator();
         }
         let label = if self.locks() == Some(true) {

@@ -9,7 +9,7 @@ use crate::references::follow;
 use crate::trash::board_dir;
 use crate::{
     Board, Card, Content, Error, IGNORED, Layout, Place, Shift, Style, link, normalized,
-    read_content, read_note, replace, temporary_beside, write_color,
+    read_content, read_note, replace, shortcut, temporary_beside, write_color,
 };
 
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
@@ -150,6 +150,23 @@ pub fn create_link(dir: &Path, url: &str, x: i64, y: i64) -> Result<Card, Error>
     let name = clean_name(&site).unwrap_or_else(|| "Link".into()) + link::EXTENSION;
     let text = format!("[InternetShortcut]\r\nURL={url}\r\n");
     add_file(dir, dir, &name, x, y, |to| fs::write(to, text))
+}
+
+pub fn create_shortcut(
+    root: &Path,
+    path: &[String],
+    to: &[String],
+    x: i64,
+    y: i64,
+) -> Result<Card, Error> {
+    let target: Vec<_> = to.iter().map(|name| normalized(name)).collect();
+    let name = target.last().cloned().unwrap_or_default();
+    if target.is_empty() || !board_dir(root, to).is_dir() {
+        return Err(Error::Gone(name));
+    }
+    let text = format!("Board={}\n", target.join("/"));
+    let (dir, name) = (board_dir(root, path), name + shortcut::EXTENSION);
+    add_file(root, &dir, &name, x, y, |to| fs::write(to, text))
 }
 
 fn add_file(

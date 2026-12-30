@@ -63,7 +63,7 @@ use crate::note::{HEADING_SIZE, LINE_HEIGHT, Page, PageView, Print, TEXT_SIZE};
 use crate::saver::{File, Saver};
 use crate::tags::TagList;
 use crate::theme::{self, HEADING_FONT, Paper, ink_on, palette};
-use crate::toolbar::{CardTools, Convert, Kind};
+use crate::toolbar::{CardAction, CardTools, Kind};
 
 const CARD_WIDTH: f64 = 300.0;
 const BOARD_WIDTH: f64 = 144.0;
@@ -104,6 +104,7 @@ const GRIP: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12
 const ARROW: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10M7 17 17 7"/></svg>"##;
 const LINE_HALF: f64 = 60.0;
 const LINE_DRAFT: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M0 120 114 6" stroke="#000" stroke-width="2"/><path d="M120 0 116 11 109 4z"/></svg>"##;
+const SHORTCUT_OFFSET: (f64, f64) = (60.0, 50.0);
 const SAME_HEIGHT: f64 = 0.01;
 const VIEW_MARGIN: f64 = 200.0;
 const FRAMES: usize = 5;
@@ -447,6 +448,7 @@ pub struct OpenBoard {
     pub path: Vec<String>,
     pub by_shortcut: bool,
 }
+pub struct FindCard(pub Vec<String>, pub String);
 pub struct FollowLink(pub Vec<String>);
 
 pub struct OpenImage(pub String);
@@ -1001,19 +1003,19 @@ impl Canvas {
         let takes_color = colors.clone().next().is_some();
         let color = colors.next().flatten();
         let is_same = colors.all(|other| other == color);
-        let convert = self.conversion();
+        let action = self.card_action();
         let look = first.and_then(|card| card.look.as_ref());
         let look = look.filter(|_| self.board_choice().is_some());
         let board_icon = look.map(|look| look.glyph.clone());
         let takes_tags = !self.chosen_tags().is_empty();
         let takes_comment = self.takes_comment();
-        (takes_color || convert.is_some() || takes_tags || takes_comment).then(|| CardTools {
+        (takes_color || action.is_some() || takes_tags || takes_comment).then(|| CardTools {
             text: None,
             line: None,
             locks: self.locks(),
             can_restack: self.can_restack(),
             takes_color,
-            convert,
+            action,
             color: color.filter(|_| is_same),
             board_icon,
             has_only_images: self.selected_columns.is_empty()
@@ -1119,32 +1121,64 @@ impl Canvas {
             .update(cx, |saver, cx| saver.run(work, done, window, cx));
     }
 
-    fn conversion(&self) -> Option<Convert> {
+    fn card_action(&self) -> Option<CardAction> {
         if !self.selected_columns.is_empty() {
             let is_alone = self.selected_columns.len() == 1 && self.selected.is_empty();
-            return is_alone.then_some(Convert::Board);
+            return is_alone.then_some(CardAction::ConvertToBoard);
         }
-        self.selected_cards().next()?;
+        let mut cards = self.selected_cards();
+        let first = cards.next()?;
+        if cards.next().is_none() && first.look.is_some() {
+            if first.is_board() {
+                return (first.text == first.name).then_some(CardAction::CreateShortcut);
+            }
+            return self.destination(first).map(|_| CardAction::FindOriginal);
+        }
         if self.selected_cards().all(Placed::is_heading) {
-            return Some(Convert::Note);
+            return Some(CardAction::ConvertToNote);
         }
         let is_plain = |card: &Placed| card.is_note && card.style().is_none();
         let are_plain = self.selected_cards().all(is_plain);
-        are_plain.then_some(Convert::Heading)
+        are_plain.then_some(CardAction::ConvertToHeading)
     }
 
-    pub fn convert(&mut self, convert: Convert, window: &mut Window, cx: &mut Context<Self>) {
-        if self.conversion() != Some(convert) {
+    pub fn act(&mut self, action: CardAction, window: &mut Window, cx: &mut Context<Self>) {
+        if self.card_action() != Some(action) {
             return;
         }
-        let style = match convert {
-            Convert::Board => return self.convert_chosen_column(window, cx),
-            Convert::Heading => Some(Style::Heading),
-            Convert::Note => None,
+        let style = match action {
+            CardAction::ConvertToBoard => return self.convert_chosen_column(window, cx),
+            CardAction::CreateShortcut => return self.create_shortcut(window, cx),
+            CardAction::FindOriginal => return self.find_original(cx),
+            CardAction::ConvertToHeading => Some(Style::Heading),
+            CardAction::ConvertToNote => None,
         };
         let names = self.selected_cards().map(|card| card.name.clone());
         let names = names.collect();
         self.change(names, |place| place.style = style, window, cx);
+    }
+
+    fn create_shortcut(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.settle_down(window, cx);
+        let board = self.selected_cards().next();
+        let Some((to, spot)) = board.and_then(|card| Some((self.destination(card)?, card.spot)))
+        else {
+            return;
+        };
+        self.waits_for_new = true;
+        let x = (spot.x + SHORTCUT_OFFSET.0).round() as i64;
+        let y = (spot.y + SHORTCUT_OFFSET.1).round() as i64;
+        let (root, path) = (self.root.clone(), self.path());
+        let work = move || board::create_shortcut(&root, &path, &to, x, y);
+        self.add_card(work, window, cx);
+    }
+
+    fn find_original(&mut self, cx: &mut Context<Self>) {
+        let mut cards = self.selected_cards();
+        let path = cards.next().and_then(|card| self.destination(card));
+        if let Some((name, above)) = path.as_deref().and_then(<[_]>::split_last) {
+            cx.emit(FindCard(above.to_vec(), name.clone()));
+        }
     }
 
     pub fn recolor(&mut self, color: Option<u32>, window: &mut Window, cx: &mut Context<Self>) {
@@ -1291,7 +1325,7 @@ impl Canvas {
         let (left, top) = drop_offset(kind);
         let x = (spot.x - left).round() as i64;
         let y = (spot.y - top).round() as i64;
-        let (folder, this) = (self.folder.clone(), cx.weak_entity());
+        let folder = self.folder.clone();
         let work = move || match kind {
             Kind::Note | Kind::Link | Kind::Line | Kind::Column => {
                 board::create_note(&folder, "", x, y)
@@ -1302,6 +1336,16 @@ impl Canvas {
             Kind::Swatch => board::create_swatch(&folder, x, y),
             Kind::Heading => board::create_heading(&folder, x, y),
         };
+        self.add_card(work, window, cx);
+    }
+
+    fn add_card(
+        &mut self,
+        work: impl FnOnce() -> Result<Card, Error> + Send + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let this = cx.weak_entity();
         let done = move |created: Result<Card, Error>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
                 let step = match created {
@@ -1311,6 +1355,7 @@ impl Canvas {
                         Some(step)
                     }
                     Err(error) => {
+                        this.waits_for_new = false;
                         this.warn(format!("The card could not be created: {error}"), cx);
                         None
                     }
@@ -1443,7 +1488,7 @@ impl Canvas {
                 cx.emit(OpenSwatch(self.cards[index].name.clone()));
             } else if self.cards[index].is_note {
                 self.open_note(index, None, window, cx);
-            } else {
+            } else if self.cards[index].is_board() {
                 self.unnamed = Some(self.cards[index].name.clone());
                 self.start_naming(index, window, cx);
             }
@@ -4028,6 +4073,7 @@ fn arrange(cards: Vec<Card>, columns: &[Column]) -> Vec<Placed> {
 }
 
 impl EventEmitter<OpenBoard> for Canvas {}
+impl EventEmitter<FindCard> for Canvas {}
 impl EventEmitter<FollowLink> for Canvas {}
 impl EventEmitter<OpenImage> for Canvas {}
 impl EventEmitter<OpenSwatch> for Canvas {}

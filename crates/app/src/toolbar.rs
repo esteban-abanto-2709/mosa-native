@@ -123,26 +123,32 @@ pub struct Tool {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Convert {
-    Board,
-    Heading,
-    Note,
+pub enum CardAction {
+    ConvertToBoard,
+    ConvertToHeading,
+    ConvertToNote,
+    CreateShortcut,
+    FindOriginal,
 }
 
-impl Convert {
+impl CardAction {
     pub fn label(self) -> &'static str {
         match self {
-            Convert::Board => "Convert to Board",
-            Convert::Heading => "Convert to Heading",
-            Convert::Note => "Convert to Note",
+            CardAction::ConvertToBoard => "Convert to Board",
+            CardAction::ConvertToHeading => "Convert to Heading",
+            CardAction::ConvertToNote => "Convert to Note",
+            CardAction::CreateShortcut => "Create a Shortcut to This Board",
+            CardAction::FindOriginal => "Find Original Board",
         }
     }
 
     fn icon(self) -> &'static str {
         match self {
-            Convert::Board => "icons/layout-dashboard.svg",
-            Convert::Heading => "icons/heading.svg",
-            Convert::Note => "icons/sticky-note.svg",
+            CardAction::ConvertToBoard => "icons/layout-dashboard.svg",
+            CardAction::ConvertToHeading => "icons/heading.svg",
+            CardAction::ConvertToNote => "icons/sticky-note.svg",
+            CardAction::CreateShortcut => "icons/square-arrow-out-up-right.svg",
+            CardAction::FindOriginal => "icons/locate-fixed.svg",
         }
     }
 }
@@ -172,7 +178,7 @@ pub struct CardTools {
     pub locks: Option<bool>,
     pub can_restack: bool,
     pub takes_color: bool,
-    pub convert: Option<Convert>,
+    pub action: Option<CardAction>,
     pub color: Option<u32>,
     pub board_icon: Option<Glyph>,
     pub has_only_images: bool,
@@ -248,7 +254,7 @@ pub enum ToolEvent {
     Tags,
     Comment,
     CardMore,
-    Convert(Convert),
+    Act(CardAction),
     Line(LineEdit),
     BringToFront,
     SendToBack,
@@ -443,12 +449,12 @@ pub fn card_menu(
     } else {
         ("Lock Position", "icons/lock.svg")
     };
-    let convert = tools.convert.map(|convert| {
+    let action = tools.action.map(|action| {
         let on_event = on_event.clone();
         let click = move |window: &mut Window, cx: &mut App| {
-            on_event(ToolEvent::Convert(convert), window, cx);
+            on_event(ToolEvent::Act(action), window, cx);
         };
-        menu_item(convert.label(), convert.icon(), click, cx)
+        menu_item(action.label(), action.icon(), click, cx)
     });
     let front = {
         let on_event = on_event.clone();
@@ -471,7 +477,7 @@ pub fn card_menu(
         .aria_label("More options")
         .min_w(px(224.))
         .p(px(8.))
-        .children(convert)
+        .children(action)
         .children(layers.into_iter().flatten())
         .child(menu_item(label, icon, click, cx));
     Some(menu)

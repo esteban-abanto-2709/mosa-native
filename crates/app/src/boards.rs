@@ -18,8 +18,8 @@ use note::Format;
 
 use crate::board_picker::{BoardPicker, PickBoard};
 use crate::canvas::{
-    Canvas, Clip, Commented, Crumb, FollowLink, OpenBoard, OpenImage, OpenSwatch, OpenTags,
-    Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
+    Canvas, Clip, Commented, Crumb, FindCard, FollowLink, OpenBoard, OpenImage, OpenSwatch,
+    OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
 };
 use crate::colors::{ColorEvent, ColorPanel};
 use crate::comment_panel::CommentPanel;
@@ -234,6 +234,12 @@ impl Boards {
             let OpenBoard { path, by_shortcut } = event;
             let level = this.level().enter(path.clone(), *by_shortcut);
             this.travel(level, window, cx);
+        })
+        .detach();
+        cx.subscribe_in(&canvas, window, |this, _, event, window, cx| {
+            let FindCard(path, name) = event;
+            let place = Some(Place::Card(name.clone()));
+            this.visit_place(path.clone(), place, window, cx);
         })
         .detach();
         cx.subscribe_in(&canvas, window, |this, canvas, event, window, cx| {
@@ -668,9 +674,9 @@ impl Boards {
                     canvas.update(cx, |canvas, cx| canvas.toggle_loop(window, cx));
                 }
             }
-            ToolEvent::Convert(convert) => {
+            ToolEvent::Act(action) => {
                 if let Page::Board(canvas) = &self.page {
-                    canvas.update(cx, |canvas, cx| canvas.convert(convert, window, cx));
+                    canvas.update(cx, |canvas, cx| canvas.act(action, window, cx));
                 }
             }
             ToolEvent::Hover(kind, true) => self.hovered = Some(kind),

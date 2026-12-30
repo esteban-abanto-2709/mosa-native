@@ -147,3 +147,44 @@ fn a_board_never_goes_inside_itself_through_a_shortcut(cx: &mut TestAppContext) 
         settle(cx);
     }
 }
+
+fn chosen(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Vec<String> {
+    settle(cx);
+    let [cards, ..] = selected(boards, cx);
+    cards
+}
+
+#[gpui_kit::test]
+fn a_shortcut_is_created_from_the_menu_and_undone_at_once(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    let file = dir.path().join(TO_MENU);
+    let before = spot(&boards, "Menu", cx);
+    select(&boards, &["Menu"], cx);
+    use_tool("More options", cx);
+    press("Create a Shortcut to This Board", cx);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "Board=Menu\n");
+    assert_eq!(chosen(&boards, cx), [TO_MENU]);
+    let after = spot(&boards, TO_MENU, cx);
+    assert_eq!((after.0 - before.0, after.1 - before.1), (60.0, 50.0));
+    cx.simulate_keystrokes("secondary-z");
+    settle(cx);
+    assert!(!file.exists() && dir.path().join("Menu").exists());
+    cx.simulate_keystrokes("secondary-y");
+    settle(cx);
+    assert!(file.exists());
+}
+
+#[gpui_kit::test]
+fn the_original_is_found_from_its_shortcut(cx: &mut TestAppContext) {
+    let (_dir, boards, cx) = crew(cx);
+    visit(&boards, &["Characters"], cx);
+    select(&boards, &["Lost.shortcut"], cx);
+    use_tool("More options", cx);
+    assert!(has_tool("Lock Position", cx) && !has_tool("Find Original Board", cx));
+    cx.simulate_keystrokes("escape");
+    select(&boards, &[TO_MENU], cx);
+    use_tool("More options", cx);
+    press("Find Original Board", cx);
+    assert_eq!(path(&boards, cx), "");
+    assert_eq!(chosen(&boards, cx), ["Menu"]);
+}
