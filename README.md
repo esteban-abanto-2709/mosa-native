@@ -90,7 +90,8 @@ The list is stored with the data of the app, never inside the boards. On Windows
 
 The app is light or dark, like the rest of the system. `Ctrl` + `Shift` + `D` switches between
 light and dark in every window, and the app remembers it. **View** has both, and a third choice
-that follows the system again.
+that follows the system again. **View** also zooms the open board, and **Scale to fit** shows all of
+it.
 
 On a board:
 

@@ -1551,6 +1551,10 @@ impl Boards {
                 .child(item)
         });
         let items: Vec<_> = items.collect();
+        let canvas = match &self.page {
+            Page::Board(canvas) => Some(canvas.clone()),
+            Page::Problem(_) => None,
+        };
         let another = Button::new("open-another")
             .ghost()
             .flex_none()
@@ -1593,7 +1597,7 @@ impl Boards {
                     .child(self.render_tags_button(cx))
                     .child(self.render_comments_button(cx))
                     .children(self.render_travel(cx))
-                    .child(view_menu::draw(cx)),
+                    .child(view_menu::draw(canvas, cx)),
             )
     }
 
@@ -3698,6 +3702,79 @@ mod tests {
         settle(cx);
         assert!(cx.update(|window, _| window.try_find("Dark").is_none()));
         assert_eq!(shown(&boards, cx), before);
+    }
+
+    #[gpui_kit::test]
+    fn the_view_menu_zooms_the_board(cx: &mut TestAppContext) {
+        let (dir, boards, cx) = open(cx);
+        let layout = || fs::read(dir.path().join("board.json")).ok();
+        let before = layout();
+        let zoom = |cx: &mut VisualTestContext| (shown(&boards, cx).0.zoom * 100.0).round();
+        click("view", cx);
+        click("zoom-in", cx);
+        assert_eq!(zoom(cx), 120.0);
+        click("zoom-out", cx);
+        click("zoom-out", cx);
+        assert_eq!(zoom(cx), 83.0);
+        click("full-size", cx);
+        assert_eq!(zoom(cx), 100.0);
+
+        let track = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                window.render_frame(cx);
+                let less = window.find("zoom-out").bounds();
+                let more = window.find("zoom-in").bounds();
+                let label = window.find("full-size").bounds();
+                let y = label.bottom() + px(12.);
+                (
+                    point(less.right() + px(4.), y),
+                    point(more.left() - px(4.), y),
+                )
+            })
+        };
+        let (from, to) = track(cx);
+        let at = |share: f32| from + (to - from) * share;
+        cx.simulate_mouse_down(at(0.5), MouseButton::Left, Modifiers::default());
+        settle(cx);
+        assert!((110.0..=115.0).contains(&zoom(cx)), "{}", zoom(cx));
+        cx.simulate_mouse_move(at(0.45), MouseButton::Left, Modifiers::default());
+        for (share, percent) in [(0.02, 30.0), (0.98, 195.0), (1.5, 200.0), (-0.5, 25.0)] {
+            cx.simulate_mouse_move(at(share), MouseButton::Left, Modifiers::default());
+            settle(cx);
+            assert!((zoom(cx) - percent).abs() <= 5.0, "{share} {}", zoom(cx));
+        }
+        cx.simulate_mouse_up(at(-0.5), MouseButton::Left, Modifiers::default());
+        settle(cx);
+        assert_eq!(zoom(cx), 25.0);
+        cx.simulate_keystrokes("right right");
+        settle(cx);
+        assert_eq!(zoom(cx), 35.0);
+
+        cx.simulate_event(ScrollEvent {
+            position: point(px(300.), px(600.)),
+            delta: ScrollDelta::Pixels(point(px(0.), px(300.))),
+            modifiers: Modifiers::control(),
+            ..Default::default()
+        });
+        cx.simulate_modifiers_change(Modifiers::default());
+        settle(cx);
+        assert_eq!(zoom(cx), 86.0);
+        cx.simulate_keystrokes("right");
+        settle(cx);
+        assert_eq!(zoom(cx), 90.0);
+
+        click("scale-to-fit", cx);
+        let fitted = shown(&boards, cx).0;
+        assert_ne!(fitted.zoom, 0.9);
+        assert!(cx.update(|window, _| window.try_find("zoom-in").is_some()));
+        assert_eq!(layout(), before);
+        assert!(!boards.read_with(cx, |boards, cx| match &boards.page {
+            Page::Board(canvas) => canvas.read(cx).can_travel(Way::Undo),
+            Page::Problem(_) => true,
+        }));
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert!(cx.update(|window, _| window.try_find("zoom-in").is_none()));
     }
 
     #[gpui_kit::test]
