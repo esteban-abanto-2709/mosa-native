@@ -1,3 +1,4 @@
+use board::search::Place;
 use gpui_kit::*;
 
 use super::{CLICK_DISTANCE, Canvas};
@@ -7,6 +8,7 @@ pub(super) struct Pan {
     pressed_at: Point<Pixels>,
     cursor: Point<Pixels>,
     is_moving: bool,
+    place: Option<Place>,
 }
 
 impl Canvas {
@@ -26,7 +28,21 @@ impl Canvas {
             pressed_at: event.position,
             cursor: event.position,
             is_moving: false,
+            place: None,
         });
+    }
+
+    pub(super) fn press_place(
+        &mut self,
+        place: Place,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.press_pan(event, window, cx);
+        if let Some(pan) = &mut self.pan {
+            pan.place = Some(place);
+        }
     }
 
     pub(super) fn pan_to(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) -> bool {
@@ -55,15 +71,22 @@ impl Canvas {
         }
     }
 
-    pub(super) fn release_pan(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) {
-        if self
-            .pan
-            .as_ref()
-            .is_some_and(|it| it.button == event.button)
-        {
-            self.pull_board(event.position, cx);
-            self.pan = None;
-            cx.notify();
+    pub(super) fn release_pan(
+        &mut self,
+        event: &MouseUpEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pan.as_ref().map(|pan| pan.button) != Some(event.button) {
+            return;
+        }
+        self.pull_board(event.position, cx);
+        let Some(pan) = self.pan.take() else {
+            return;
+        };
+        cx.notify();
+        if let Some(place) = pan.place.filter(|_| !pan.is_moving) {
+            self.open_menu(place, event.position, window, cx);
         }
     }
 

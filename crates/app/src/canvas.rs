@@ -3110,9 +3110,9 @@ impl Canvas {
             }
         });
         let entity = this.clone();
-        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
             if phase == DispatchPhase::Capture {
-                entity.update(cx, |this, cx| this.release_pan(event, cx));
+                entity.update(cx, |this, cx| this.release_pan(event, window, cx));
             }
         });
         let entity = this.clone();
@@ -3332,9 +3332,8 @@ impl Canvas {
                     let is_written =
                         |at| this.is_editing(at) || this.is_naming(at) || this.is_captioning(&name);
                     if !index.is_some_and(is_written) {
-                        cx.stop_propagation();
                         let place = search::Place::Card(name.clone());
-                        this.open_menu(place, event.position, window, cx);
+                        this.press_place(place, event, window, cx);
                     }
                 }),
             )
@@ -3976,6 +3975,7 @@ impl Render for Canvas {
             .on_action(cx.listener(|this, _: &Escape, window, cx| this.escape(window, cx)))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press_empty))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::press_pan))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::press_pan))
             .on_drop(cx.listener(|this, files: &ExternalPaths, window, cx| {
                 this.add_files(files.paths().to_vec(), window.mouse_position(), window, cx);
             }))

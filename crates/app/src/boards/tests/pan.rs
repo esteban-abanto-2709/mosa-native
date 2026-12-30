@@ -4,7 +4,7 @@ use super::card_menu::{at_spot, is_open, on_column, on_line, page};
 use super::convert::party;
 use super::*;
 
-const BUTTONS: [MouseButton; 1] = [MouseButton::Middle];
+const BUTTONS: [MouseButton; 2] = [MouseButton::Middle, MouseButton::Right];
 const EMPTY: (f64, f64) = (450.0, 260.0);
 
 fn pull(from: Point<Pixels>, by: (f32, f32), button: MouseButton, cx: &mut VisualTestContext) {
@@ -156,5 +156,27 @@ fn text_being_edited_is_not_a_place_to_drag_from(cx: &mut TestAppContext) {
             moved(before, (60., 40.))
         ));
         assert!(is_editing(cx));
+    }
+}
+
+#[gpui_kit::test]
+fn the_menu_opens_when_the_right_button_is_released_in_its_place(cx: &mut TestAppContext) {
+    let (_dir, boards, cx) = party(|_| {}, cx);
+    let places = [
+        grip(&boards, "Guest list.md", cx),
+        on_column(&boards, cx),
+        on_line(&boards, cx),
+    ];
+    for from in places {
+        let before = view(&boards, cx);
+        cx.simulate_mouse_down(from, MouseButton::Right, Modifiers::default());
+        assert!(!is_open(cx));
+        let to = from + point(px(2.), px(1.));
+        cx.simulate_mouse_move(to, MouseButton::Right, Modifiers::default());
+        cx.simulate_mouse_up(to, MouseButton::Right, Modifiers::default());
+        assert!(is_open(cx));
+        assert_eq!(view(&boards, cx), before);
+        keys("escape", cx);
+        assert!(!is_open(cx));
     }
 }

@@ -787,8 +787,7 @@ impl Canvas {
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     if this.titling.as_ref().is_none_or(|it| it.id != id) {
-                        cx.stop_propagation();
-                        this.open_menu(Place::Column(id.clone()), event.position, window, cx);
+                        this.press_place(Place::Column(id.clone()), event, window, cx);
                     }
                 }),
             );

@@ -682,9 +682,7 @@ impl Canvas {
             Some(Target::Grip(id, _) | Target::Label(id) | Target::Line(id)) => id,
             Some(Target::Dot(_)) | None => return,
         };
-        cx.stop_propagation();
-        window.prevent_default();
-        self.open_menu(Place::Line(id), event.position, window, cx);
+        self.press_place(Place::Line(id), event, window, cx);
     }
 
     pub(super) fn press_line(
