@@ -3587,8 +3587,9 @@ impl Canvas {
                         let height = f64::from(bounds.size.height) / zoom;
                         let is_other = (card.drawn_height - height).abs() > SAME_HEIGHT;
                         card.drawn_height = height;
-                        if is_other && card.slot.is_some() {
-                            this.is_unsettled = true;
+                        let is_stacked = card.slot.is_some();
+                        if is_other && (is_stacked || card.has_copies) {
+                            this.is_unsettled |= is_stacked;
                             cx.on_next_frame(window, |_, _, cx| cx.notify());
                         }
                     }

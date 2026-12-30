@@ -22,6 +22,7 @@ const SIZE: f64 = 22.0;
 const ICON: f64 = 12.0;
 const FROM_RIGHT: f64 = 16.0;
 const UNDER_HEADING: f64 = 15.0;
+const INTO_CORNER: (f64, f64) = (-4.0, 5.0);
 const WIDTH: Pixels = px(200.);
 const HEIGHT: Pixels = px(240.);
 const TEXT_HEIGHT: Pixels = px(54.);
@@ -80,15 +81,16 @@ impl CopyList {
 impl Placed {
     fn copies_area(&self) -> Area {
         let area = self.drawn_or_guessed_area();
-        let x = if self.is_swatch() || self.page.is_only_a_table() {
-            area.w - FROM_RIGHT - SIZE
+        let from_right = area.w - FROM_RIGHT - SIZE;
+        let (left, down) = INTO_CORNER;
+        let (x, under) = if self.is_heading() {
+            (left, UNDER_HEADING)
+        } else if self.is_swatch() {
+            (from_right, 0.0)
+        } else if self.page.is_only_a_table() {
+            (from_right, down)
         } else {
-            0.0
-        };
-        let under = if self.is_heading() {
-            UNDER_HEADING
-        } else {
-            0.0
+            (left, down)
         };
         Area {
             x,
@@ -151,17 +153,21 @@ impl Canvas {
         }
         let scaled = |length: f64| px((length * self.view.zoom) as f32);
         let (area, name) = (card.copies_area(), card.name.clone());
+        let bottom = card.drawn_or_guessed_area().h - area.y - SIZE;
         let ink = card.paper().map_or(cx.theme().foreground, |it| it.ink);
+        let is_open = self.showing_copies.as_ref() == Some(&card.name);
         Some(
             div()
                 .id("copies")
                 .test_support()
                 .role(Role::Button)
                 .aria_label("Synced copies")
-                .tooltip(|window, cx| Tooltip::new("Synced copies").build(window, cx))
+                .when(!is_open, |button| {
+                    button.tooltip(|window, cx| Tooltip::new("Synced copies").build(window, cx))
+                })
                 .absolute()
                 .left(scaled(area.x))
-                .top(scaled(area.y))
+                .bottom(scaled(bottom))
                 .size(scaled(SIZE))
                 .flex()
                 .items_center()
