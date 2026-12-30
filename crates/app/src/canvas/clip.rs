@@ -330,7 +330,7 @@ impl Canvas {
     pub(super) fn boards_to_go(&self) -> Vec<(String, Vec<String>)> {
         let mut parent = self.path();
         let parent = parent.pop().map(|_| ("Parent board".into(), parent));
-        let is_free = |card: &&Placed| card.look.is_some() && !self.selected.contains(&card.name);
+        let is_free = |card: &&Placed| card.is_board() && !self.selected.contains(&card.name);
         let boards = self.cards.iter().filter(is_free).map(|card| {
             let mut path = self.path();
             path.push(card.name.clone());
@@ -400,7 +400,12 @@ impl Canvas {
     pub(super) fn show_counts(&mut self, contents: &Result<Contents, Error>) {
         for card in contents.iter().flat_map(|it| &it.cards) {
             let index = self.index_of(&card.name);
-            if let Content::Board(board) = &card.content
+            let board = match &card.content {
+                Content::Board(board) => Some(board),
+                Content::Shortcut(shortcut) => { shortcut.original.as_ref() }.map(|it| &it.board),
+                _ => None,
+            };
+            if let Some(board) = board
                 && let Some(look) = index.and_then(|index| self.cards[index].look.as_mut())
             {
                 look.count = count_label(board).into();

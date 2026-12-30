@@ -262,7 +262,7 @@ impl Canvas {
             }
         };
         match self.layers().into_iter().rev().find(is_over)? {
-            Layer::Card(index) if self.cards[index].look.is_some() => {
+            Layer::Card(index) if self.cards[index].is_board() => {
                 Some(self.cards[index].name.clone())
             }
             _ => None,

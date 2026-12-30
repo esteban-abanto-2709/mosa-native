@@ -1800,6 +1800,7 @@ mod tests {
     mod guest;
     mod pan;
     mod screen_reader;
+    mod shortcuts;
 
     use std::fs;
     use std::prelude::v1::test;

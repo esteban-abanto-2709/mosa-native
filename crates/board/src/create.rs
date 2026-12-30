@@ -134,23 +134,26 @@ pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     })
 }
 
-pub fn copy_file(dir: &Path, from: &Path, x: i64, y: i64) -> Result<Card, Error> {
+pub fn copy_file(root: &Path, path: &[String], from: &Path, x: i64, y: i64) -> Result<Card, Error> {
     let name = from.file_name().unwrap_or_default().to_string_lossy();
-    add_file(dir, &name, x, y, |to| fs::copy(from, to).map(|_| ()))
+    add_file(root, &board_dir(root, path), &name, x, y, |to| {
+        fs::copy(from, to).map(|_| ())
+    })
 }
 
 pub fn save_image(dir: &Path, name: &str, bytes: &[u8], x: i64, y: i64) -> Result<Card, Error> {
-    add_file(dir, name, x, y, |to| fs::write(to, bytes))
+    add_file(dir, dir, name, x, y, |to| fs::write(to, bytes))
 }
 
 pub fn create_link(dir: &Path, url: &str, x: i64, y: i64) -> Result<Card, Error> {
     let site = link::site(url).unwrap_or_default();
     let name = clean_name(&site).unwrap_or_else(|| "Link".into()) + link::EXTENSION;
     let text = format!("[InternetShortcut]\r\nURL={url}\r\n");
-    add_file(dir, &name, x, y, |to| fs::write(to, text))
+    add_file(dir, dir, &name, x, y, |to| fs::write(to, text))
 }
 
 fn add_file(
+    root: &Path,
     dir: &Path,
     name: &str,
     x: i64,
@@ -186,7 +189,7 @@ fn add_file(
             let _ = fs::remove_file(&path);
         })?;
     Ok(Card {
-        content: read_content(&path, &name, None),
+        content: read_content(root, &path, &name, None),
         name,
         position: Some((x as f64, y as f64)),
         width: None,
