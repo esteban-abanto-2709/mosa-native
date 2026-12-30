@@ -42,6 +42,8 @@ board; then images, nested boards, lines and columns.
 - **No `unsafe` code:** the workspace forbids it, and every new crate adds
   `[lints] workspace = true` to its `Cargo.toml`. If something seems to need it, look for a
   safe way or a well-known library. Never turn the rule off.
+- **Changed libraries go in `vendor/`:** only when a library has to be fixed and there is no other
+  way. `vendor/README.md` says what was changed and what to do when the library is updated.
 - **Issues say what and why, not how:** whoever takes one reads the code first and decides how
   to do it. What an issue lists as already decided is not reopened without asking.
 - **Branches:** work goes to `dev` through pull requests. `main` only receives stable versions
