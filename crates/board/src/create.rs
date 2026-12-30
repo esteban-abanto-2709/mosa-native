@@ -1,16 +1,15 @@
 use std::collections::HashSet;
 use std::fs;
-use std::hash::{BuildHasher, RandomState};
 use std::io::{self, Write};
 use std::path::Path;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::references::follow;
 use crate::trash::board_dir;
 use crate::{
-    Board, Card, Content, Error, IGNORED, Layout, Style, link, normalized, read_content, read_note,
-    replace, temporary_beside, write_color,
+    Board, Card, Content, Error, IGNORED, Layout, Place, Shift, Style, link, normalized,
+    read_content, read_note, replace, temporary_beside, write_color,
 };
 
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
@@ -18,9 +17,6 @@ const LONGEST_NAME: usize = 120;
 const NOTE_WIDTH: i64 = 300;
 const HEADING_WIDTH: i64 = 400;
 const SWATCH: u32 = 0xa9cdf0;
-const COLORS: [u32; 7] = [
-    0xd9ed92, 0x99d98c, 0x52b69a, 0x4aaba2, 0x5e9cb9, 0x95acbd, 0xb8c7d1,
-];
 
 pub const TODO: &str = "- [ ] \n";
 pub const TABLE: &str = "|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n";
@@ -111,10 +107,7 @@ fn create_text(
 pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     let mut layout = Layout::read(dir)?;
     let name = claim(dir, "Untitled", "", |path| fs::create_dir(path))?;
-    let random = RandomState::new().hash_one(0) as usize;
-    let color = COLORS[random % COLORS.len()];
-    let hex = format!("#{color:06X}");
-    layout.add(json!({ "name": name, "x": x, "y": y, "color": hex }));
+    layout.add(json!({ "name": name, "x": x, "y": y }));
     layout.write(dir).inspect_err(|_| {
         let _ = fs::remove_dir(dir.join(&name));
     })?;
@@ -124,7 +117,7 @@ pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
         position: Some((x as f64, y as f64)),
         width: None,
         height: None,
-        color: Some(color),
+        color: None,
         style: None,
         tags: Vec::new(),
         comment: None,
@@ -204,16 +197,73 @@ pub struct Renamed {
 }
 
 pub fn rename_board(root: &Path, path: &[String], from: &str, to: &str) -> Result<Renamed, Error> {
-    let dir = &board_dir(root, path);
     let name = clean_name(to).ok_or(Error::BadName)?;
-    let old = normalized(from);
-    if name == old {
+    if name == normalized(from) {
         return Ok(Renamed {
             name: from.into(),
             left: Vec::new(),
         });
     }
+    let layout = Layout::read(&board_dir(root, path))?;
+    rename_in(layout, root, path, from, name)
+}
+
+pub fn name_board(
+    root: &Path,
+    path: &[String],
+    from: &str,
+    to: &str,
+    icon: &str,
+    color: u32,
+) -> Result<(Renamed, Shift), Error> {
+    let dir = &board_dir(root, path);
+    let name = clean_name(to).ok_or(Error::BadName)?;
     let mut layout = Layout::read(dir)?;
+    let entry = layout.entry(dir, from);
+    let entry = entry.ok_or_else(|| Error::Moved(from.into()))?;
+    let is_free = |key| entry.get(key).is_none_or(Value::is_null);
+    let look = Shift {
+        name: from.into(),
+        from: Place::default(),
+        to: Place {
+            icon: is_free("icon").then(|| icon.into()),
+            color: is_free("color").then_some(color),
+            ..Place::default()
+        },
+    };
+    layout.shift(dir, &look)?;
+    Ok((rename_in(layout, root, path, from, name)?, look))
+}
+
+pub fn rename_and_shift(
+    root: &Path,
+    path: &[String],
+    shift: &Shift,
+    to: &str,
+) -> Result<Renamed, Error> {
+    let dir = &board_dir(root, path);
+    let name = clean_name(to).ok_or(Error::BadName)?;
+    let mut layout = Layout::read(dir)?;
+    layout.shift(dir, shift)?;
+    rename_in(layout, root, path, &shift.name, name)
+}
+
+fn rename_in(
+    mut layout: Layout,
+    root: &Path,
+    path: &[String],
+    from: &str,
+    name: String,
+) -> Result<Renamed, Error> {
+    let dir = &board_dir(root, path);
+    let old = normalized(from);
+    if name == old {
+        layout.write(dir)?;
+        return Ok(Renamed {
+            name: from.into(),
+            left: Vec::new(),
+        });
+    }
     let mut taken = names_in(dir)?;
     taken.remove(&old.to_lowercase());
     if taken.contains(&name.to_lowercase()) {

@@ -7,6 +7,10 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::theme::{HEADING_FONT, LOGO, LOGO_MARK};
 
+mod names;
+
+pub use names::{choose, pastel};
+
 const PHOSPHOR: &str = include_str!("../assets/phosphor-duotone.tsv");
 const FOLDER: &str = "phosphor/";
 

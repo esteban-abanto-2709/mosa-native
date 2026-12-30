@@ -19,7 +19,8 @@ use std::time::Duration;
 
 use board::{
     Board, Card, Column, ColumnChange, Content, Contents, Cover, CoverFile, Edit, Error, Height,
-    Image, LineChange, Link, Move, Place, Removed, Renamed, Restored, Style, Trashed, search,
+    Image, LineChange, Link, Move, Place, Removed, Renamed, Restored, Shift, Style, Trashed,
+    search,
 };
 use gpui_kit::base::input::Escape;
 use gpui_kit::component::ActiveTheme;
@@ -47,7 +48,7 @@ use crate::geometry::{Area, Spot, View, reading_order};
 use crate::grid::{Grid, snap_spot};
 use crate::history::{Changes, Covered, Doomed, Dyed, Gone, History, Moved, Seat, Step, Way};
 use crate::icon_picker::Choice;
-use crate::icons::Glyph;
+use crate::icons::{self, Glyph};
 use crate::images::{self, Images, Picture, Want};
 use crate::note::{HEADING_SIZE, LINE_HEIGHT, Page, PageView, Print, TEXT_SIZE};
 use crate::saver::{File, Saver};
@@ -533,6 +534,12 @@ struct Naming {
     _enter: Subscription,
 }
 
+enum Dress {
+    Keep,
+    First,
+    Shift(Box<Shift>),
+}
+
 pub struct Canvas {
     root: PathBuf,
     focus: FocusHandle,
@@ -563,6 +570,7 @@ pub struct Canvas {
     waits_for_new: bool,
     selected: HashSet<String>,
     naming: Option<Naming>,
+    unnamed: Option<String>,
     captioning: Option<Captioning>,
     commenting: Option<Commenting>,
     reading: Option<Reading>,
@@ -635,6 +643,7 @@ impl Canvas {
             waits_for_new: false,
             selected: HashSet::new(),
             naming: None,
+            unnamed: None,
             captioning: None,
             commenting: None,
             reading: None,
@@ -1320,6 +1329,7 @@ impl Canvas {
             } else if self.cards[index].is_note {
                 self.open_note(index, None, window, cx);
             } else {
+                self.unnamed = Some(self.cards[index].name.clone());
                 self.start_naming(index, window, cx);
             }
         }
@@ -1707,7 +1717,10 @@ impl Canvas {
         self.notice = None;
         match step {
             Step::Move(changes) => self.put_back(changes, Some(way), window, cx),
-            Step::Rename { from, to } => self.send_name(from, to, Some(way), window, cx),
+            Step::Rename { from, to, look } => {
+                let dress = look.map_or(Dress::Keep, Dress::Shift);
+                self.send_name(from, to, dress, Some(way), window, cx);
+            }
             Step::Swatch(dyed) => self.dye(dyed, Some(way), window, cx),
             Step::Cover(covered) => {
                 self.cover(|it| Ok(cover_back(it, covered)), Some(way), window, cx)
@@ -2202,7 +2215,9 @@ impl Canvas {
     }
 
     fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.naming = None;
+        if self.naming.take().is_some() {
+            self.unnamed = None;
+        }
         self.titling = None;
         self.stop_editing(window, cx);
         self.focus(window, cx);
@@ -2211,8 +2226,16 @@ impl Canvas {
     fn rename(&mut self, index: usize, typed: &str, window: &mut Window, cx: &mut Context<Self>) {
         let typed = typed.trim().to_string();
         let from = self.cards[index].name.clone();
-        if !typed.is_empty() && typed != from {
-            self.send_name(from, typed, None, window, cx);
+        let is_first = self.unnamed.take_if(|name| *name == from).is_some();
+        if is_first {
+            let typed = if typed.is_empty() {
+                from.clone()
+            } else {
+                typed
+            };
+            self.send_name(from, typed, Dress::First, None, window, cx);
+        } else if !typed.is_empty() && typed != from {
+            self.send_name(from, typed, Dress::Keep, None, window, cx);
         }
     }
 
@@ -2220,6 +2243,7 @@ impl Canvas {
         &mut self,
         from: String,
         typed: String,
+        dress: Dress,
         way: Option<Way>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -2227,22 +2251,56 @@ impl Canvas {
         if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
             card.text = typed.clone();
         }
+        let is_first = matches!(dress, Dress::First);
         let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let work = {
             let (from, typed) = (from.clone(), typed.clone());
-            move || board::rename_board(&root, &path, &from, &typed)
+            move || match dress {
+                Dress::Keep => Ok((board::rename_board(&root, &path, &from, &typed)?, None)),
+                Dress::First => {
+                    let (icon, color) = (icons::choose(&typed), icons::pastel());
+                    let named = board::name_board(&root, &path, &from, &typed, icon, color)?;
+                    Ok((named.0, Some(Box::new(named.1))))
+                }
+                Dress::Shift(mut look) => {
+                    look.name = from;
+                    let renamed = board::rename_and_shift(&root, &path, &look, &typed)?;
+                    Ok((renamed, Some(look)))
+                }
+            }
         };
-        let done = move |renamed: Result<Renamed, Error>, window: &mut Window, cx: &mut App| {
+        type Named = (Renamed, Option<Box<Shift>>);
+        let done = move |named: Result<Named, Error>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
+                let is_refused = named.is_err();
+                let (renamed, look) = match named {
+                    Ok((renamed, look)) => (Ok(renamed), look),
+                    Err(error) => (Err(error), None),
+                };
                 let name = this.renamed(&from, &typed, renamed, cx);
+                if let Some(look) = &look {
+                    this.dress(&name, look);
+                }
+                if look.is_some() || (is_first && is_refused) {
+                    let is_unnamed = is_refused || way == Some(Way::Undo);
+                    this.unnamed = is_unnamed.then(|| name.clone());
+                }
+                let look = look.filter(|look| look.from != look.to);
                 if let Some(way) = way
                     && name != typed
                 {
                     this.history.renamed(way, &this.path(), &typed, &name);
                 }
-                let step = (name != from).then_some(Step::Rename {
+                let step = (name != from || look.is_some()).then_some(Step::Rename {
                     from: name,
                     to: from,
+                    look: look.map(|look| {
+                        Box::new(Shift {
+                            name: look.name,
+                            from: look.to,
+                            to: look.from,
+                        })
+                    }),
                 });
                 this.finish(way, step, window, cx);
             });
@@ -2250,6 +2308,19 @@ impl Canvas {
         self.history.start();
         self.saver
             .update(cx, |saver, cx| saver.run(work, done, window, cx));
+    }
+
+    fn dress(&mut self, name: &str, Shift { from, to, .. }: &Shift) {
+        if let Some(card) = self.cards.iter_mut().find(|card| card.name == name) {
+            let mut seat = card.seat();
+            if from.icon != to.icon {
+                seat.place.icon = to.icon.clone();
+            }
+            if from.color != to.color {
+                seat.place.color = to.color;
+            }
+            card.sit(&seat);
+        }
     }
 
     fn renamed(

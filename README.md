@@ -261,6 +261,11 @@ color: a PNG, JPG, GIF or WebP file, copied into the folder of the board as `.po
 own extension. Removing it shows the icon again. A cover that was replaced or removed can come back
 with undo only while the board that shows it is open.
 
+A new board gets both when you give it its first name: an icon that matches a word of the name, in Spanish
+or English, and a pastel color. `Personajes` and `Characters` get one of people, and a name without a match
+gets a generic icon. Naming it and its look are undone together. Renaming it later changes neither, and
+pressing `Escape` instead of naming it leaves the default look.
+
 Notes, images, links and other files can have a color, from the palette or written as a hex code. It is saved
 as `color` in `board.json`, and the text on it changes to one that can be read. The color of an image
 shows through its transparent parts.

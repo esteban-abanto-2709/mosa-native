@@ -3193,6 +3193,74 @@ mod tests {
         assert!(dir.path().join("Untitled").is_dir() && !dir.path().join("what").exists());
     }
 
+    fn look_of(dir: &TempDir, name: &str) -> (Option<String>, Option<u32>) {
+        let mut cards = board::read(dir.path()).unwrap().into_iter();
+        let card = cards.find(|card| card.name == name).unwrap();
+        let place = board::Place::of(&card);
+        (place.icon, place.color)
+    }
+
+    fn new_board(typed: &str, key: &str, cx: &mut VisualTestContext) {
+        drag_tool("Board", point(px(700.), px(620.)), cx);
+        cx.simulate_input(typed);
+        keys(key, cx);
+    }
+
+    #[gpui_kit::test]
+    fn a_new_board_gets_a_look_with_its_first_name(cx: &mut TestAppContext) {
+        let (dir, boards, cx) = open(cx);
+        new_board("M\u{fa}sica", "enter", cx);
+        let look = look_of(&dir, "M\u{fa}sica");
+        assert_eq!(look.0.as_deref(), Some("music-notes"));
+        assert!(look.1.is_some());
+        let named = layout(&dir);
+
+        keys("secondary-z", cx);
+        assert_eq!(look_of(&dir, "Untitled"), (None, None));
+        keys("secondary-y", cx);
+        assert_eq!(layout(&dir), named);
+
+        click_board_name(&boards, "M\u{fa}sica", cx);
+        wait_for_double_click(cx);
+        cx.simulate_input("Food");
+        keys("enter", cx);
+        assert_eq!(look_of(&dir, "Food"), look);
+    }
+
+    #[gpui_kit::test]
+    fn only_escape_leaves_a_new_board_without_a_look(cx: &mut TestAppContext) {
+        let (dir, boards, cx) = open(cx);
+        drag_tool("Board", point(px(700.), px(620.)), cx);
+        let created = layout(&dir);
+        keys("enter", cx);
+        let look = look_of(&dir, "Untitled");
+        assert!(look.0.is_some() && look.1.is_some());
+        keys("secondary-z", cx);
+        assert_eq!(layout(&dir), created);
+        keys("secondary-z", cx);
+        assert!(!dir.path().join("Untitled").exists());
+
+        new_board("what", "escape", cx);
+        assert_eq!(look_of(&dir, "Untitled"), (None, None));
+        click_board_name(&boards, "Untitled", cx);
+        wait_for_double_click(cx);
+        cx.simulate_input("Food");
+        keys("enter", cx);
+        assert_eq!(look_of(&dir, "Food"), (None, None));
+    }
+
+    #[gpui_kit::test]
+    fn a_refused_first_name_can_be_tried_again(cx: &mut TestAppContext) {
+        let (dir, boards, cx) = open(cx);
+        new_board("Menu", "enter", cx);
+        assert_eq!(look_of(&dir, "Untitled"), (None, None));
+        click_board_name(&boards, "Untitled", cx);
+        wait_for_double_click(cx);
+        cx.simulate_input("Food");
+        keys("enter", cx);
+        assert_eq!(look_of(&dir, "Food").0.as_deref(), Some("fork-knife"));
+    }
+
     #[gpui_kit::test]
     fn a_renamed_board_keeps_what_was_open_inside(cx: &mut TestAppContext) {
         let (dir, boards, cx) = open(cx);

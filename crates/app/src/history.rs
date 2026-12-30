@@ -155,7 +155,11 @@ pub enum TagChange {
 
 pub enum Step {
     Move(Changes),
-    Rename { from: String, to: String },
+    Rename {
+        from: String,
+        to: String,
+        look: Option<Box<Shift>>,
+    },
     Swatch(Dyed),
     Cover(Vec<Covered>),
     Tag(TagChange),
@@ -229,8 +233,15 @@ impl History {
                 Step::Restore(_, changes) => changes.rename(from, to),
                 Step::Carry(carried) => carried.rename(board, from, to),
                 Step::Tag(_) => {}
-                Step::Rename { from: name, .. } => {
-                    if name == from {
+                Step::Rename {
+                    from: name,
+                    to: old,
+                    ..
+                } => {
+                    if name == from && old == from {
+                        *name = to.into();
+                        *old = to.into();
+                    } else if name == from {
                         *name = to.into();
                         return;
                     }
