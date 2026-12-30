@@ -19,7 +19,7 @@ use note::Format;
 use crate::board_picker::{BoardPicker, PickBoard};
 use crate::canvas::{
     Canvas, Clip, Commented, Crumb, FollowLink, OpenBoard, OpenImage, OpenSwatch, OpenTags,
-    Released, RenamedBoard, TrashedCard, draw_draft,
+    Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
 };
 use crate::colors::{ColorEvent, ColorPanel};
 use crate::comment_panel::CommentPanel;
@@ -46,7 +46,7 @@ use crate::windows;
 const PATH_HEIGHT: Pixels = px(44.);
 pub const HOME: &str = "Home";
 pub const CRUMB: f64 = 14.0;
-const DRAG_START: f64 = 3.0;
+pub const DRAG_START: f64 = 3.0;
 const PAUSE: Duration = Duration::from_millis(150);
 const RETRY: Duration = Duration::from_millis(500);
 const READ_AGAIN: Duration = Duration::from_millis(200);
@@ -264,6 +264,15 @@ impl Boards {
             .detach();
         cx.subscribe_in(&canvas, window, |this, _, _: &Released, window, cx| {
             this.look(PAUSE, window, cx);
+        })
+        .detach();
+        cx.subscribe(&canvas, |this, canvas, Untrashed(problem), cx| {
+            let problem = problem.clone();
+            if let Some(trash) = &this.trash {
+                trash.update(cx, |trash, cx| trash.untrashed(problem, cx));
+            } else if let Some(problem) = problem {
+                canvas.update(cx, |canvas, cx| canvas.warn(problem, cx));
+            }
         })
         .detach();
         cx.subscribe(&canvas, |this, _, TrashedCard(file), cx| {
@@ -951,7 +960,14 @@ impl Boards {
     }
 
     fn close_menu(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.key == "escape" && self.open.take().is_some() {
+        if event.keystroke.key != "escape" {
+            return;
+        }
+        if let Page::Board(canvas) = &self.page
+            && canvas.update(cx, |canvas, cx| canvas.drop_guest(cx))
+        {
+            cx.stop_propagation();
+        } else if self.open.take().is_some() {
             cx.stop_propagation();
             self.focus_page(window, cx);
             cx.notify();
@@ -1119,6 +1135,11 @@ impl Boards {
                 cx.notify();
             }
             TrashEvent::Restored => this.go(this.path.clone(), window, cx),
+            TrashEvent::Press(card, at) => {
+                if let Page::Board(canvas) = &this.page {
+                    canvas.update(cx, |canvas, cx| canvas.press_guest(card, *at, cx));
+                }
+            }
         })
         .detach();
         self.trash = Some(trash);
@@ -1375,11 +1396,37 @@ impl Boards {
         }
     }
 
+    fn land_guest(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let Page::Board(canvas) = &self.page else {
+            return;
+        };
+        let trash = self.trash.clone();
+        canvas.update(cx, |canvas, cx| {
+            if trash.as_ref().is_none_or(|trash| trash.read(cx).covers(at)) {
+                canvas.drop_guest(cx);
+            } else if let Some(id) = canvas.land_guest(at, window, cx)
+                && let Some(trash) = trash
+            {
+                trash.update(cx, |trash, _| trash.hide(&id));
+            }
+        });
+    }
+
     fn listen_to_mouse(this: &Entity<Self>, window: &mut Window) {
         let entity = this.clone();
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
             if phase == DispatchPhase::Capture {
                 entity.update(cx, |this, cx| {
+                    if let Page::Board(canvas) = &this.page
+                        && canvas.read(cx).has_guest()
+                    {
+                        canvas.update(cx, |canvas, cx| match event.dragging() {
+                            true => canvas.drag_guest(event.position, cx),
+                            false => {
+                                canvas.drop_guest(cx);
+                            }
+                        });
+                    }
                     if event.dragging() {
                         this.drag_tool(event.position, cx);
                     } else if this.tool.take().is_some() {
@@ -1391,7 +1438,10 @@ impl Boards {
         let entity = this.clone();
         window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
             if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
-                entity.update(cx, |this, cx| this.drop_tool(event.position, window, cx));
+                entity.update(cx, |this, cx| {
+                    this.drop_tool(event.position, window, cx);
+                    this.land_guest(event.position, window, cx);
+                });
             }
         });
     }
@@ -1671,6 +1721,10 @@ impl Render for Boards {
                 (page.into_any_element(), None, None)
             }
         };
+        let guest = match &self.page {
+            Page::Board(canvas) => canvas.update(cx, |canvas, cx| canvas.render_guest(cx)),
+            Page::Problem(_) => None,
+        };
         let listening = cx.entity();
         let listener = canvas(
             |_, _, _| {},
@@ -1715,6 +1769,7 @@ impl Render for Boards {
                     })),
             )
             .children(draft)
+            .children(guest)
             .children(self.render_swatch_panel(cx))
             .children(self.render_badge_menu(cx))
             .children(self.render_comment(cx))
@@ -1737,6 +1792,7 @@ mod tests {
     mod card_menu;
     mod clip;
     mod convert;
+    mod guest;
 
     use std::fs;
     use std::prelude::v1::test;

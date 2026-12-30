@@ -13,7 +13,7 @@ use crate::side_panel::{draw_header, draw_panel, header_button, title};
 use crate::theme::palette;
 
 const WIDTH: f64 = 279.0;
-const DROP_OFFSET: f64 = 20.0;
+pub(super) const DROP_OFFSET: f64 = 20.0;
 const GAP: f64 = 20.0;
 const ROW_SPACE: f32 = 6.0;
 pub(super) const SLOT: Slot = Slot {

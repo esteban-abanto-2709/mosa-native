@@ -90,6 +90,19 @@ impl Canvas {
         }
     }
 
+    pub(super) fn read_preview(&mut self, link: Link, cx: &mut Context<Self>) {
+        let root = self.root.clone();
+        let reading = cx.background_spawn(async move { read_image(&root, &link) });
+        cx.spawn(async move |this, cx| {
+            let image = reading.await;
+            let _ = this.update(cx, |this, cx| {
+                this.previews.images.extend(image);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn look_up_next(&mut self, cx: &mut Context<Self>) {
         while self.previews.looking_up < MOST_AT_ONCE
             && let Some((name, link)) = self.previews.waiting.pop()

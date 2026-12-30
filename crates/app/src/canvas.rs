@@ -5,6 +5,7 @@ mod columns;
 mod comments;
 mod convert;
 mod files;
+mod guest;
 mod layers;
 mod lines;
 mod link_form;
@@ -37,6 +38,8 @@ use self::clip::{FADED, Mark};
 use self::columns::{Gap, Layer, Slot, Titling, stack};
 use self::comments::{Commenting, Reading};
 use self::files::{FILE_HEIGHT, draw_file, draw_link, guessed_link_height, paper_box};
+use self::guest::Guest;
+pub use self::guest::Untrashed;
 use self::lines::{Labeling, LineDrag, Target};
 use self::link_form::LinkForm;
 use self::player::{Players, Slider};
@@ -587,6 +590,7 @@ pub struct Canvas {
     previews: Previews,
     players: Players,
     tray: Tray,
+    guest: Option<Guest>,
     history: History,
 }
 
@@ -661,6 +665,7 @@ impl Canvas {
             previews: Previews::default(),
             players: Players::default(),
             tray,
+            guest: None,
             history: History::default(),
         }
     }
@@ -1747,6 +1752,8 @@ impl Canvas {
                 self.convert_column(id, Some((icon, color)), Some(way), window, cx);
             }
             Step::Revert(converted) => self.revert_column(converted, way, window, cx),
+            Step::Land(landing) => self.land(landing, Some(way), window, cx),
+            Step::Return(dropped) => self.return_guest(dropped, way, window, cx),
             Step::Trash(doomed) => self.trash(doomed, Some(way), window, cx),
             Step::Restore(gone, changes) => self.bring_back(gone, changes, way, window, cx),
         }
@@ -3154,7 +3161,8 @@ impl Canvas {
             }
             card.want(self.folder.join(&card.name), tile, zoom * scale)
         };
-        self.cards.iter().filter_map(want).collect()
+        let wants = self.cards.iter().filter_map(want);
+        wants.chain(self.want_guest(scale)).collect()
     }
 
     fn measured(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
