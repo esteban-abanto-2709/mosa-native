@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 
 use board::{
-    Carried, Column, ColumnChange, CoverFile, LineChange, Place, Removed, RemovedTag, Restack,
-    Shift,
+    Carried, Column, ColumnChange, Converted, CoverFile, LineChange, Place, Removed, RemovedTag,
+    Restack, Shift,
 };
 
 use crate::geometry::Spot;
@@ -165,6 +165,12 @@ pub enum Step {
     Tag(TagChange),
     Trash(Doomed),
     Carry(Box<Carried>),
+    Convert {
+        id: String,
+        icon: String,
+        color: u32,
+    },
+    Revert(Box<Converted>),
     Restore(Vec<Gone>, Changes),
 }
 
@@ -232,7 +238,8 @@ impl History {
                 Step::Swatch(dyed) => follow(&mut dyed.name),
                 Step::Restore(_, changes) => changes.rename(from, to),
                 Step::Carry(carried) => carried.rename(board, from, to),
-                Step::Tag(_) => {}
+                Step::Revert(converted) => converted.rename(from, to),
+                Step::Tag(_) | Step::Convert { .. } => {}
                 Step::Rename {
                     from: name,
                     to: old,

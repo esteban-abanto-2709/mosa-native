@@ -1,4 +1,5 @@
 mod column;
+mod convert;
 mod cover;
 mod create;
 mod edit;
@@ -34,6 +35,7 @@ use image::read_text;
 
 use column::Names;
 pub use column::{Column, ColumnChange};
+pub use convert::{Converted, Reverted, convert_column, revert_column};
 pub use cover::{Cover, CoverFile, change_cover, is_cover, load_cover, read_cover};
 pub use create::{
     Renamed, TABLE, TODO, clean_name, copy_file, create_board, create_heading, create_link,

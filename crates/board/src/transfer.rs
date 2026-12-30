@@ -42,17 +42,17 @@ pub struct Carried {
     pub lines: Vec<String>,
     pub left: Vec<String>,
     taken: Vec<Value>,
-    here: Sides,
-    there: Sides,
+    pub(crate) here: Sides,
+    pub(crate) there: Sides,
 }
 
 #[derive(Clone, Debug)]
-struct Sides {
-    with: Layout,
-    without: Layout,
+pub(crate) struct Sides {
+    pub(crate) with: Layout,
+    pub(crate) without: Layout,
 }
 
-type Names = HashMap<String, String>;
+pub(crate) type Names = HashMap<String, String>;
 
 pub fn copy_cards(root: &Path, parcel: &Parcel, to: &[String]) -> Result<Copied, Error> {
     let (source, target) = (board_dir(root, &parcel.path), board_dir(root, to));
@@ -101,7 +101,7 @@ pub fn carry_cards(root: &Path, parcel: &Parcel, to: &[String]) -> Result<Carrie
         lines: parcel.lines.iter().map(|line| line.id.clone()).collect(),
         known: None,
     };
-    trip.run(|there, layout, made| {
+    trip.run(|there, _, layout, made| {
         for ((name, spot), new) in parcel.cards.iter().zip(made) {
             layout.receive(new, there.card_entry(name).cloned(), *spot);
         }
@@ -120,7 +120,7 @@ pub fn carry_back(root: &Path, carried: &Carried) -> Result<Carried, Error> {
         lines: carried.lines.clone(),
         known: Some(&carried.here),
     };
-    trip.run(|_, layout, made| {
+    trip.run(|_, _, layout, made| {
         let cards = || carried.cards.iter().zip(made);
         let keeps_names = { cards() }.all(|(card, new)| normalized(&card.was) == *new);
         if keeps_names && *layout == carried.there.without {
@@ -138,19 +138,19 @@ pub fn carry_back(root: &Path, carried: &Carried) -> Result<Carried, Error> {
     })
 }
 
-struct Carry<'a> {
-    root: &'a Path,
-    from: &'a [String],
-    to: &'a [String],
-    cards: Vec<(String, String)>,
-    lines: Vec<String>,
-    known: Option<&'a Sides>,
+pub(crate) struct Carry<'a> {
+    pub(crate) root: &'a Path,
+    pub(crate) from: &'a [String],
+    pub(crate) to: &'a [String],
+    pub(crate) cards: Vec<(String, String)>,
+    pub(crate) lines: Vec<String>,
+    pub(crate) known: Option<&'a Sides>,
 }
 
 impl Carry<'_> {
-    fn run(
+    pub(crate) fn run(
         self,
-        arrange: impl FnOnce(&Layout, &mut Layout, &[String]) -> Vec<String>,
+        arrange: impl FnOnce(&Layout, &mut Layout, &mut Layout, &[String]) -> Vec<String>,
     ) -> Result<Carried, Error> {
         let (source, target) = (
             board_dir(self.root, self.from),
@@ -175,7 +175,7 @@ impl Carry<'_> {
                 left_behind = known.without.clone();
             }
             let mut layout = here.clone();
-            let lines = arrange(&there, &mut layout, &names);
+            let lines = arrange(&there, &mut left_behind, &mut layout, &names);
             layout.write(&target)?;
             left_behind.write(&source).inspect_err(|_| {
                 let _ = here.write(&target);
@@ -240,7 +240,7 @@ fn at(path: &[String], name: &str) -> Vec<String> {
     names.map(normalized).collect()
 }
 
-fn line_id(line: &Value) -> Option<&str> {
+pub(crate) fn line_id(line: &Value) -> Option<&str> {
     line.get("id")?.as_str()
 }
 
@@ -266,12 +266,12 @@ impl Parcel {
         Ok(())
     }
 
-    fn names(&self, new: &[String]) -> Names {
+    pub(crate) fn names(&self, new: &[String]) -> Names {
         let old = self.cards.iter().map(|(name, _)| normalized(name));
         old.zip(new.iter().cloned()).collect()
     }
 
-    fn lines_in(&self, saved: &Layout, names: &Names) -> Vec<Value> {
+    pub(crate) fn lines_in(&self, saved: &Layout, names: &Names) -> Vec<Value> {
         let comes = |line: &&Value| {
             ENDS.iter().all(|end| {
                 let name = end_name(&mut (*line).clone(), end);
@@ -297,7 +297,7 @@ impl Parcel {
 }
 
 impl Layout {
-    fn card_entry(&self, name: &str) -> Option<&Value> {
+    pub(crate) fn card_entry(&self, name: &str) -> Option<&Value> {
         let name = Some(normalized(name));
         self.cards().iter().find(|card| entry_name(card) == name)
     }
@@ -307,7 +307,11 @@ impl Layout {
         lines.iter().find(|line| line_id(line) == Some(id))
     }
 
-    fn lift(&mut self, cards: &[(String, String)], lines: &[String]) -> (Vec<Value>, Vec<Value>) {
+    pub(crate) fn lift(
+        &mut self,
+        cards: &[(String, String)],
+        lines: &[String],
+    ) -> (Vec<Value>, Vec<Value>) {
         let (mut saved, mut taken) = (Vec::new(), Vec::new());
         for (name, _) in cards {
             let mut entry = Map::new();
@@ -336,14 +340,14 @@ impl Layout {
         }
     }
 
-    fn push_line(&mut self, line: Value) {
+    pub(crate) fn push_line(&mut self, line: Value) {
         let all = self.root.entry("lines").or_insert_with(|| json!([]));
         if let Some(all) = all.as_array_mut() {
             all.push(line);
         }
     }
 
-    fn receive(&mut self, name: &str, entry: Option<Value>, spot: Option<(i64, i64)>) {
+    pub(crate) fn receive(&mut self, name: &str, entry: Option<Value>, spot: Option<(i64, i64)>) {
         self.take(name, &mut Map::new());
         let mut entry = match entry {
             Some(Value::Object(entry)) => entry,
@@ -355,7 +359,7 @@ impl Layout {
         self.add(entry.into());
     }
 
-    fn bring_lines(&mut self, lines: Vec<Value>, names: &Names) -> Vec<String> {
+    pub(crate) fn bring_lines(&mut self, lines: Vec<Value>, names: &Names) -> Vec<String> {
         let mut ids = Vec::new();
         for mut line in lines {
             let id = new_id();
@@ -368,7 +372,7 @@ impl Layout {
     }
 }
 
-fn join_ends(line: &mut Value, names: &Names) {
+pub(crate) fn join_ends(line: &mut Value, names: &Names) {
     for end in ENDS {
         if let Some(name) = end_name(line, end)
             && let Some(new) = names.get(&name)

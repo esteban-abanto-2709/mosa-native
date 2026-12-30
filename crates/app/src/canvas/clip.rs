@@ -1,7 +1,9 @@
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 
-use board::{Carried, Column, Content, Contents, Copied, End, Error, Line, LineChange, Parcel};
+use board::{
+    Carried, CarriedCard, Column, Content, Contents, Copied, End, Error, Line, LineChange, Parcel,
+};
 use gpui_kit::*;
 
 use super::{Canvas, Grabbed, Placed, Released, count_label};
@@ -59,7 +61,7 @@ impl Mark {
 
 type Brought = Result<(Carried, Result<Contents, Error>), Error>;
 
-struct Lifted {
+pub(super) struct Lifted {
     names: Vec<String>,
     cards: Vec<Placed>,
     columns: Vec<Column>,
@@ -358,7 +360,7 @@ impl Canvas {
         cx.notify();
     }
 
-    fn show_counts(&mut self, contents: &Result<Contents, Error>) {
+    pub(super) fn show_counts(&mut self, contents: &Result<Contents, Error>) {
         for card in contents.iter().flat_map(|it| &it.cards) {
             let index = self.index_of(&card.name);
             if let Content::Board(board) = &card.content
@@ -391,10 +393,20 @@ impl Canvas {
                 .fold(self.root.clone(), |it, name| it.join(name))
         };
         let (from, to) = (folder(&carried.from), folder(&carried.path));
-        for card in &carried.cards {
+        self.follow_moved(&carried.cards, (&from, &to), &carried.left, cx);
+    }
+
+    pub(super) fn follow_moved(
+        &mut self,
+        cards: &[CarriedCard],
+        (from, to): (&Path, &Path),
+        left: &[String],
+        cx: &mut Context<Self>,
+    ) {
+        for card in cards {
             self.file_moved(from.join(&card.was), to.join(&card.name), card.is_board, cx);
         }
-        if let Some(problem) = describe_left(&carried.left) {
+        if let Some(problem) = describe_left(left) {
             self.warn(problem, cx);
         }
     }
@@ -466,7 +478,7 @@ impl Canvas {
         cx.notify();
     }
 
-    fn lift(&mut self, names: Vec<String>, ids: &[String]) -> Lifted {
+    pub(super) fn lift(&mut self, names: Vec<String>, ids: &[String]) -> Lifted {
         let columns = self.columns.clone();
         let mut cards = Vec::new();
         for name in &names {
@@ -490,7 +502,7 @@ impl Canvas {
         }
     }
 
-    fn put_down(&mut self, lifted: Lifted, cx: &mut Context<Self>) {
+    pub(super) fn put_down(&mut self, lifted: Lifted, cx: &mut Context<Self>) {
         self.cards.extend(lifted.cards);
         self.lines.extend(lifted.lines);
         self.take_back(&lifted.columns, &lifted.names);

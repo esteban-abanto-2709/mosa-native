@@ -2,6 +2,7 @@ mod caption;
 mod clip;
 mod columns;
 mod comments;
+mod convert;
 mod files;
 mod layers;
 mod lines;
@@ -1008,27 +1009,29 @@ impl Canvas {
     }
 
     fn conversion(&self) -> Option<Convert> {
-        self.selected_cards().next()?;
         if !self.selected_columns.is_empty() {
-            return None;
+            let is_alone = self.selected_columns.len() == 1 && self.selected.is_empty();
+            return is_alone.then_some(Convert::Board);
         }
+        self.selected_cards().next()?;
         if self.selected_cards().all(Placed::is_heading) {
-            return Some(Convert::ToNote);
+            return Some(Convert::Note);
         }
         let is_plain = |card: &Placed| card.is_note && card.style().is_none();
         let are_plain = self.selected_cards().all(is_plain);
-        are_plain.then_some(Convert::ToHeading)
+        are_plain.then_some(Convert::Heading)
     }
 
     pub fn convert(&mut self, convert: Convert, window: &mut Window, cx: &mut Context<Self>) {
         if self.conversion() != Some(convert) {
             return;
         }
-        let names = self.selected_cards().map(|card| card.name.clone());
         let style = match convert {
-            Convert::ToHeading => Some(Style::Heading),
-            Convert::ToNote => None,
+            Convert::Board => return self.convert_chosen_column(window, cx),
+            Convert::Heading => Some(Style::Heading),
+            Convert::Note => None,
         };
+        let names = self.selected_cards().map(|card| card.name.clone());
         let names = names.collect();
         self.change(names, |place| place.style = style, window, cx);
     }
@@ -1730,6 +1733,10 @@ impl Canvas {
                 self.history.keep(way, Step::Trash(doomed));
             }
             Step::Carry(carried) => self.carry_back(carried, way, window, cx),
+            Step::Convert { id, icon, color } => {
+                self.convert_column(id, Some((icon, color)), Some(way), window, cx);
+            }
+            Step::Revert(converted) => self.revert_column(converted, way, window, cx),
             Step::Trash(doomed) => self.trash(doomed, Some(way), window, cx),
             Step::Restore(gone, changes) => self.bring_back(gone, changes, way, window, cx),
         }

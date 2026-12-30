@@ -124,22 +124,25 @@ pub struct Tool {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Convert {
-    ToHeading,
-    ToNote,
+    Board,
+    Heading,
+    Note,
 }
 
 impl Convert {
     fn label(self) -> &'static str {
         match self {
-            Convert::ToHeading => "Convert to Heading",
-            Convert::ToNote => "Convert to Note",
+            Convert::Board => "Convert to Board",
+            Convert::Heading => "Convert to Heading",
+            Convert::Note => "Convert to Note",
         }
     }
 
     fn icon(self) -> &'static str {
         match self {
-            Convert::ToHeading => "icons/heading.svg",
-            Convert::ToNote => "icons/sticky-note.svg",
+            Convert::Board => "icons/layout-dashboard.svg",
+            Convert::Heading => "icons/heading.svg",
+            Convert::Note => "icons/sticky-note.svg",
         }
     }
 }

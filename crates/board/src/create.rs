@@ -14,6 +14,7 @@ use crate::{
 
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
 const LONGEST_NAME: usize = 120;
+const UNTITLED: &str = "Untitled";
 const NOTE_WIDTH: i64 = 300;
 const HEADING_WIDTH: i64 = 400;
 const SWATCH: u32 = 0xa9cdf0;
@@ -32,6 +33,14 @@ pub fn clean_name(typed: &str) -> Option<String> {
         || IGNORED.contains(&name.as_str())
         || is_reserved(&name);
     (!is_bad).then_some(name)
+}
+
+pub(crate) fn folder_name(title: &str) -> String {
+    let is_forbidden = |c: char| FORBIDDEN.contains(c) || c.is_control() || c.is_whitespace();
+    let words = title.split(is_forbidden).filter(|word| !word.is_empty());
+    let name: String = normalized(&words.collect::<Vec<_>>().join(" "));
+    let name: String = name.chars().take(LONGEST_NAME).collect();
+    clean_name(name.trim_matches(['.', ' '])).unwrap_or_else(|| UNTITLED.into())
 }
 
 fn is_reserved(name: &str) -> bool {
@@ -106,7 +115,7 @@ fn create_text(
 
 pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     let mut layout = Layout::read(dir)?;
-    let name = claim(dir, "Untitled", "", |path| fs::create_dir(path))?;
+    let name = claim(dir, UNTITLED, "", |path| fs::create_dir(path))?;
     layout.add(json!({ "name": name, "x": x, "y": y }));
     layout.write(dir).inspect_err(|_| {
         let _ = fs::remove_dir(dir.join(&name));
@@ -317,7 +326,7 @@ pub fn keep_my_version(dir: &Path, name: &str, text: &str) -> Result<Option<Stri
     Ok(Some(name))
 }
 
-fn claim(
+pub(crate) fn claim(
     dir: &Path,
     base: &str,
     extension: &str,
