@@ -58,13 +58,11 @@ fn a_copy_shows_its_note_as_it_is_now(cx: &mut TestAppContext) {
 
 fn beside(dir: &TempDir) {
     write(dir, COPY, "Note=Guest list.md\n");
-    let layout = read(dir, "board.json");
-    let entry = r#""cards": [{"name": "Guest list.synced", "x": 80, "y": 640},"#;
-    write(
-        dir,
-        "board.json",
-        &layout.replacen(r#""cards": ["#, entry, 1),
-    );
+    let mut layout: serde_json::Value = serde_json::from_str(&read(dir, "board.json")).unwrap();
+    let entry = serde_json::json!({"name": COPY, "x": 80, "y": 640});
+    layout["cards"].as_array_mut().unwrap().insert(0, entry);
+    let text = serde_json::to_string_pretty(&layout).unwrap();
+    write(dir, "board.json", &(text + "\n"));
 }
 
 fn beside_shown(cx: &mut TestAppContext) -> (TempDir, Entity<Boards>, &mut VisualTestContext) {
@@ -131,4 +129,71 @@ fn a_link_in_a_copy_starts_from_the_board_of_its_note(cx: &mut TestAppContext) {
     enter(&boards, "Menu", cx);
     click_card(&boards, COPY, cx);
     assert_eq!(path(&boards, cx), "Menu/Hot");
+}
+
+fn entry(dir: &TempDir, board: &str, name: &str) -> serde_json::Value {
+    let layout: serde_json::Value = serde_json::from_str(&read(dir, board)).unwrap();
+    let cards = layout["cards"].as_array().unwrap().iter();
+    { cards }.find(|card| card["name"] == name).unwrap().clone()
+}
+
+fn recolor(boards: &Entity<Boards>, color: u32, cx: &mut VisualTestContext) {
+    let canvas = boards.read_with(cx, |boards, _| match &boards.page {
+        Page::Board(canvas) => canvas.clone(),
+        Page::Problem(problem) => panic!("{problem}"),
+    });
+    canvas.update_in(cx, |canvas, window, cx| {
+        canvas.recolor(Some(color), window, cx)
+    });
+    settle(cx);
+}
+
+#[gpui_kit::test]
+fn the_color_and_the_size_are_shared_and_undone_in_one_step(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = beside_shown(cx);
+    let before = layout(&dir);
+    for names in [&[COPY][..], &[NOTE], &[NOTE, COPY]] {
+        select(&boards, names, cx);
+        recolor(&boards, 0x112233, cx);
+        for name in [NOTE, COPY] {
+            assert_eq!(note(&boards, name, cx).1.color, Some(0x112233));
+        }
+        assert_eq!(entry(&dir, "board.json", NOTE)["color"], "#112233");
+        assert!(entry(&dir, "board.json", COPY).get("color").is_none());
+        keys("secondary-z", cx);
+        assert_eq!(layout(&dir), before);
+        assert_eq!(note(&boards, COPY, cx).1.color, None);
+    }
+    for name in [COPY, NOTE] {
+        select(&boards, &[name], cx);
+        let from = grip(&boards, name, cx) + point(px(290.), px(12.));
+        cx.update(|window, cx| window.drag(from, from + point(px(60.), px(0.)), cx));
+        settle(cx);
+        for name in [NOTE, COPY] {
+            assert_eq!(note(&boards, name, cx).1.width, Some(360.0));
+        }
+        assert_eq!(entry(&dir, "board.json", NOTE)["w"], 360);
+        assert!(entry(&dir, "board.json", COPY).get("w").is_none());
+        keys("secondary-z", cx);
+        assert_eq!(note(&boards, COPY, cx).1.width, Some(300.0));
+        assert_eq!(entry(&dir, "board.json", NOTE)["w"], 300);
+    }
+}
+
+#[gpui_kit::test]
+fn a_copy_moves_alone_and_colors_its_note_in_another_board(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project(cx);
+    let (home, was) = (entry(&dir, "board.json", NOTE), layout(&dir));
+    enter(&boards, "Menu", cx);
+    drag(&boards, COPY, (40., 20.), cx);
+    recolor(&boards, 0x112233, cx);
+    let note = entry(&dir, "board.json", NOTE);
+    assert_eq!(
+        (&note["x"], &note["color"]),
+        (&home["x"], &"#112233".into())
+    );
+    let copy = entry(&dir, "Menu/board.json", COPY);
+    assert!(copy["x"] != 200 && copy.get("color").is_none());
+    keys("secondary-z", cx);
+    assert_eq!(layout(&dir), was);
 }

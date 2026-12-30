@@ -8,7 +8,10 @@ use crate::create::names_in;
 use crate::references::{Copy, find_copies, follow, inside, read_copy, write_copy};
 use crate::shortcut::real_path;
 use crate::trash::{board_dir, find_in_trash, is_plain, rename_entry};
-use crate::{Card, Content, Error, Layout, entry_name, replace};
+use crate::{
+    Card, ColumnChange, Content, Error, Layout, LineChange, Place, Shift, entry_name, normalized,
+    replace,
+};
 
 pub(crate) const EXTENSION: &str = ".synced";
 const NOTE: &str = ".md";
@@ -80,6 +83,90 @@ pub(crate) fn find_original(root: &Path, file: &Path) -> Option<(Vec<String>, St
     let mut path = real_path(root, &target).unwrap_or(target);
     let name = path.pop()?;
     Some((path, name))
+}
+
+pub fn change_board(
+    root: &Path,
+    path: &[String],
+    shifts: &[Shift],
+    columns: &[ColumnChange],
+    lines: &[LineChange],
+) -> Result<(), Error> {
+    let dir = board_dir(root, path);
+    let real = fs::canonicalize(&dir)?;
+    let (copies, others): (Vec<_>, Vec<_>) =
+        shifts.iter().partition(|shift| is_synced(&shift.name));
+    let others = others.into_iter().cloned();
+    let mut all: Vec<_> = others.map(|shift| (real.clone(), shift)).collect();
+    for Shift { name, from, to } in copies {
+        let mut own = to.clone();
+        own.wear(from);
+        if own != *from {
+            let (name, from) = (name.clone(), from.clone());
+            all.push((
+                real.clone(),
+                Shift {
+                    name,
+                    from,
+                    to: own,
+                },
+            ));
+        }
+        if to.wears(from) {
+            continue;
+        }
+        let original = find_original(root, &dir.join(name));
+        let (path, name) = original.ok_or_else(|| Error::Moved(name.clone()))?;
+        let folder = fs::canonicalize(board_dir(root, &path))?;
+        let is_done = |(there, shift): &(PathBuf, Shift)| {
+            *there == folder
+                && normalized(&shift.name) == normalized(&name)
+                && shift.from.wears(from)
+                && shift.to.wears(to)
+        };
+        if !all.iter().any(is_done) {
+            let position = None;
+            let from = Place {
+                position,
+                ..from.clone()
+            };
+            let mut look = from.clone();
+            look.wear(to);
+            let to = look;
+            all.push((folder, Shift { name, from, to }));
+        }
+    }
+
+    let mut layouts = vec![(real.clone(), Layout::read(&real)?)];
+    for (folder, _) in &all {
+        if !layouts.iter().any(|(there, _)| there == folder) {
+            layouts.push((folder.clone(), Layout::read(folder)?));
+        }
+    }
+    let mut changed = Vec::new();
+    for (folder, before) in &layouts {
+        let shifts = all.iter().filter(|(there, _)| there == folder);
+        let shifts: Vec<_> = shifts.map(|(_, shift)| shift.clone()).collect();
+        let is_here = *folder == real;
+        let (columns, lines) = if is_here {
+            (columns, lines)
+        } else {
+            (&[][..], &[][..])
+        };
+        let mut after = before.clone();
+        after.change(folder, &shifts, columns, lines)?;
+        if after != *before {
+            changed.push((folder, before, after));
+        }
+    }
+    for (at, (folder, _, after)) in changed.iter().enumerate() {
+        after.write(folder).inspect_err(|_| {
+            for (folder, before, _) in &changed[..at] {
+                let _ = before.write(folder);
+            }
+        })?;
+    }
+    Ok(())
 }
 
 pub(crate) fn hand_over(

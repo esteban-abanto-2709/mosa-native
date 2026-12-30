@@ -271,6 +271,15 @@ impl Placed {
         self.fit();
     }
 
+    fn wear(&mut self, place: &Place) {
+        self.place.wear(place);
+        self.fit();
+    }
+
+    fn takes_tags(&self) -> bool {
+        self.source.is_some() || board::takes_tags(&self.name)
+    }
+
     fn set_slot(&mut self, slot: Option<Slot>) {
         if self.slot != slot {
             self.slot = slot;
@@ -2009,9 +2018,9 @@ impl Canvas {
         if changes.is_empty() {
             return;
         }
-        for Moved { name, to, .. } in &changes.cards {
-            if let Some(card) = self.cards.iter_mut().find(|card| card.name == *name) {
-                card.sit(to);
+        for Moved { name, from, to } in &changes.cards {
+            if let Some(index) = self.index_of(name) {
+                self.seat(index, from, to);
             }
         }
         for ColumnChange { from, to } in &changes.columns {
@@ -2027,11 +2036,12 @@ impl Canvas {
         let shifts = changes.cards.iter().map(Moved::shift);
         let shifts: Vec<_> = shifts.filter(|shift| shift.from != shift.to).collect();
         let (folder, this) = (self.folder.clone(), cx.weak_entity());
+        let (root, path) = (self.root.clone(), self.path());
         let (columns, lines) = (changes.columns.clone(), changes.lines.clone());
         let order = changes.order.clone();
         let work = move || match order {
             Some(order) => board::restack(&folder, &order, &columns),
-            None => board::change(&folder, &shifts, &columns, &lines),
+            None => board::change_board(&root, &path, &shifts, &columns, &lines),
         };
         let done = move |result: Result<(), Error>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
@@ -2149,11 +2159,54 @@ impl Canvas {
 
     fn refuse(&mut self, moved: &[Moved]) {
         for Moved { name, from, to } in moved {
-            let mut cards = self.cards.iter_mut();
-            if let Some(card) = cards.find(|card| card.name == *name && card.seat() == *to) {
-                card.sit(from);
+            let index = self.index_of(name);
+            if let Some(index) = index.filter(|index| self.cards[*index].seat() == *to) {
+                self.seat(index, to, from);
             }
         }
+    }
+
+    fn seat(&mut self, index: usize, from: &Seat, to: &Seat) {
+        self.cards[index].sit(to);
+        if !to.place.wears(&from.place) {
+            self.share_look(index);
+        }
+    }
+
+    fn share_look(&mut self, index: usize) {
+        let place = self.cards[index].place.clone();
+        for other in self.cards_of(&self.file(index)) {
+            if other != index {
+                self.cards[other].wear(&place);
+            }
+        }
+    }
+
+    fn resize(
+        &mut self,
+        index: usize,
+        width: Option<f64>,
+        height: Option<Height>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let card = &self.cards[index];
+        if card.source.is_none() {
+            let moved = self.save_card(index, card.spot, width, height, window, cx);
+            self.share_look(index);
+            self.history.record(Step::Move(vec![moved].into()));
+            return;
+        }
+        let change = |place: &mut Place| {
+            place.width = width.or(place.width);
+            place.height = match height {
+                Some(Height::Fixed(height)) => Some(height as f64),
+                Some(Height::Auto) => None,
+                None => place.height,
+            };
+        };
+        let changes = self.changed_cards(vec![card.name.clone()], change);
+        self.put_back(changes.into(), None, window, cx);
     }
 
     fn grabbed(&self) -> Grabbed {
@@ -2816,9 +2869,7 @@ impl Canvas {
             return false;
         }
         self.cards[index].height = None;
-        let spot = self.cards[index].spot;
-        let moved = self.save_card(index, spot, None, Some(Height::Auto), window, cx);
-        self.history.record(Step::Move(vec![moved].into()));
+        self.resize(index, None, Some(Height::Auto), window, cx);
         cx.notify();
         true
     }
@@ -3188,8 +3239,7 @@ impl Canvas {
                 let new_height = card.height.filter(|_| card.height != height);
                 if new_width.is_some() || new_height.is_some() {
                     let fixed = new_height.map(|height| Height::Fixed(height as i64));
-                    let moved = self.save_card(index, card.spot, new_width, fixed, window, cx);
-                    self.history.record(Step::Move(vec![moved].into()));
+                    self.resize(index, new_width, fixed, window, cx);
                 }
                 return;
             }

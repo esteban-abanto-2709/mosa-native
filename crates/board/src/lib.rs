@@ -54,7 +54,7 @@ use shortcut::is_shortcut;
 pub use shortcut::{Original, Shortcut};
 use style::read_color;
 pub use style::{Style, parse_color, write_color};
-pub use synced::Source;
+pub use synced::{Source, change_board};
 pub use tags::{
     RemovedTag, TAGS_FILE, Tag, Tags, clean_tag, find_tag, list_tags, next_tag_color, recolor_tag,
     remove_tag, rename_tag, restore_tag, tag_key,
@@ -170,6 +170,20 @@ impl Place {
             comment: card.comment.clone(),
             is_locked: card.is_locked,
         }
+    }
+
+    pub fn wear(&mut self, other: &Self) {
+        self.width = other.width;
+        self.height = other.height;
+        self.color = other.color;
+        self.style = other.style;
+        self.tags.clone_from(&other.tags);
+    }
+
+    pub fn wears(&self, other: &Self) -> bool {
+        let mut dressed = self.clone();
+        dressed.wear(other);
+        dressed == *self
     }
 
     fn numbers(&self) -> [(&'static str, Option<f64>); 4] {
@@ -391,15 +405,7 @@ pub fn change(
         return Ok(());
     }
     let mut layout = Layout::read(dir)?;
-    for shift in shifts {
-        layout.shift(dir, shift)?;
-    }
-    if !columns.is_empty() {
-        layout.change_columns(&card_names(dir)?, columns)?;
-    }
-    for line in lines {
-        layout.change_line(dir, line)?;
-    }
+    layout.change(dir, shifts, columns, lines)?;
     layout.write(dir)
 }
 
@@ -615,6 +621,25 @@ impl Layout {
             root,
             ends_with_newline: bytes.ends_with(b"\n"),
         })
+    }
+
+    fn change(
+        &mut self,
+        dir: &Path,
+        shifts: &[Shift],
+        columns: &[ColumnChange],
+        lines: &[LineChange],
+    ) -> Result<(), Error> {
+        for shift in shifts {
+            self.shift(dir, shift)?;
+        }
+        if !columns.is_empty() {
+            self.change_columns(&card_names(dir)?, columns)?;
+        }
+        for line in lines {
+            self.change_line(dir, line)?;
+        }
+        Ok(())
     }
 
     fn cards(&self) -> &[Value] {

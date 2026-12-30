@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use board::search::Place;
-use board::{Error, Tags, tag_key, takes_tags};
+use board::{Error, Tags, tag_key};
 use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -104,7 +104,7 @@ impl Canvas {
     }
 
     pub fn chosen_tags(&self) -> Vec<Vec<String>> {
-        let cards = self.selected_cards().filter(|card| takes_tags(&card.name));
+        let cards = self.selected_cards().filter(|card| card.takes_tags());
         let cards = cards.map(|card| card.place.tags.clone());
         let columns = self.chosen_columns().map(|column| column.tags.clone());
         cards.chain(columns).collect()
@@ -132,7 +132,7 @@ impl Canvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let cards = self.selected_cards().filter(|card| takes_tags(&card.name));
+        let cards = self.selected_cards().filter(|card| card.takes_tags());
         let names = cards.map(|card| card.name.clone()).collect();
         let changes = Changes {
             cards: self.changed_cards(names, |place| change(&mut place.tags)),
