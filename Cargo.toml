@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["vendor"]
 
 [workspace.package]
 edition = "2024"
@@ -9,3 +10,6 @@ repository = "https://github.com/esteban-abanto-2709/mosa-native"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+[patch.crates-io]
+gpui_platform_windows = { path = "vendor/gpui_platform_windows" }
