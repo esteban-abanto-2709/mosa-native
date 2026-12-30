@@ -82,6 +82,7 @@ fn each_selection_shows_only_its_actions(cx: &mut TestAppContext) {
         "Cut",
         "Copy",
         "Duplicate",
+        "Move to Board",
         "Move to Trash",
         "Bring to Front",
         "Send to Back",
@@ -214,4 +215,59 @@ fn the_whole_menu_is_seen_near_the_edges(cx: &mut TestAppContext) {
     let menu = cx.update(|window, _| window.find(MENU).bounds());
     assert!(menu.left() >= px(0.) && menu.top() >= px(0.));
     assert_eq!(menu.bottom_right(), at);
+}
+
+fn unsorted(dir: &TempDir, board: &str) -> Vec<String> {
+    let cards = board::open(&dir.path().join(board)).unwrap().cards;
+    let cards = cards.into_iter().filter(|card| card.position.is_none());
+    cards.map(|card| card.name).collect()
+}
+
+fn point_at(label: &str, cx: &mut VisualTestContext) {
+    let items = items(cx);
+    let (_, at) = items.iter().find(|(name, _)| name == label).unwrap();
+    cx.simulate_mouse_move(*at, None, Modifiers::default());
+    settle(cx);
+}
+
+#[gpui_kit::test]
+fn cards_go_to_a_board_of_the_second_menu(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    let before = layout(&dir);
+    select(&boards, &["Rain plan.md", "Piñata.md"], cx);
+    open_on(&boards, "Piñata.md", cx);
+    point_at("Move to Board", cx);
+    let shown = actions(cx);
+    assert!(shown.contains(&"Menu".into()) && !shown.contains(&"Parent board".into()));
+    choose("Menu", cx);
+    assert!(!is_open(cx));
+    assert_eq!(unsorted(&dir, "Menu"), ["Piñata.md", "Rain plan.md"]);
+    assert!(!dir.path().join("Piñata.md").exists());
+    keys("secondary-z", cx);
+    assert_eq!(layout(&dir), before);
+    assert!(dir.path().join("Piñata.md").exists());
+}
+
+#[gpui_kit::test]
+fn cards_go_to_the_parent_board_with_the_keys(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    enter(&boards, "Menu", cx);
+    open_on(&boards, "Drinks.md", cx);
+    keys("down down down down right", cx);
+    assert!(actions(cx).contains(&"Parent board".into()));
+    keys("enter", cx);
+    assert!(!is_open(cx));
+    assert_eq!(unsorted(&dir, ""), ["Drinks.md"]);
+    assert!(!dir.path().join("Menu/Drinks.md").exists());
+    keys("secondary-z", cx);
+    assert!(dir.path().join("Menu/Drinks.md").exists());
+    assert!(unsorted(&dir, "").is_empty());
+}
+
+#[gpui_kit::test]
+fn a_board_with_nowhere_to_go_does_not_offer_it(cx: &mut TestAppContext) {
+    let (_dir, boards, cx) = open(cx);
+    open_on(&boards, "Menu", cx);
+    let shown = actions(cx);
+    assert!(shown.contains(&"Cut".into()) && !shown.contains(&"Move to Board".into()));
 }

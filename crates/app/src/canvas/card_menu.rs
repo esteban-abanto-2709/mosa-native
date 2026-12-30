@@ -8,6 +8,8 @@ use super::Canvas;
 use crate::theme::palette;
 
 const WIDTH: Pixels = px(256.);
+const BOARDS_WIDTH: Pixels = px(224.);
+const BOARDS_HEIGHT: Pixels = px(320.);
 
 pub(super) struct CardMenu {
     at: Point<Pixels>,
@@ -42,7 +44,9 @@ impl Canvas {
             _ => {}
         }
         let this = cx.weak_entity();
-        let menu = PopupMenu::build(window, cx, |menu, _, _| self.fill_menu(menu, this));
+        let menu = PopupMenu::build(window, cx, |menu, window, cx| {
+            self.fill_menu(menu, this, window, cx)
+        });
         let closes = cx.subscribe(&menu, |this, _, _: &DismissEvent, cx| {
             this.menu = None;
             cx.notify();
@@ -56,7 +60,13 @@ impl Canvas {
         cx.notify();
     }
 
-    fn fill_menu(&self, menu: PopupMenu, this: WeakEntity<Self>) -> PopupMenu {
+    fn fill_menu(
+        &self,
+        menu: PopupMenu,
+        this: WeakEntity<Self>,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
         let mut menu = menu
             .accessibility_label("Card options")
             .action_context(self.focus.clone())
@@ -80,7 +90,26 @@ impl Canvas {
                 .item(
                     with_keys("Duplicate", format!("{control} D"))
                         .on_click(run(&this, Self::duplicate)),
-                )
+                );
+            let boards = self.boards_to_go();
+            if !self.selected.is_empty() && !boards.is_empty() {
+                let (this, focus) = (this.clone(), self.focus.clone());
+                menu = menu.submenu("Move to Board", window, cx, move |menu, _, _| {
+                    let menu = menu
+                        .action_context(focus.clone())
+                        .min_w(BOARDS_WIDTH)
+                        .max_w(BOARDS_WIDTH)
+                        .max_h(BOARDS_HEIGHT)
+                        .scrollable(true);
+                    boards.iter().cloned().fold(menu, |menu, (name, path)| {
+                        let click = run(&this, move |this, window, cx| {
+                            this.send_selected(path.clone(), window, cx);
+                        });
+                        menu.item(PopupMenuItem::new(name).on_click(click))
+                    })
+                });
+            }
+            menu = menu
                 .item(with_keys("Move to Trash", "Del").on_click(run(&this, Self::trash_selected)))
                 .separator();
         }
@@ -128,7 +157,10 @@ fn run(
 ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     let this = this.clone();
     move |_, window, cx| {
-        let _ = this.update(cx, |this, cx| action(this, window, cx));
+        let _ = this.update(cx, |this, cx| {
+            this.focus(window, cx);
+            action(this, window, cx);
+        });
     }
 }
 
