@@ -128,7 +128,7 @@ fn an_action_is_for_everything_selected(cx: &mut TestAppContext) {
     open_on(&boards, "Guest list.md", cx);
     choose("Lock Position", cx);
     assert!(!is_open(cx));
-    let contents = board::open(dir.path()).unwrap();
+    let contents = board::open(dir.path(), &[]).unwrap();
     let locked = contents.cards.iter().filter(|card| card.is_locked);
     let locked: Vec<_> = locked.map(|card| card.name.as_str()).collect();
     assert_eq!(locked, names);
@@ -174,7 +174,7 @@ fn the_keys_move_in_the_menu_and_not_the_cards(cx: &mut TestAppContext) {
     assert_eq!(layout(&dir), before);
     keys("up enter", cx);
     assert!(!is_open(cx));
-    let contents = board::open(dir.path()).unwrap();
+    let contents = board::open(dir.path(), &[]).unwrap();
     let mut cards = contents.cards.iter();
     assert!(cards.any(|card| card.name == "Piñata.md" && card.is_locked));
     keys("secondary-z", cx);
@@ -218,7 +218,7 @@ fn the_whole_menu_is_seen_near_the_edges(cx: &mut TestAppContext) {
 }
 
 fn unsorted(dir: &TempDir, board: &str) -> Vec<String> {
-    let cards = board::open(&dir.path().join(board)).unwrap().cards;
+    let cards = board::open(&dir.path().join(board), &[]).unwrap().cards;
     let cards = cards.into_iter().filter(|card| card.position.is_none());
     cards.map(|card| card.name).collect()
 }

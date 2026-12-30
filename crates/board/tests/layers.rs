@@ -54,7 +54,7 @@ fn first_to_the_front(root: &Path) -> (Restack, Vec<ColumnChange>) {
             to: Some(to),
         }
     };
-    let columns = open(root).unwrap().columns.into_iter().map(sink);
+    let columns = open(root, &[]).unwrap().columns.into_iter().map(sink);
     (order, columns.collect())
 }
 
@@ -110,7 +110,7 @@ fn a_deleted_card_does_not_stop_the_others() {
     let lost = lost.replace("\"y\": 0 },\n  ],", "\"y\": 0 }\n  ],");
     fs::write(root.join("board.json"), lost).unwrap();
     restack(root, &order, &[]).unwrap();
-    let cards = open(root).unwrap().cards.into_iter();
+    let cards = open(root, &[]).unwrap().cards.into_iter();
     let names: Vec<_> = cards.map(|card| card.name).collect();
     assert_eq!(names, ["Café.md", "Inside.md", "a.md", "c.md"]);
 }

@@ -101,7 +101,7 @@ fn a_column_becomes_a_board_and_comes_back_as_it_was() {
             (&json!("loose"), &json!("Top.md"))
         ]
     );
-    let inside = open(&dir.path().join("Act 1 who")).unwrap();
+    let inside = open(&dir.path().join("Act 1 who"), &[]).unwrap();
     let cards: Vec<_> = { inside.cards.iter() }
         .map(|card| (card.name.as_str(), card.position, card.color))
         .collect();
@@ -144,7 +144,7 @@ fn undo_keeps_a_board_that_got_something_new() {
     assert_eq!(back.cards[2].name, "One 2.md");
     assert_eq!(text(&dir, "Act 1 who/New.md"), "new");
     assert_eq!(text(&dir, "One.md"), "taken");
-    let home = open(dir.path()).unwrap();
+    let home = open(dir.path(), &[]).unwrap();
     let column = home.columns.iter().find(|it| it.id == "act").unwrap();
     assert_eq!(column.cards, ["Two.md", "Sub", "One 2.md"]);
     let card = |name: &str| home.cards.iter().find(|card| card.name == name).unwrap();
@@ -173,7 +173,7 @@ fn undo_brings_back_what_is_left_and_what_was_drawn() {
 
     let back = revert_column(dir.path(), &[], &done).unwrap();
     assert!(!back.keeps_board && !has(&dir, "Act 1 who"));
-    let home = open(dir.path()).unwrap();
+    let home = open(dir.path(), &[]).unwrap();
     let column = home.columns.iter().find(|it| it.id == "act").unwrap();
     assert_eq!(column.cards, ["Two.md", "Sub"]);
     let last = home.columns.iter().find(|it| it.id == "last").unwrap();
@@ -225,7 +225,7 @@ fn the_name_of_the_board_is_free_and_fits_a_folder() {
         let path = ["In".to_string()];
         let done = convert_column(dir.path(), &path, "c", look).unwrap();
         assert_eq!(done.name, name);
-        let home = open(&dir.path().join("In")).unwrap();
+        let home = open(&dir.path().join("In"), &[]).unwrap();
         assert!(home.columns.is_empty());
         let board = &home.cards[0];
         assert_eq!((board.name.as_str(), board.color), (name, Some(0x123456)));

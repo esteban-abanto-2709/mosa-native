@@ -634,6 +634,7 @@ pub fn draw_hit(
     let icon = match hit.kind {
         Kind::Note => "icons/sticky-note.svg",
         Kind::Board => "icons/layout-dashboard.svg",
+        Kind::Shortcut => "icons/square-arrow-out-up-right.svg",
         Kind::Image => "icons/image.svg",
         Kind::Link => "icons/link-2.svg",
         Kind::File => "icons/file.svg",

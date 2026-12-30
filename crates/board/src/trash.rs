@@ -300,7 +300,7 @@ pub fn read_trash(root: &Path) -> Result<Vec<Trashed>, Error> {
         let deleted_at = value.get("deletedAt").and_then(Value::as_str);
         found.push(Trashed {
             deleted_at: deleted_at.and_then(|time| time.parse().ok()),
-            card: Card::read(&file, entry.name, value.get("layout")),
+            card: Card::read(root, &file, entry.name, value.get("layout")),
             id: entry.id,
             path: entry.path,
         });

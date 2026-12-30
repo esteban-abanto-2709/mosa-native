@@ -18,7 +18,7 @@ fn chosen(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> [Vec<String>; 
 }
 
 fn saved(dir: &TempDir, board: &str) -> Contents {
-    board::open(&dir.path().join(board)).unwrap()
+    board::open(&dir.path().join(board), &[]).unwrap()
 }
 
 fn spot_in(contents: &Contents, name: &str) -> (f64, f64) {

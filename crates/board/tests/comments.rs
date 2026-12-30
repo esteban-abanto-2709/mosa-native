@@ -14,7 +14,7 @@ const LAYOUT: &str = r#"{
 }"#;
 
 fn comment_of(root: &Path, name: &str) -> Option<String> {
-    let mut cards = open(root).unwrap().cards.into_iter();
+    let mut cards = open(root, &[]).unwrap().cards.into_iter();
     cards.find(|card| card.name == name).unwrap().comment
 }
 
@@ -34,7 +34,7 @@ fn the_comment_of_a_card_and_a_column_is_read_saved_and_undone() {
     assert_eq!(comment_of(root, "copy.synced").unwrap(), "Mine");
 
     let shift = |name: &str, comment: Option<&str>| {
-        let cards = open(root).unwrap().cards.into_iter();
+        let cards = open(root, &[]).unwrap().cards.into_iter();
         let from = Place::of(&{ cards }.find(|card| card.name == name).unwrap());
         let to = Place {
             comment: comment.map(String::from),
@@ -44,7 +44,7 @@ fn the_comment_of_a_card_and_a_column_is_read_saved_and_undone() {
         Shift { name, from, to }
     };
     let shifts = [shift("a.md", None), shift("new.md", Some("Ask"))];
-    let from = open(root).unwrap().columns.remove(0);
+    let from = open(root, &[]).unwrap().columns.remove(0);
     assert_eq!(from.comment.as_deref(), Some("Too long"));
     let mut to = from.clone();
     to.comment = None;

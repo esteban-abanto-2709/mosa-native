@@ -18,6 +18,7 @@ type Edited = (TagChange, Vec<String>);
 pub(super) const SIZE: f64 = 24.0;
 pub(super) const OUT: f64 = 10.0;
 const PLAIN_WIDTH: f64 = 30.0;
+const BESIDE_ARROW: f64 = 20.0;
 const DIGIT_WIDTH: f64 = 7.8;
 const HOVER_DELAY: Duration = Duration::from_millis(100);
 
@@ -40,10 +41,15 @@ impl Placed {
         let count = self.place.tags.len();
         let is_in_column = self.slot.is_some();
         if self.look.is_some() {
-            let x = if is_in_column {
+            let left = if is_in_column {
                 24.0
             } else {
-                BOARD_WIDTH / 2.0 - 36.0 - OUT
+                BOARD_WIDTH / 2.0 - 36.0
+            };
+            let x = match is_in_column {
+                _ if self.is_shortcut() => left + BESIDE_ARROW,
+                true => left,
+                false => left - OUT,
             };
             return badge(x, 58.0, count);
         }

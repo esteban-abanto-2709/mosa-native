@@ -96,11 +96,10 @@ impl Canvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (root, folder, path) = (self.root.clone(), self.folder.clone(), self.path());
-        let this = cx.weak_entity();
+        let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let work = move || {
             let dropped = board::restore_at(&root, &id, &path, spot)?;
-            Ok((dropped, board::open(&folder)))
+            Ok((dropped, board::open(&root, &path)))
         };
         let done = move |landed: Landed, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {

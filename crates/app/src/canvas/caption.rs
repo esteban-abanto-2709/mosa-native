@@ -213,7 +213,7 @@ mod tests {
             photo.save(dir.path().join(name)).unwrap();
         }
         let folder = dir.path().to_path_buf();
-        let contents = board::open(&folder).unwrap();
+        let contents = board::open(&folder, &[]).unwrap();
         let (canvas, cx) = cx.add_window_view(|window, cx| {
             let saver = cx.new(|_| Saver::default());
             let images = cx.new(|_| Images::default());
@@ -269,7 +269,7 @@ mod tests {
     }
 
     fn saved(dir: &TempDir) -> Contents {
-        board::open(dir.path()).unwrap()
+        board::open(dir.path(), &[]).unwrap()
     }
 
     fn title(dir: &TempDir, name: &str) -> Option<String> {

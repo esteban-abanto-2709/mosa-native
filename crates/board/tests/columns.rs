@@ -33,7 +33,7 @@ fn layout(dir: &TempDir) -> Value {
 }
 
 fn columns(dir: &TempDir) -> Vec<Column> {
-    open(dir.path()).unwrap().columns
+    open(dir.path(), &[]).unwrap().columns
 }
 
 fn edit(column: &Column, edit: impl Fn(&mut Column)) -> ColumnChange {
@@ -175,7 +175,7 @@ fn a_line_joins_a_column_or_a_point_of_it() {
     ], "cards"##;
     let dir = folder(&LAYOUT.replacen(r#""cards"#, lines, 1));
     let before = layout(&dir);
-    let shown = open(dir.path()).unwrap().lines;
+    let shown = open(dir.path(), &[]).unwrap().lines;
     let ids: Vec<_> = shown.iter().map(|line| line.id.as_str()).collect();
     assert_eq!(ids, ["a", "b"]);
     assert_eq!(shown[0].to, End::Column("2".into()));

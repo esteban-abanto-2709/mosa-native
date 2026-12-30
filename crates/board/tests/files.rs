@@ -149,7 +149,7 @@ fn any_file_is_copied_with_a_name_that_makes_a_card() {
     let copy = |name: &str, text: &str| {
         let from = outside.path().join(name);
         fs::write(&from, text).unwrap();
-        let card = copy_file(dir.path(), &from, 1, 2).unwrap();
+        let card = copy_file(dir.path(), &[], &from, 1, 2).unwrap();
         assert!(from.exists());
         assert_eq!(content(dir.path(), &card.name), card.content);
         (card.name, card.content)

@@ -18,8 +18,8 @@ use note::Format;
 
 use crate::board_picker::{BoardPicker, PickBoard};
 use crate::canvas::{
-    Canvas, Clip, Commented, Crumb, FollowLink, OpenBoard, OpenImage, OpenSwatch, OpenTags,
-    Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
+    Canvas, Clip, Commented, Crumb, FindCard, FollowLink, OpenBoard, OpenImage, OpenSwatch,
+    OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
 };
 use crate::colors::{ColorEvent, ColorPanel};
 use crate::comment_panel::CommentPanel;
@@ -36,6 +36,7 @@ use crate::tag_panel::TagPanel;
 use crate::tags::TagList;
 use crate::theme::palette;
 use crate::toolbar::{self, Bar, CardTools, Kind, Menu, Tool, ToolEvent};
+use crate::trail::{Hop, Level};
 use crate::trash::{TrashEvent, TrashPanel};
 use crate::view_menu;
 use crate::viewed::{self, Viewed};
@@ -58,7 +59,7 @@ enum Page {
 }
 
 struct Visit {
-    path: Vec<String>,
+    level: Level,
     folder: PathBuf,
     settled: Option<u64>,
 }
@@ -109,6 +110,7 @@ type Shared<'a> = (
 pub struct Boards {
     root: PathBuf,
     path: Vec<String>,
+    way: Vec<Hop>,
     page: Page,
     visited: HashMap<PathBuf, Entity<Canvas>>,
     reading: Option<Task<()>>,
@@ -179,6 +181,7 @@ impl Boards {
             visited: HashMap::from([(root.clone(), home.clone())]),
             root,
             path: Vec::new(),
+            way: Vec::new(),
             page: Page::Board(home),
             reading: None,
             is_looking: false,
@@ -227,10 +230,16 @@ impl Boards {
             }
             canvas
         });
-        cx.subscribe_in(&canvas, window, |this, _, OpenBoard(name), window, cx| {
-            let mut path = this.path.clone();
-            path.push(name.clone());
-            this.go(path, window, cx);
+        cx.subscribe_in(&canvas, window, |this, _, event, window, cx| {
+            let OpenBoard { path, by_shortcut } = event;
+            let level = this.level().enter(path.clone(), *by_shortcut);
+            this.travel(level, window, cx);
+        })
+        .detach();
+        cx.subscribe_in(&canvas, window, |this, _, event, window, cx| {
+            let FindCard(path, name) = event;
+            let place = Some(Place::Card(name.clone()));
+            this.visit_place(path.clone(), place, window, cx);
         })
         .detach();
         cx.subscribe_in(&canvas, window, |this, canvas, event, window, cx| {
@@ -327,7 +336,8 @@ impl Boards {
                 },
             )
             .collect();
-        for path in &mut self.viewed {
+        let mut level = self.level();
+        for path in self.viewed.iter_mut().chain(level.paths_mut()) {
             let mut folder = self.root.clone();
             folder.extend(&*path);
             let moved = moved_path(&folder, before, after);
@@ -337,6 +347,7 @@ impl Boards {
                 *path = names.collect();
             }
         }
+        self.way = level.way;
         self.save_viewed(cx);
     }
 
@@ -356,7 +367,15 @@ impl Boards {
         }
     }
 
-    fn show(&mut self, path: Vec<String>, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+    fn level(&self) -> Level {
+        Level {
+            path: self.path.clone(),
+            way: self.way.clone(),
+        }
+    }
+
+    fn show(&mut self, level: Level, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        let Level { path, way } = level;
         self.leave(window, cx);
         if let Page::Board(old) = &self.page
             && !matches!(&page, Page::Board(new) if new == old)
@@ -372,6 +391,7 @@ impl Boards {
             }
         }
         self.path = path;
+        self.way = way;
         self.page = page;
         self.open = None;
         self.note_view(cx);
@@ -410,14 +430,23 @@ impl Boards {
     }
 
     fn go(&mut self, path: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
+        let way = if path == self.path {
+            self.way.clone()
+        } else {
+            Vec::new()
+        };
+        self.travel(Level { path, way }, window, cx);
+    }
+
+    fn travel(&mut self, level: Level, window: &mut Window, cx: &mut Context<Self>) {
         let mut folder = self.root.clone();
-        folder.extend(&path);
+        folder.extend(&level.path);
         if let Some(canvas) = self.visited.get(&folder) {
             let page = Page::Board(canvas.clone());
-            self.show(path.clone(), page, window, cx);
+            self.show(level.clone(), page, window, cx);
         }
-        let visit = self.visit(path, cx);
-        let reading = read_patiently(folder, cx);
+        let reading = read_patiently(self.root.clone(), level.path.clone(), cx);
+        let visit = self.visit(level, cx);
         self.reading = Some(cx.spawn_in(window, async move |this, cx| {
             let contents = reading.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -426,14 +455,18 @@ impl Boards {
         }));
     }
 
-    fn visit(&self, path: Vec<String>, cx: &App) -> Visit {
+    fn visit(&self, level: Level, cx: &App) -> Visit {
         let mut folder = self.root.clone();
-        folder.extend(&path);
+        folder.extend(&level.path);
         Visit {
             settled: self.saver.read(cx).settled(&folder),
             folder,
-            path,
+            level,
         }
+    }
+
+    fn shows_shortcuts(&self, cx: &App) -> bool {
+        matches!(&self.page, Page::Board(canvas) if canvas.read(cx).has_shortcuts())
     }
 
     pub fn watch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -458,7 +491,9 @@ impl Boards {
                     this.read_panel(cx);
                     if change == Change::Root {
                         this.watch(window, cx);
-                    } else if change.concerns(&this.visit(this.path.clone(), cx).folder) {
+                    } else if this.shows_shortcuts(cx)
+                        || change.concerns(&this.visit(this.level(), cx).folder)
+                    {
                         this.look(PAUSE, window, cx);
                     }
                 });
@@ -476,15 +511,15 @@ impl Boards {
                 cx.background_executor().timer(wait).await;
                 let Ok((visit, reading)) = this.update(cx, |this, cx| {
                     this.look_after = None;
-                    let visit = this.visit(this.path.clone(), cx);
-                    let reading = read_patiently(visit.folder.clone(), cx);
+                    let visit = this.visit(this.level(), cx);
+                    let reading = read_patiently(this.root.clone(), this.path.clone(), cx);
                     (visit, reading)
                 }) else {
                     return;
                 };
                 let contents = reading.await;
                 let _ = this.update_in(cx, |this, window, cx| {
-                    if this.path == visit.path {
+                    if this.path == visit.level.path {
                         this.arrive(visit, contents, window, cx);
                     }
                     this.is_looking = this.look_after.is_some();
@@ -502,7 +537,7 @@ impl Boards {
         cx: &mut Context<Self>,
     ) {
         let Visit {
-            path,
+            level,
             folder,
             settled,
         } = visit;
@@ -514,11 +549,11 @@ impl Boards {
                     self.look(RETRY, window, cx);
                 }
                 let problem = describe(&folder, &error);
-                return self.show(path, Page::Problem(problem), window, cx);
+                return self.show(level, Page::Problem(problem), window, cx);
             }
             (Err(error), Some(_)) if is_missing(&error) => {
                 let problem = describe(&folder, &error);
-                return self.show(path, Page::Problem(problem), window, cx);
+                return self.show(level, Page::Problem(problem), window, cx);
             }
             (Ok(contents), None) => {
                 let root = self.root.clone();
@@ -546,8 +581,8 @@ impl Boards {
         };
         canvas.update(cx, |canvas, cx| canvas.set_trouble(trouble, cx));
         let is_shown = matches!(&self.page, Page::Board(page) if *page == canvas);
-        if !is_shown || self.path != path {
-            self.show(path, Page::Board(canvas), window, cx);
+        if !is_shown || self.path != level.path {
+            self.show(level, Page::Board(canvas), window, cx);
         }
         self.reveal(is_fresh, window, cx);
     }
@@ -645,9 +680,9 @@ impl Boards {
                     canvas.update(cx, |canvas, cx| canvas.toggle_loop(window, cx));
                 }
             }
-            ToolEvent::Convert(convert) => {
+            ToolEvent::Act(action) => {
                 if let Page::Board(canvas) = &self.page {
-                    canvas.update(cx, |canvas, cx| canvas.convert(convert, window, cx));
+                    canvas.update(cx, |canvas, cx| canvas.act(action, window, cx));
                 }
             }
             ToolEvent::Hover(kind, true) => self.hovered = Some(kind),
@@ -1485,13 +1520,21 @@ impl Boards {
     }
 
     fn crumbs(&self, scale: f64, cx: &App) -> Vec<Option<Crumb>> {
-        let mut folder = self.root.clone();
-        let look = |name: &String| {
-            let canvas = self.visited.get(&folder);
-            folder.push(name);
-            canvas?.read(cx).crumb(name, CRUMB, scale)
+        let canvas = |path: &[String]| {
+            let mut folder = self.root.clone();
+            folder.extend(path);
+            self.visited.get(&folder)
         };
-        self.path.iter().map(look).collect()
+        let mut before = Vec::new();
+        let look = |Level { path, .. }: Level| {
+            let above = path.split_last().map(|(_, above)| above);
+            let boards = [Some(&before[..]), above].into_iter().flatten();
+            let look = |board| canvas(board)?.read(cx).crumb(&path, CRUMB, scale);
+            let found = { boards }.find_map(look);
+            before = path;
+            found
+        };
+        self.level().trail().into_iter().map(look).collect()
     }
 
     fn render_path(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -1500,13 +1543,13 @@ impl Boards {
         let wants = wants.filter_map(|crumb| crumb.want.clone()).collect();
         self.crumbs
             .update(cx, |images, cx| images.show(wants, false, cx));
-        let names = [HOME]
-            .into_iter()
-            .chain(self.path.iter().map(String::as_str));
+        let levels = [Level::home()].into_iter().chain(self.level().trail());
+        let last = crumbs.len();
         let looks = [None].into_iter().chain(crumbs);
-        let items = names.zip(looks).enumerate().map(|(level, (name, look))| {
-            let is_last = level == self.path.len();
-            let (colors, path) = (palette(cx), self.path[..level].to_vec());
+        let items = levels.zip(looks).enumerate().map(|(level, (board, look))| {
+            let is_last = level == last;
+            let colors = palette(cx);
+            let name = board.path.last().map_or(HOME, String::as_str).to_string();
             let separator = (level > 0).then(|| {
                 Icon::new(IconName::ChevronRight)
                     .flex_none()
@@ -1516,7 +1559,7 @@ impl Boards {
             let item = div()
                 .id(level)
                 .role(if is_last { Role::ListItem } else { Role::Link })
-                .aria_label(name.to_string())
+                .aria_label(name.clone())
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -1531,11 +1574,11 @@ impl Boards {
                 .when(!is_last, |item| {
                     item.cursor_pointer()
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.go(path.clone(), window, cx);
+                            this.travel(board.clone(), window, cx);
                         }))
                 })
                 .children(look.map(|look| look.draw(self.crumbs.read(cx), CRUMB)))
-                .child(div().min_w_0().truncate().child(name.to_string()));
+                .child(div().min_w_0().truncate().child(name));
             div()
                 .flex()
                 .items_center()
@@ -1606,13 +1649,12 @@ impl Boards {
         problem: SharedString,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        let back = self.path.split_last().map(|(_, parent)| {
-            let name = parent.last().map_or(HOME, String::as_str);
-            let parent = parent.to_vec();
+        let back = self.level().above().map(|above| {
+            let name = above.path.last().map_or(HOME, String::as_str);
             Button::new("go-back")
                 .label(format!("Back to {name}"))
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.go(parent.clone(), window, cx);
+                    this.travel(above.clone(), window, cx);
                 }))
         });
         div()
@@ -1630,16 +1672,16 @@ impl Boards {
     }
 }
 
-pub fn read_patiently(folder: PathBuf, cx: &App) -> Task<Result<Contents, Error>> {
+pub fn read_patiently(root: PathBuf, path: Vec<String>, cx: &App) -> Task<Result<Contents, Error>> {
     let executor = cx.background_executor().clone();
     cx.background_spawn(async move {
         for _ in 0..EXTRA_READS {
-            match board::open(&folder) {
+            match board::open(&root, &path) {
                 Err(error) if !is_missing(&error) => executor.timer(READ_AGAIN).await,
                 result => return result,
             }
         }
-        board::open(&folder)
+        board::open(&root, &path)
     })
 }
 
@@ -1800,6 +1842,7 @@ mod tests {
     mod guest;
     mod pan;
     mod screen_reader;
+    mod shortcuts;
 
     use std::fs;
     use std::prelude::v1::test;
@@ -1834,7 +1877,7 @@ mod tests {
         let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Garden Party");
         copy(&example, dir.path());
         let root = dir.path().to_path_buf();
-        let contents = board::open(&root).unwrap();
+        let contents = board::open(&root, &[]).unwrap();
         let mut boards = None;
         let (_, cx) = cx.add_window_view(|window, cx| {
             let view = cx.new(|cx| Boards::new(root, contents, window, cx));
@@ -2183,11 +2226,11 @@ mod tests {
         cx: &mut VisualTestContext,
     ) {
         let visit = boards.read_with(cx, |boards, cx| Visit {
-            path: Vec::new(),
+            level: Level::home(),
             folder: dir.path().into(),
             settled: boards.saver.read(cx).settled(dir.path()),
         });
-        let contents = board::open(dir.path());
+        let contents = board::open(dir.path(), &[]);
         between(cx);
         boards.update_in(cx, |boards, window, cx| {
             boards.arrive(visit, contents, window, cx);
@@ -3610,7 +3653,7 @@ mod tests {
         press("Red", cx);
         use_tool("More options", cx);
         press("Lock Position", cx);
-        let line = || board::open(dir.path()).unwrap().lines.remove(0);
+        let line = || board::open(dir.path(), &[]).unwrap().lines.remove(0);
         let changed = line();
         assert_eq!(changed.arrow, board::Arrow::Start);
         assert_eq!(changed.weight, board::Weight::Thick);
@@ -3624,7 +3667,7 @@ mod tests {
             settle(cx);
         }
         let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Garden Party");
-        assert_eq!(line(), board::open(&example).unwrap().lines[0]);
+        assert_eq!(line(), board::open(&example, &[]).unwrap().lines[0]);
     }
 
     #[gpui_kit::test]
@@ -4085,7 +4128,7 @@ mod tests {
         delete(&boards, "Menu", cx);
         click("Trash", cx);
         click(("restore", 0usize), cx);
-        let restored = board::open(dir.path()).unwrap();
+        let restored = board::open(dir.path(), &[]).unwrap();
         assert!(!restored.lines.iter().any(|line| line.touches("Menu")));
         cx.simulate_click(point(px(1000.), px(690.)), Modifiers::default());
         keys("secondary-z", cx);
@@ -4094,7 +4137,7 @@ mod tests {
                 .unwrap()
                 .contains("no longer in the trash")
         );
-        let undone = board::open(dir.path()).unwrap();
+        let undone = board::open(dir.path(), &[]).unwrap();
         assert_eq!(undone.cards, restored.cards);
         assert!(undone.lines.iter().any(|line| line.touches("Menu")));
         let menus = names(&boards, cx);
@@ -4384,7 +4427,7 @@ mod tests {
             "collapsed": true, "cards": ["Long.md", "Drinks.md"]}]}"#;
         fs::write(menu.join("board.json"), column).unwrap();
         fs::write(menu.join("Long.md"), "Line\n".repeat(40)).unwrap();
-        let is_folded = || board::open(&menu).unwrap().columns[0].is_collapsed;
+        let is_folded = || board::open(&menu, &[]).unwrap().columns[0].is_collapsed;
 
         search_and_enter("cold ones", cx);
         assert_eq!(

@@ -10,6 +10,7 @@ mod line;
 mod link;
 mod references;
 pub mod search;
+mod shortcut;
 mod style;
 mod synced;
 mod tags;
@@ -39,8 +40,8 @@ pub use convert::{Converted, Reverted, convert_column, revert_column};
 pub use cover::{Cover, CoverFile, change_cover, is_cover, load_cover, read_cover};
 pub use create::{
     Renamed, TABLE, TODO, clean_name, copy_file, create_board, create_heading, create_link,
-    create_note, create_swatch, create_table, create_todo, keep_my_version, name_board,
-    rename_and_shift, rename_board, save_image,
+    create_note, create_shortcut, create_swatch, create_table, create_todo, keep_my_version,
+    name_board, rename_and_shift, rename_board, save_image,
 };
 pub use edit::{Crop, Edit};
 pub use file::{File, is_audio};
@@ -49,6 +50,8 @@ pub use layers::{Layers, Restack, restack};
 pub use line::{Arrow, Bend, End, Line, LineChange, Weight};
 pub use link::{Link, fill_link, is_link, web_address};
 pub use references::{board_link, linked_board};
+use shortcut::is_shortcut;
+pub use shortcut::{Original, Shortcut};
 use style::read_color;
 pub use style::{Style, parse_color, write_color};
 pub use tags::{
@@ -57,6 +60,7 @@ pub use tags::{
 };
 use tags::{read_tags, write_tags};
 pub use transfer::{Carried, CarriedCard, Copied, Parcel, carry_back, carry_cards, copy_cards};
+use trash::board_dir;
 pub use trash::{
     Dropped, Removed, Restored, Returned, Trashed, delete_forever, empty_trash, read_trash,
     restore, restore_at, trash, undo_restore_at, undo_trash,
@@ -84,6 +88,7 @@ pub struct Card {
 pub enum Content {
     Note(String),
     Board(Board),
+    Shortcut(Shortcut),
     Image(Image),
     Link(Link),
     File(File),
@@ -323,10 +328,11 @@ impl From<Vec<Card>> for Contents {
 }
 
 pub fn read(dir: &Path) -> Result<Vec<Card>, Error> {
-    open(dir).map(|contents| contents.cards)
+    open(dir, &[]).map(|contents| contents.cards)
 }
 
-pub fn open(dir: &Path) -> Result<Contents, Error> {
+pub fn open(root: &Path, path: &[String]) -> Result<Contents, Error> {
+    let dir = &board_dir(root, path);
     let layout = Layout::read(dir)?;
     let mut order = HashMap::new();
     for (index, entry) in layout.cards().iter().enumerate() {
@@ -346,7 +352,7 @@ pub fn open(dir: &Path) -> Result<Contents, Error> {
             Some((index, entry)) => (*index, Some(*entry)),
             None => (usize::MAX, None),
         };
-        found.push((index, Card::read(&file.path(), name, entry)));
+        found.push((index, Card::read(root, &file.path(), name, entry)));
     }
     found.sort_by(|(a, left), (b, right)| a.cmp(b).then_with(|| left.name.cmp(&right.name)));
     let cards: Vec<_> = found.into_iter().map(|(_, card)| card).collect();
@@ -465,15 +471,18 @@ fn card_names(dir: &Path) -> io::Result<Names> {
 fn count_inside(dir: &Path) -> (usize, usize) {
     let files = fs::read_dir(dir).into_iter().flatten().flatten();
     let shown = files.filter(|file| is_card(&file.file_name().to_string_lossy()));
-    let (boards, cards): (Vec<_>, Vec<_>) = shown.partition(|file| file.path().is_dir());
+    let is_board = |file: &fs::DirEntry| {
+        file.path().is_dir() || is_shortcut(&file.file_name().to_string_lossy())
+    };
+    let (boards, cards): (Vec<_>, Vec<_>) = shown.partition(is_board);
     (boards.len(), cards.len())
 }
 
 impl Card {
-    pub(crate) fn read(path: &Path, name: String, entry: Option<&Value>) -> Self {
+    pub(crate) fn read(root: &Path, path: &Path, name: String, entry: Option<&Value>) -> Self {
         let number = |key| entry.and_then(|entry| entry.get(key)?.as_f64());
         Self {
-            content: read_content(path, &name, entry),
+            content: read_content(root, path, &name, entry),
             position: number("x").zip(number("y")),
             width: number("w").filter(|w| *w > 0.0),
             height: number("h").filter(|h| *h > 0.0),
@@ -489,7 +498,7 @@ impl Card {
     }
 }
 
-fn read_content(path: &Path, name: &str, entry: Option<&Value>) -> Content {
+fn read_content(root: &Path, path: &Path, name: &str, entry: Option<&Value>) -> Content {
     let text = |key| entry.and_then(|entry| entry.get(key)?.as_str());
     if path.is_dir() {
         let (boards, cards) = count_inside(path);
@@ -515,6 +524,9 @@ fn read_content(path: &Path, name: &str, entry: Option<&Value>) -> Content {
         let title = entry.and_then(|entry| read_text(entry, "title"));
         return image::read(path, title, edit.unwrap_or_default())
             .map_or_else(file, Content::Image);
+    }
+    if is_shortcut(name) {
+        return Content::Shortcut(Shortcut::read(root, path));
     }
     if is_link(name) {
         let text = fs::read(path).unwrap_or_default();

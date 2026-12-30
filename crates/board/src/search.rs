@@ -13,6 +13,8 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::column::Names;
 use crate::image::read_text;
+use crate::references::read_shortcut;
+use crate::shortcut::is_shortcut;
 use crate::tags::{read_tags, tag_key};
 use crate::{
     Cover, Layout, Link, entry_name, is_card, is_image, is_link, normalized, read_color,
@@ -41,6 +43,7 @@ pub enum Place {
 pub enum Kind {
     Note,
     Board,
+    Shortcut,
     Image,
     Link,
     File,
@@ -207,6 +210,8 @@ impl Texts {
                     };
                     inside.push((path.clone(), board));
                 }
+            } else if is_shortcut(&name) {
+                about.boards += 1;
             } else {
                 about.cards += 1;
             }
@@ -373,6 +378,8 @@ pub fn is_long_enough(typed: &str) -> bool {
 fn read_card(path: &Path, name: &str, card: Option<&Value>) -> Entry {
     let kind = if path.is_dir() {
         Kind::Board
+    } else if is_shortcut(name) {
+        Kind::Shortcut
     } else if is_image(name) {
         Kind::Image
     } else if is_link(name) {
@@ -383,14 +390,20 @@ fn read_card(path: &Path, name: &str, card: Option<&Value>) -> Entry {
         Kind::File
     };
     let stem = Path::new(name).file_stem().filter(|_| kind != Kind::Board);
-    let label = stem.map_or(name.into(), |stem| stem.to_string_lossy());
+    let original = (kind == Kind::Shortcut)
+        .then(|| read_shortcut(path).ok()?.pop())
+        .flatten();
+    let label = original.unwrap_or_else(|| {
+        stem.map_or(name.into(), |stem| stem.to_string_lossy())
+            .into_owned()
+    });
     let title = card
         .and_then(|card| read_text(card, "title"))
         .filter(|_| kind == Kind::Image);
     Entry {
         place: Place::Card(name.into()),
         kind,
-        label: Text::new(label.into()),
+        label: Text::new(label),
         body: title.map(|title| Text::new(one_line(&title))),
         tags: card
             .filter(|_| takes_tags(name))

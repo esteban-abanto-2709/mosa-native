@@ -60,6 +60,11 @@ pub(crate) fn read_copy(file: &Path) -> io::Result<Vec<String>> {
     Ok(read_target(&NOTE, &String::from_utf8_lossy(&bytes)))
 }
 
+pub(crate) fn read_shortcut(file: &Path) -> io::Result<Vec<String>> {
+    let bytes = fs::read(file)?;
+    Ok(read_target(&BOARD, &String::from_utf8_lossy(&bytes)))
+}
+
 pub(crate) fn write_copy(file: &Path, target: &[String]) -> io::Result<()> {
     write_file(file, format!("Note={}\n", target.join("/")).as_bytes())
 }

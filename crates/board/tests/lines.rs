@@ -34,7 +34,7 @@ fn layout(dir: &TempDir) -> Value {
 }
 
 fn lines(dir: &TempDir) -> Vec<Line> {
-    open(dir.path()).unwrap().lines
+    open(dir.path(), &[]).unwrap().lines
 }
 
 fn edit(line: &Line, edit: impl Fn(&mut Line)) -> LineChange {

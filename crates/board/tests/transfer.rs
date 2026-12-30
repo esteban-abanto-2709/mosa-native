@@ -180,7 +180,7 @@ fn a_chosen_line_is_joined_to_the_copies_and_unlocked() {
         ("board.json", &saved.to_string()),
     ]);
     let chosen = Parcel {
-        lines: open(dir.path()).unwrap().lines,
+        lines: open(dir.path(), &[]).unwrap().lines,
         ..parcel("", &[("Note.md", 0, 0)])
     };
     let copied = copy_cards(dir.path(), &chosen, &[]).unwrap();

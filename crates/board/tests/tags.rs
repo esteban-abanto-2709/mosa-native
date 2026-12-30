@@ -63,14 +63,14 @@ fn a_tag_is_the_same_without_accents_capital_letters_or_extra_spaces() {
     assert_eq!(tags_of(dir.path(), "a.md"), ["Idea", "Por aprobar"]);
     assert!(tags_of(dir.path(), "b.md").is_empty());
     assert!(tags_of(dir.path(), "copy.synced").is_empty());
-    assert_eq!(open(dir.path()).unwrap().columns[0].tags, ["Idea"]);
+    assert_eq!(open(dir.path(), &[]).unwrap().columns[0].tags, ["Idea"]);
 }
 
 #[test]
 fn the_tags_of_a_card_and_a_column_are_saved_and_undone() {
     let dir = folder(LAYOUT);
     let shift = retag(dir.path(), "a.md", &["Idea", "New"]);
-    let from = open(dir.path()).unwrap().columns.remove(0);
+    let from = open(dir.path(), &[]).unwrap().columns.remove(0);
     let mut to = from.clone();
     to.tags.clear();
     let (from, to) = (Some(from), Some(to));
@@ -89,7 +89,7 @@ fn the_tags_of_a_card_and_a_column_are_saved_and_undone() {
     let columns = columns.map(ColumnChange::back);
     change(dir.path(), &[back], &columns, &[]).unwrap();
     assert_eq!(tags_of(dir.path(), "a.md"), ["Idea", "Por aprobar"]);
-    assert_eq!(open(dir.path()).unwrap().columns[0].tags, ["Idea"]);
+    assert_eq!(open(dir.path(), &[]).unwrap().columns[0].tags, ["Idea"]);
 }
 
 fn project() -> TempDir {

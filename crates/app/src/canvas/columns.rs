@@ -262,10 +262,12 @@ impl Canvas {
             }
         };
         match self.layers().into_iter().rev().find(is_over)? {
-            Layer::Card(index) if self.cards[index].look.is_some() => {
-                Some(self.cards[index].name.clone())
+            Layer::Card(index) => {
+                let dragged = grabbed.spots.iter().map(|(at, _)| &*self.cards[*at].name);
+                let card = &self.cards[index];
+                self.takes_cards(card, dragged).then(|| card.name.clone())
             }
-            _ => None,
+            Layer::Column(_) => None,
         }
     }
 
@@ -918,7 +920,7 @@ mod tests {
         }
         fs::create_dir(dir.path().join("Inside")).unwrap();
         let folder = dir.path().to_path_buf();
-        let contents = board::open(&folder).unwrap();
+        let contents = board::open(&folder, &[]).unwrap();
         let (canvas, cx) = cx.add_window_view(|window, cx| {
             let saver = cx.new(|_| Saver::default());
             let images = cx.new(|_| Images::default());
@@ -1017,7 +1019,7 @@ mod tests {
         let front = ["A.md", "C.md", "2", "1", "B.md", "Inside"];
         assert_eq!(layers(&canvas, cx), front);
         check(&dir, &canvas, cx);
-        let contents = board::open(dir.path()).unwrap();
+        let contents = board::open(dir.path(), &[]).unwrap();
         canvas.update(cx, |it, cx| it.refresh(contents, cx));
         assert_eq!(layers(&canvas, cx), front);
 
@@ -1086,7 +1088,7 @@ mod tests {
     fn a_change_from_outside_shows_up(cx: &mut TestAppContext) {
         let (dir, canvas, cx) = open(BOARD, cx);
         let refresh = |cx: &mut VisualTestContext| {
-            let contents = board::open(dir.path()).unwrap();
+            let contents = board::open(dir.path(), &[]).unwrap();
             canvas.update(cx, |it, cx| it.refresh(contents, cx));
             settle(cx);
         };
@@ -1139,7 +1141,7 @@ mod tests {
             assert!(canvas.notice.is_none(), "{:?}", canvas.notice);
             look(&canvas.columns)
         });
-        assert_eq!(shown, look(&board::open(dir.path()).unwrap().columns));
+        assert_eq!(shown, look(&board::open(dir.path(), &[]).unwrap().columns));
     }
 
     #[gpui_kit::test]
