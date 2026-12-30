@@ -1,8 +1,8 @@
 const MARGIN: f64 = 40.0;
 pub const FRAME: f64 = 160.0;
 pub const FIT: f64 = 48.0;
-const MIN_ZOOM: f64 = 0.25;
-const MAX_ZOOM: f64 = 2.0;
+pub const MIN_ZOOM: f64 = 0.25;
+pub const MAX_ZOOM: f64 = 2.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Spot {
