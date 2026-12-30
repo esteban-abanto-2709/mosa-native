@@ -98,6 +98,8 @@ On a board:
 | Control                          | What it does                                |
 | -------------------------------- | ------------------------------------------- |
 | Wheel                            | Moves around the board                      |
+| Drag with the middle button      | Moves the board with the mouse              |
+| Drag with the right button       | Does the same, from a card too              |
 | `Ctrl` + wheel                   | Zooms at the cursor                         |
 | `Ctrl` + `0`                     | Goes back to 100%                           |
 | `Shift` + `1`                    | Shows every card, column and line           |
