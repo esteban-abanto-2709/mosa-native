@@ -1,5 +1,5 @@
 const MARGIN: f64 = 40.0;
-const FRAME: f64 = 160.0;
+pub const FRAME: f64 = 160.0;
 const MIN_ZOOM: f64 = 0.25;
 const MAX_ZOOM: f64 = 2.0;
 
@@ -87,8 +87,8 @@ impl View {
         }
     }
 
-    pub fn framing(area: &Area, width: f64, height: f64) -> Self {
-        let room = |size: f64| (size - 2.0 * FRAME).max(FRAME);
+    pub fn framing(area: &Area, margin: f64, width: f64, height: f64) -> Self {
+        let room = |size: f64| (size - 2.0 * margin).max(margin);
         let fits = (room(width) / area.w).min(room(height) / area.h);
         let zoom = fits.clamp(MIN_ZOOM, 1.0);
         Self {
@@ -160,6 +160,25 @@ mod tests {
             assert!((before.x - after.x).abs() < 1e-9 && (before.y - after.y).abs() < 1e-9);
             assert!((MIN_ZOOM..=MAX_ZOOM).contains(&view.zoom));
         }
+    }
+
+    #[test]
+    fn framing_centers_the_area_inside_the_margin() {
+        let area = |w| Area {
+            x: -900.0,
+            y: 40.0,
+            w,
+            h: 100.0,
+        };
+        let view = View::framing(&area(1800.0), 50.0, 1000.0, 700.0);
+        let start = view.to_screen(Spot { x: -900.0, y: 90.0 });
+        let end = view.to_screen(Spot { x: 900.0, y: 90.0 });
+        assert!((start.x - 50.0).abs() < 1e-9 && (end.x - 950.0).abs() < 1e-9);
+        assert!((start.y - 350.0).abs() < 1e-9);
+
+        assert_eq!(View::framing(&area(10.0), 50.0, 1000.0, 700.0).zoom, 1.0);
+        let huge = View::framing(&area(90000.0), 50.0, 1000.0, 700.0);
+        assert_eq!(huge.zoom, MIN_ZOOM);
     }
 
     #[test]

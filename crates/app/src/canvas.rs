@@ -49,7 +49,7 @@ use crate::boards::HOME;
 use crate::boards::{describe_left, is_missing};
 use crate::editor::{Editor, copied_note};
 use crate::format_bar::TextEdit;
-use crate::geometry::{Area, Spot, View, reading_order};
+use crate::geometry::{Area, FRAME, Spot, View, reading_order};
 use crate::grid::{Grid, snap_spot};
 use crate::history::{Changes, Covered, Doomed, Dyed, Gone, History, Moved, Seat, Step, Way};
 use crate::icon_picker::Choice;
@@ -754,7 +754,7 @@ impl Canvas {
             };
             if let Some(area) = area {
                 let Size { width, height } = this.bounds.size;
-                let view = View::framing(&area, width.into(), height.into());
+                let view = View::framing(&area, FRAME, width.into(), height.into());
                 this.look_from(view, cx);
                 if this.is_unsettled && tries > 0 {
                     this.frame(place, tries - 1, window, cx);
