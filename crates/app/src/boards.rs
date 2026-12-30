@@ -1799,6 +1799,7 @@ mod tests {
     mod convert;
     mod guest;
     mod pan;
+    mod screen_reader;
 
     use std::fs;
     use std::prelude::v1::test;
