@@ -295,9 +295,11 @@ impl Canvas {
     }
 
     pub(super) fn line_areas(&self) -> impl Iterator<Item = Area> {
-        let paths = self.lines.iter().filter_map(|line| self.path_of(line));
-        let curves = paths.map(|path| path.shown.area());
-        curves.chain(self.label_areas.values().copied())
+        let shown = self.lines.iter().filter_map(|line| {
+            let curve = self.path_of(line)?.shown.area();
+            Some([Some(curve), self.label_areas.get(&line.id).copied()])
+        });
+        shown.flatten().flatten()
     }
 
     pub(super) fn line_area(&self, id: &str) -> Option<Area> {
