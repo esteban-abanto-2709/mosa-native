@@ -30,6 +30,9 @@ cargo metadata --locked --format-version 1 --filter-platform "$target" |
   printf '\n%080d\n' 0 | tr 0 =
   printf 'Source Serif 4: https://github.com/adobe-fonts/source-serif\n\n'
   cat crates/app/assets/source-serif-LICENSE.txt
+  printf '\n%080d\n' 0 | tr 0 =
+  printf 'Chromium hand cursors: https://github.com/chromium/chromium\n\n'
+  cat crates/app/assets/chromium-LICENSE.txt
 } >> "$output"
 
 grep -q 'Lucide Icons and Contributors' "$output"
