@@ -240,8 +240,10 @@ filters them by the words of the comment or the name of the card. A click takes 
 panel is open at a time, Tags or Comments. Comments are saved as `comment` in `board.json`.
 
 The trash, at the bottom left, lists what was deleted. **Restore** returns a card to its board and
-position, or to Home if that board no longer exists. **Delete forever** and **Empty trash** ask
-first. Deleted cards are kept in the `.trash` folder of the project.
+position, or to Home if that board no longer exists. To use a card somewhere else, drag it from the
+trash to the open board: it stays where you drop it, even if it came from another board. Dropping it
+outside the board, or pressing `Escape`, leaves it in the trash. **Delete forever** and **Empty trash**
+ask first. Deleted cards are kept in the `.trash` folder of the project.
 
 The menu of the right click only shows what applies to the selection. **Move to Board** sends the cards to
 the Unsorted tray of the parent board, or of a board in the open one. The menu can also be used with the
