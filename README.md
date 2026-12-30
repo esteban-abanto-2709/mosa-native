@@ -114,6 +114,9 @@ On a board:
 | `Shift` + click a card           | Adds it to the selection, or takes it off   |
 | Drag on an empty spot            | Selects what the box touches                |
 | `Ctrl` + `A`                     | Selects every card, column and line         |
+| Right click a card or a column   | Opens a menu with what can be done with it  |
+| Right click selected cards       | Opens the menu for all of them              |
+| Right click a line               | Opens its menu: copy, trash or lock it      |
 | `Escape`, or click an empty spot | Clears the selection                        |
 | Arrow keys, `Shift` for more     | Move the selected cards                     |
 | Drag the edge of a card          | Changes its size and saves it               |
@@ -239,6 +242,10 @@ panel is open at a time, Tags or Comments. Comments are saved as `comment` in `b
 The trash, at the bottom left, lists what was deleted. **Restore** returns a card to its board and
 position, or to Home if that board no longer exists. **Delete forever** and **Empty trash** ask
 first. Deleted cards are kept in the `.trash` folder of the project.
+
+The menu of the right click only shows what applies to the selection. **Move to Board** sends the cards to
+the Unsorted tray of the parent board, or of a board in the open one. The menu can also be used with the
+arrow keys and `Enter`, and `Escape` closes it.
 
 Undo and redo cover creating, deleting, moving, resizing, renaming, changing colors, styles,
 icons, covers, tags, comments, lines or loop and editing images, and change the files back too. They are also at the top right. Undoing a new note sends it to the trash, with its text. If another
