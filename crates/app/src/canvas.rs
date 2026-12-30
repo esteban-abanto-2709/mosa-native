@@ -940,6 +940,10 @@ impl Canvas {
         }
     }
 
+    pub fn has_shortcuts(&self) -> bool {
+        self.cards.iter().any(Placed::is_shortcut)
+    }
+
     pub fn crumb(&self, path: &[String], size: f64, scale: f64) -> Option<Crumb> {
         let leads_there = |card: &&Placed| self.destination(card).is_some_and(|to| to == path);
         let card = self.cards.iter().find(leads_there)?;

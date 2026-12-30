@@ -188,3 +188,38 @@ fn the_original_is_found_from_its_shortcut(cx: &mut TestAppContext) {
     assert_eq!(path(&boards, cx), "");
     assert_eq!(chosen(&boards, cx), ["Menu"]);
 }
+
+#[gpui_kit::test]
+fn a_shortcut_follows_its_board_while_it_is_shown(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = crew(cx);
+    cx.executor().allow_parking();
+    visit(&boards, &["Characters"], cx);
+    boards.update_in(cx, |boards, window, cx| boards.watch(window, cx));
+    let menu = dir.path().join("Menu");
+    let away = dir.path().join(".away");
+    until("the first look", cx, |cx| {
+        fs::write(menu.join("Tea.md"), "Tea").unwrap();
+        count(&boards, TO_MENU, cx) == "2 cards"
+    });
+    fs::rename(&menu, &away).unwrap();
+    until("the board is gone", cx, |cx| {
+        count(&boards, TO_MENU, cx) == "Board not found"
+    });
+    fs::rename(&away, &menu).unwrap();
+    until("the board is back", cx, |cx| {
+        count(&boards, TO_MENU, cx) == "2 cards"
+    });
+
+    let path = vec!["Menu".to_string()];
+    let color = |cx: &mut VisualTestContext| {
+        boards.read_with(cx, |boards, cx| match &boards.page {
+            Page::Board(canvas) => canvas.read(cx).crumb(&path, 14.0, 1.0).unwrap().color,
+            Page::Problem(problem) => panic!("{problem}"),
+        })
+    };
+    assert_eq!(color(cx), 0x7fc8a9);
+    let layout = dir.path().join("board.json");
+    let home = fs::read_to_string(&layout).unwrap();
+    fs::write(&layout, home.replace("#7fc8a9", "#112233")).unwrap();
+    until("the new color", cx, |cx| color(cx) == 0x112233);
+}

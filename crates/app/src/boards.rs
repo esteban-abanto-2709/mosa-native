@@ -465,6 +465,10 @@ impl Boards {
         }
     }
 
+    fn shows_shortcuts(&self, cx: &App) -> bool {
+        matches!(&self.page, Page::Board(canvas) if canvas.read(cx).has_shortcuts())
+    }
+
     pub fn watch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (sender, changes) = async_channel::unbounded();
         let root = self.root.clone();
@@ -487,7 +491,9 @@ impl Boards {
                     this.read_panel(cx);
                     if change == Change::Root {
                         this.watch(window, cx);
-                    } else if change.concerns(&this.visit(this.level(), cx).folder) {
+                    } else if this.shows_shortcuts(cx)
+                        || change.concerns(&this.visit(this.level(), cx).folder)
+                    {
                         this.look(PAUSE, window, cx);
                     }
                 });
