@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::clip::{FADED, shifted};
 use super::comments::{column_bubble, column_padlock};
+use super::pan::keep_presses;
 use super::tags::column_badge;
 use super::{
     Action, BOARD_TILE, CARET_WIDTH, CLICK_DISTANCE, Canvas, Grabbed, LINE_HALF, Layer, Placed,
@@ -1192,7 +1193,7 @@ impl Canvas {
             .p_0()
             .text_size(scaled(LABEL_SIZE))
             .line_height(scaled(LABEL_LINE_HEIGHT));
-        div()
+        keep_presses(div())
             .flex_none()
             .min_w(scaled(LABEL_LINE_HEIGHT + 2.0 * side))
             .max_w(scaled(LABEL_WIDTH))
