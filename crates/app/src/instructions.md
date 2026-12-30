@@ -57,12 +57,26 @@ separates paragraphs. Other Markdown and HTML show as plain text with their symb
 **Links to a board or note** are Markdown links with a path relative to the folder of the note, with
 spaces and symbols encoded: `[The crew](../Characters/The%20crew)`.
 
-Two kinds of files made by Mosa point to something else by its path from the project folder. Here
-they are drawn as a file:
+**Shortcuts to a board** show a board that already exists on another board too, such as a character in
+the scene where they appear. Use one instead of copying the folder or making a board like it. It looks
+like the board, with an arrow, and a double click opens the original.
 
-- `.shortcut`: another way into a board, with a line `Board=Characters/Villains`.
-- `.synced`: a copy of a note that shares its text, with a line `Note=Characters/Ana.md`. To change
-  the text, edit the note it names.
+- It is a file on the board where it is seen, such as `Scenes/Villains.shortcut`, with one line: the
+  path of the original from the project folder, with the exact names.
+
+  ```
+  Board=Characters/Villains
+  ```
+
+- It goes in `board.json` like any card, by its full name: `"name": "Villains.shortcut"`.
+- The path leads to a real board, never to another `.shortcut` or to Home. If that folder does not
+  exist, the card says "Board not found".
+- Its name, icon, color, cover and cards are those of the original: change them there. Deleting the
+  shortcut does not delete the board.
+
+A `.synced` file, made by Mosa, is a copy of a note that shares its text, with a line
+`Note=Characters/Ana.md`: its path from the project folder. Here it is drawn as a file. To change the
+text, edit the note it names.
 
 ## `board.json`
 
@@ -202,7 +216,7 @@ Work out the sizes before you write the positions:
   below.
 - **Heading:** 8 of height plus 36 for each line. With a width of 400 a line fits about 26 letters.
 - **Swatch:** 144 × 144, always.
-- **Board:** 144 × 124, always.
+- **Board**, and a shortcut to one: 144 × 124, always.
 - **Image:** `w × pixels high / pixels wide`, counting only the part that `crop` leaves and
   swapping both if `rotate` is 90 or 270. With a `title`, add 36 plus 20 for each line of
   `(w - 48) / 7.5` letters.
@@ -278,7 +292,7 @@ restore it from the app:
 }
 ```
 
-`type` is `note`, `board`, `image`, `link` or `file`. `path` is the list of folders from the project folder
+`type` is `note`, `board`, `shortcut`, `image`, `link` or `file`. `path` is the list of folders from the project folder
 to the board, `[]` for Home. `layout` is the entry it had in `cards`. If `lines` had lines to that
 card, move them to a `lines` list in this entry.
 

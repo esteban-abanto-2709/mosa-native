@@ -46,6 +46,7 @@ Ideas/
 ├── Note.md         a note
 ├── photo.jpg       an image
 ├── example.link    a web page
+├── Crew.shortcut   another way into a board
 └── StoryBoard/     another board
 ```
 
@@ -151,6 +152,8 @@ On a board:
 | Click a link in a note           | Opens it in the browser, or its board       |
 | Double click a swatch            | Changes its color                           |
 | Double click a board             | Opens it                                    |
+| Select a board, click the dots   | Creates a shortcut to it                    |
+| Select a shortcut, use the dots  | Finds the board it opens                    |
 | Double click an image            | Shows it large                              |
 | Double click a link              | Opens it in the browser                     |
 | Double click any other file      | Opens it in the program of the computer     |
@@ -226,7 +229,7 @@ The search looks in every board of the project: the names of boards and files, t
 captions, line labels, column titles, tags, and the title, description and address of links. Accents and
 capital letters do not matter: `pinata` finds `Piñata`. The up and down arrows choose a result, and
 `Enter` opens its board with the card selected and in view. If the card is in a collapsed column, the
-column expands, and undo collapses it again. A result that is a board opens that board. Results can be
+column expands, and undo collapses it again. A result that is a board opens that board, and a shortcut to a board is found by the name of that board. Results can be
 sorted by last viewed, last modified or relevance. Before you type, the search lists the last boards
 you viewed. That list is kept with the data of the app, not in the project. The trash is not searched.
 
@@ -268,6 +271,15 @@ Changes made by another program, such as an AI working in the same folder, show 
 Zoom, position and selection stay as they are, and a card that you are dragging, resizing or editing
 is left alone until you finish. If the folder of the open board is renamed or deleted, the app says so.
 While a project is open, Windows does not let you rename the folders above it.
+
+A shortcut is another way into a board, for when it is needed in more than one place. It looks like the
+board it opens, with an arrow, and shows its name, icon, color, cover and number of cards. Change those on
+the original. Its position, tags, comment and lock are its own. **Create a Shortcut to This Board**, in the
+menu of a board, leaves one next to it, ready to be moved to any other. Cards dropped on it go into the
+original, and **Find Original Board** shows where that is. The path at the top shows the way you came in.
+It is a `.shortcut` file with the path of the board from the folder of the project:
+`Board=Characters/Villains`. The app corrects that path when it renames or moves the board. If the board is
+deleted, the shortcut says "Board not found" until it is restored.
 
 A board has an icon and a color. The icon is one of the 1512 [Phosphor](https://phosphoricons.com)
 icons, which are part of the app, or up to four letters. **Search icons** finds them by name or by a
