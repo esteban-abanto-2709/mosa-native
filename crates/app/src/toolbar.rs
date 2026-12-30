@@ -596,7 +596,7 @@ fn create_tools(
     on_event: impl Fn(ToolEvent, &mut Window, &mut App) + Clone + 'static,
     window: &mut Window,
     cx: &mut App,
-) -> Div {
+) -> Stateful<Div> {
     let tools = kinds(Kind::FIRST, bar.hovered, rail, on_event.clone(), window, cx);
     let more = on_event.clone();
     let more = more_button(
@@ -607,6 +607,7 @@ fn create_tools(
         move |window, cx| more(ToolEvent::CreateMore, window, cx),
     );
     div()
+        .id("create-tools")
         .absolute()
         .top_0()
         .w_full()
@@ -679,7 +680,7 @@ fn card_tools(
     bar: &mut Bar,
     rail: &Rail,
     on_event: impl Fn(ToolEvent, &mut Window, &mut App) + Clone + 'static,
-) -> Div {
+) -> Stateful<Div> {
     let tools = bar.cards.as_ref().unwrap_or(&bar.last_cards).clone();
     let color = on_event.clone();
     let popover = bar.popover(Menu::Color);
@@ -799,6 +800,7 @@ fn card_tools(
     });
     let (focus, text) = (rail.focus, rail.text);
     div()
+        .id("card-tools")
         .absolute()
         .top_0()
         .w_full()
