@@ -49,7 +49,7 @@ use crate::boards::HOME;
 use crate::boards::{describe_left, is_missing};
 use crate::editor::{Editor, copied_note};
 use crate::format_bar::TextEdit;
-use crate::geometry::{Area, FRAME, Spot, View, reading_order};
+use crate::geometry::{Area, FIT, FRAME, Spot, View, reading_order};
 use crate::grid::{Grid, snap_spot};
 use crate::history::{Changes, Covered, Doomed, Dyed, Gone, History, Moved, Seat, Step, Way};
 use crate::icon_picker::Choice;
@@ -780,6 +780,27 @@ impl Canvas {
 
     pub fn zoom(&self) -> f64 {
         self.view.zoom
+    }
+
+    pub fn zoom_to(&mut self, zoom: f64, cx: &mut Context<Self>) {
+        let Size { width, height } = self.bounds.size;
+        let middle = Spot {
+            x: f64::from(width) / 2.0,
+            y: f64::from(height) / 2.0,
+        };
+        self.view.zoom_at(middle, zoom / self.view.zoom);
+        self.follow_cursor();
+        cx.notify();
+    }
+
+    pub fn scale_to_fit(&mut self, cx: &mut Context<Self>) {
+        let Some(area) = self.areas().into_iter().reduce(Area::joined) else {
+            return;
+        };
+        let Size { width, height } = self.bounds.size;
+        self.view = View::framing(&area, FIT, width.into(), height.into());
+        self.follow_cursor();
+        cx.notify();
     }
 
     pub fn areas(&self) -> Vec<Area> {
@@ -1688,6 +1709,9 @@ impl Canvas {
             "z" if *modifiers == secondary => self.travel(Way::Undo, window, cx),
             "z" if *modifiers == shifted => self.travel(Way::Redo, window, cx),
             "y" if *modifiers == secondary => self.travel(Way::Redo, window, cx),
+            "0" if *modifiers == secondary => self.zoom_to(1.0, cx),
+            "1" if *modifiers == Modifiers::shift() => self.scale_to_fit(cx),
+            "!" if !modifiers.modified() => self.scale_to_fit(cx),
             _ => {}
         }
         let is_shifted = *modifiers == Modifiers::shift();
@@ -5152,6 +5176,78 @@ mod tests {
         cx.simulate_keystrokes(keys);
         cx.run_until_parked();
         cx.update(|window, cx| window.render_frame(cx));
+    }
+
+    fn view(canvas: &Entity<Canvas>, cx: &mut VisualTestContext) -> View {
+        canvas.read_with(cx, |canvas, _| canvas.view)
+    }
+
+    #[gpui_kit::test]
+    fn the_keys_go_back_to_full_size_and_fit_the_board(cx: &mut TestAppContext) {
+        let (dir, canvas, cx) = open_three(cx);
+        let before = layout(&dir);
+        cx.simulate_click(point(px(700.), px(500.)), Modifiers::default());
+        let size = canvas.read_with(cx, |canvas, _| canvas.bounds.size);
+        let middle = Spot {
+            x: f64::from(size.width) / 2.0,
+            y: f64::from(size.height) / 2.0,
+        };
+        for wheel in [-200., 150.] {
+            scroll(cx, point(px(30.), px(500.)), wheel, true);
+            cx.simulate_modifiers_change(Modifiers::default());
+            let old = view(&canvas, cx);
+            assert_ne!(old.zoom, 1.0);
+            keys("secondary-0", cx);
+            let new = view(&canvas, cx);
+            assert!((new.zoom - 1.0).abs() < 1e-9);
+            assert!(old.to_canvas(middle).distance(new.to_canvas(middle)) < 1e-6);
+        }
+
+        for key in ["shift-1", "!"] {
+            let away = View {
+                corner: Spot { x: 9e4, y: -9e4 },
+                zoom: 2.0,
+            };
+            canvas.update(cx, |canvas, cx| canvas.look_from(away, cx));
+            keys(key, cx);
+            let view = view(&canvas, cx);
+            for area in canvas.read_with(cx, |canvas, _| canvas.areas()) {
+                let start = view.to_screen(Spot {
+                    x: area.x,
+                    y: area.y,
+                });
+                let end = view.to_screen(Spot {
+                    x: area.x + area.w,
+                    y: area.y + area.h,
+                });
+                assert!(start.x >= FIT - 1e-6 && start.y >= FIT - 1e-6);
+                assert!(end.x <= middle.x * 2.0 - FIT + 1e-6);
+                assert!(end.y <= middle.y * 2.0 - FIT + 1e-6);
+            }
+        }
+        assert_eq!(layout(&dir), before);
+        assert!(!canvas.read_with(cx, |canvas, _| canvas.can_travel(Way::Undo)));
+
+        keys("secondary-a delete", cx);
+        let empty = view(&canvas, cx);
+        keys("shift-1", cx);
+        assert_eq!(view(&canvas, cx), empty);
+    }
+
+    #[gpui_kit::test]
+    fn the_zoom_keys_write_in_a_note_that_is_edited(cx: &mut TestAppContext) {
+        let (_dir, canvas, cx) = open_three(cx);
+        scroll(cx, point(px(0.), px(0.)), -100., true);
+        cx.simulate_modifiers_change(Modifiers::default());
+        settle(cx);
+        let at = canvas.read_with(cx, |canvas, _| canvas.grip("A.md"));
+        double_click(at, cx);
+        settle(cx);
+        let before = view(&canvas, cx);
+        cx.simulate_input("!");
+        keys("secondary-0 shift-1 !", cx);
+        assert_eq!(view(&canvas, cx), before);
+        assert!(canvas.read_with(cx, |canvas, _| canvas.is_occupied()));
     }
 
     #[gpui_kit::test]

@@ -98,6 +98,8 @@ On a board:
 | -------------------------------- | ------------------------------------------- |
 | Wheel                            | Moves around the board                      |
 | `Ctrl` + wheel                   | Zooms at the cursor                         |
+| `Ctrl` + `0`                     | Goes back to 100%                           |
+| `Shift` + `1`                    | Shows every card, column and line           |
 | Drag a card                      | Moves it, or all the selected ones          |
 | Drop a card, a column or a line  | Lines it up with the dots of the board      |
 | Drag a tool from the left        | Creates a note, a table, a line, a board... |
