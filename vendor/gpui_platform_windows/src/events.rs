@@ -1180,7 +1180,8 @@ impl WindowsWindowInner {
     }
 
     fn handle_cursor_changed(&self, lparam: LPARAM) -> Option<isize> {
-        let had_cursor = self.state.current_cursor.get().is_some();
+        let previous = self.state.current_cursor.get();
+        let had_cursor = previous.is_some();
 
         self.state.current_cursor.set(if lparam.0 == 0 {
             None
@@ -1188,7 +1189,14 @@ impl WindowsWindowInner {
             Some(HCURSOR(lparam.0 as _))
         });
 
-        if had_cursor != self.state.current_cursor.get().is_some() {
+        let is_hand = |cursor| {
+            cursor == load_cursor(CursorStyle::OpenHand)
+                || cursor == load_cursor(CursorStyle::ClosedHand)
+        };
+        let is_shown =
+            self.state.hovered.get() && self.state.cursor_visible.load(Ordering::Relaxed);
+        let is_hand_change = is_hand(previous) || is_hand(self.state.current_cursor.get());
+        if (is_shown && is_hand_change) || had_cursor != self.state.current_cursor.get().is_some() {
             unsafe { SetCursor(self.state.current_cursor.get()) };
         }
 

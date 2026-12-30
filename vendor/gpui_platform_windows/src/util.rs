@@ -7,10 +7,11 @@ use windows::{
         ViewManagement::{UIColorType, UISettings},
     },
     Win32::{
-        Foundation::*, Graphics::Dwm::*, System::SystemInformation::OSVERSIONINFOW,
+        Foundation::*, Graphics::Dwm::*, System::LibraryLoader::GetModuleHandleW,
+        System::SystemInformation::OSVERSIONINFOW,
         UI::WindowsAndMessaging::*,
     },
-    core::BOOL,
+    core::{BOOL, PCWSTR},
 };
 
 use crate::*;
@@ -99,6 +100,8 @@ pub(crate) fn load_cursor(style: CursorStyle) -> Option<HCURSOR> {
     static SIZENWSE: OnceLock<SafeCursor> = OnceLock::new();
     static SIZENESW: OnceLock<SafeCursor> = OnceLock::new();
     static NO: OnceLock<SafeCursor> = OnceLock::new();
+    static OPEN_HAND: OnceLock<SafeCursor> = OnceLock::new();
+    static CLOSED_HAND: OnceLock<SafeCursor> = OnceLock::new();
     let (lock, name) = match style {
         CursorStyle::IBeam | CursorStyle::IBeamCursorForVerticalLayout => (&IBEAM, IDC_IBEAM),
         CursorStyle::Crosshair => (&CROSS, IDC_CROSS),
@@ -114,12 +117,20 @@ pub(crate) fn load_cursor(style: CursorStyle) -> Option<HCURSOR> {
         CursorStyle::ResizeUpLeftDownRight => (&SIZENWSE, IDC_SIZENWSE),
         CursorStyle::ResizeUpRightDownLeft => (&SIZENESW, IDC_SIZENESW),
         CursorStyle::OperationNotAllowed => (&NO, IDC_NO),
+        CursorStyle::OpenHand => (&OPEN_HAND, PCWSTR(2 as _)),
+        CursorStyle::ClosedHand => (&CLOSED_HAND, PCWSTR(3 as _)),
         _ => (&ARROW, IDC_ARROW),
+    };
+    let module = match style {
+        CursorStyle::OpenHand | CursorStyle::ClosedHand => unsafe { GetModuleHandleW(None) }
+            .log_err()
+            .map(Into::into),
+        _ => None,
     };
     Some(
         *(*lock.get_or_init(|| {
             HCURSOR(
-                unsafe { LoadImageW(None, name, IMAGE_CURSOR, 0, 0, LR_DEFAULTSIZE | LR_SHARED) }
+                unsafe { LoadImageW(module, name, IMAGE_CURSOR, 0, 0, LR_DEFAULTSIZE | LR_SHARED) }
                     .log_err()
                     .unwrap_or_default()
                     .0,
