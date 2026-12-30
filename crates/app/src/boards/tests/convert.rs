@@ -68,7 +68,7 @@ fn line_ids(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Vec<String> 
 }
 
 fn shows_what_is_saved(dir: &TempDir, boards: &Entity<Boards>, cx: &mut VisualTestContext) {
-    let contents = board::open(dir.path()).unwrap();
+    let contents = board::open(dir.path(), &[]).unwrap();
     let mut on_disk: Vec<_> = contents.lines.iter().map(|line| line.id.clone()).collect();
     on_disk.sort();
     assert_eq!(line_ids(boards, cx), on_disk);

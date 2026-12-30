@@ -57,6 +57,7 @@ pub use tags::{
 };
 use tags::{read_tags, write_tags};
 pub use transfer::{Carried, CarriedCard, Copied, Parcel, carry_back, carry_cards, copy_cards};
+use trash::board_dir;
 pub use trash::{
     Dropped, Removed, Restored, Returned, Trashed, delete_forever, empty_trash, read_trash,
     restore, restore_at, trash, undo_restore_at, undo_trash,
@@ -323,10 +324,11 @@ impl From<Vec<Card>> for Contents {
 }
 
 pub fn read(dir: &Path) -> Result<Vec<Card>, Error> {
-    open(dir).map(|contents| contents.cards)
+    open(dir, &[]).map(|contents| contents.cards)
 }
 
-pub fn open(dir: &Path) -> Result<Contents, Error> {
+pub fn open(root: &Path, path: &[String]) -> Result<Contents, Error> {
+    let dir = &board_dir(root, path);
     let layout = Layout::read(dir)?;
     let mut order = HashMap::new();
     for (index, entry) in layout.cards().iter().enumerate() {

@@ -416,8 +416,8 @@ impl Boards {
             let page = Page::Board(canvas.clone());
             self.show(path.clone(), page, window, cx);
         }
+        let reading = read_patiently(self.root.clone(), path.clone(), cx);
         let visit = self.visit(path, cx);
-        let reading = read_patiently(folder, cx);
         self.reading = Some(cx.spawn_in(window, async move |this, cx| {
             let contents = reading.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -477,7 +477,7 @@ impl Boards {
                 let Ok((visit, reading)) = this.update(cx, |this, cx| {
                     this.look_after = None;
                     let visit = this.visit(this.path.clone(), cx);
-                    let reading = read_patiently(visit.folder.clone(), cx);
+                    let reading = read_patiently(this.root.clone(), this.path.clone(), cx);
                     (visit, reading)
                 }) else {
                     return;
@@ -1630,16 +1630,16 @@ impl Boards {
     }
 }
 
-pub fn read_patiently(folder: PathBuf, cx: &App) -> Task<Result<Contents, Error>> {
+pub fn read_patiently(root: PathBuf, path: Vec<String>, cx: &App) -> Task<Result<Contents, Error>> {
     let executor = cx.background_executor().clone();
     cx.background_spawn(async move {
         for _ in 0..EXTRA_READS {
-            match board::open(&folder) {
+            match board::open(&root, &path) {
                 Err(error) if !is_missing(&error) => executor.timer(READ_AGAIN).await,
                 result => return result,
             }
         }
-        board::open(&folder)
+        board::open(&root, &path)
     })
 }
 
@@ -1834,7 +1834,7 @@ mod tests {
         let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Garden Party");
         copy(&example, dir.path());
         let root = dir.path().to_path_buf();
-        let contents = board::open(&root).unwrap();
+        let contents = board::open(&root, &[]).unwrap();
         let mut boards = None;
         let (_, cx) = cx.add_window_view(|window, cx| {
             let view = cx.new(|cx| Boards::new(root, contents, window, cx));
@@ -2187,7 +2187,7 @@ mod tests {
             folder: dir.path().into(),
             settled: boards.saver.read(cx).settled(dir.path()),
         });
-        let contents = board::open(dir.path());
+        let contents = board::open(dir.path(), &[]);
         between(cx);
         boards.update_in(cx, |boards, window, cx| {
             boards.arrive(visit, contents, window, cx);
@@ -3610,7 +3610,7 @@ mod tests {
         press("Red", cx);
         use_tool("More options", cx);
         press("Lock Position", cx);
-        let line = || board::open(dir.path()).unwrap().lines.remove(0);
+        let line = || board::open(dir.path(), &[]).unwrap().lines.remove(0);
         let changed = line();
         assert_eq!(changed.arrow, board::Arrow::Start);
         assert_eq!(changed.weight, board::Weight::Thick);
@@ -3624,7 +3624,7 @@ mod tests {
             settle(cx);
         }
         let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Garden Party");
-        assert_eq!(line(), board::open(&example).unwrap().lines[0]);
+        assert_eq!(line(), board::open(&example, &[]).unwrap().lines[0]);
     }
 
     #[gpui_kit::test]
@@ -4085,7 +4085,7 @@ mod tests {
         delete(&boards, "Menu", cx);
         click("Trash", cx);
         click(("restore", 0usize), cx);
-        let restored = board::open(dir.path()).unwrap();
+        let restored = board::open(dir.path(), &[]).unwrap();
         assert!(!restored.lines.iter().any(|line| line.touches("Menu")));
         cx.simulate_click(point(px(1000.), px(690.)), Modifiers::default());
         keys("secondary-z", cx);
@@ -4094,7 +4094,7 @@ mod tests {
                 .unwrap()
                 .contains("no longer in the trash")
         );
-        let undone = board::open(dir.path()).unwrap();
+        let undone = board::open(dir.path(), &[]).unwrap();
         assert_eq!(undone.cards, restored.cards);
         assert!(undone.lines.iter().any(|line| line.touches("Menu")));
         let menus = names(&boards, cx);
@@ -4384,7 +4384,7 @@ mod tests {
             "collapsed": true, "cards": ["Long.md", "Drinks.md"]}]}"#;
         fs::write(menu.join("board.json"), column).unwrap();
         fs::write(menu.join("Long.md"), "Line\n".repeat(40)).unwrap();
-        let is_folded = || board::open(&menu).unwrap().columns[0].is_collapsed;
+        let is_folded = || board::open(&menu, &[]).unwrap().columns[0].is_collapsed;
 
         search_and_enter("cold ones", cx);
         assert_eq!(

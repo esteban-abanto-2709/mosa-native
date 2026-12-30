@@ -2089,7 +2089,7 @@ impl Canvas {
                 (name, removed)
             };
             let cards = names.into_iter().map(trash).collect();
-            let (columns, left) = delete_columns(&board, ids);
+            let (columns, left) = delete_columns(&root, &path, ids);
             Trashing {
                 loosened,
                 cards,
@@ -2154,6 +2154,7 @@ impl Canvas {
         cx: &mut Context<Self>,
     ) {
         let (root, folder, this) = (self.root.clone(), self.folder.clone(), cx.weak_entity());
+        let path = self.path();
         let work = move || {
             let restore = |gone: Gone| {
                 let restored = board::undo_trash(&root, &gone.removed);
@@ -2185,7 +2186,7 @@ impl Canvas {
                 cards,
                 changes,
                 result,
-                contents: board::open(&folder),
+                contents: board::open(&root, &path),
             }
         };
         let done = move |restored: Restoring, window: &mut Window, cx: &mut App| {
@@ -3467,8 +3468,14 @@ impl Canvas {
     }
 }
 
-fn delete_columns(folder: &Path, ids: Vec<String>) -> (Vec<ColumnChange>, Vec<Column>) {
-    let columns = board::open(folder).map(|contents| contents.columns);
+fn delete_columns(
+    root: &Path,
+    path: &[String],
+    ids: Vec<String>,
+) -> (Vec<ColumnChange>, Vec<Column>) {
+    let mut folder = root.to_path_buf();
+    folder.extend(path);
+    let columns = board::open(root, path).map(|contents| contents.columns);
     let columns = columns.unwrap_or_default().into_iter();
     let (mut gone, mut left) = (Vec::new(), Vec::new());
     for column in columns.filter(|column| ids.contains(&column.id)) {
@@ -3477,7 +3484,7 @@ fn delete_columns(folder: &Path, ids: Vec<String>) -> (Vec<ColumnChange>, Vec<Co
             to: None,
         };
         let is_empty = column.cards.is_empty();
-        if is_empty && board::change(folder, &[], std::slice::from_ref(&change), &[]).is_ok() {
+        if is_empty && board::change(&folder, &[], std::slice::from_ref(&change), &[]).is_ok() {
             gone.push(change);
         } else {
             left.push(column);

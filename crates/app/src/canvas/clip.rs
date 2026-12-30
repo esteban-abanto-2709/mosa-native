@@ -284,11 +284,10 @@ impl Canvas {
         self.leave(window, cx);
         self.notice = None;
         self.waits_for_new = true;
-        let (root, folder) = (self.root.clone(), self.folder.clone());
-        let (path, this) = (self.path(), cx.weak_entity());
+        let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let work = move || {
             let carried = board::carry_cards(&root, &parcel, &path)?;
-            Ok((carried, board::open(&folder)))
+            Ok((carried, board::open(&root, &path)))
         };
         let done = move |made: Brought, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
@@ -370,10 +369,10 @@ impl Canvas {
             lines: Vec::new(),
         };
         let lifted = self.lift(names, &[]);
-        let (root, folder, this) = (self.root.clone(), self.folder.clone(), cx.weak_entity());
+        let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let work = move || {
             let carried = board::carry_cards(&root, &parcel, &to)?;
-            Ok((carried, board::open(&folder)))
+            Ok((carried, board::open(&root, &path)))
         };
         let done = move |made: Brought, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
@@ -467,12 +466,11 @@ impl Canvas {
         let names = carried.cards.iter().map(|card| card.name.clone());
         let lifted =
             (carried.path == self.path()).then(|| self.lift(names.collect(), &carried.lines));
-        let (root, here) = (self.root.clone(), self.folder.clone());
-        let this = cx.weak_entity();
+        let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let wanted: Vec<_> = carried.cards.iter().map(|card| card.was.clone()).collect();
         let work = move || {
             let back = board::carry_back(&root, &carried)?;
-            Ok((back, board::open(&here)))
+            Ok((back, board::open(&root, &path)))
         };
         let done = move |back: Brought, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
@@ -670,11 +668,10 @@ impl Canvas {
         self.leave(window, cx);
         self.notice = None;
         self.waits_for_new = true;
-        let (root, folder) = (self.root.clone(), self.folder.clone());
-        let (path, this) = (self.path(), cx.weak_entity());
+        let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let work = move || {
             let copied = board::copy_cards(&root, &parcel, &path)?;
-            Ok((copied, board::open(&folder)))
+            Ok((copied, board::open(&root, &path)))
         };
         type Made = Result<(Copied, Result<Contents, Error>), Error>;
         let done = move |made: Made, window: &mut Window, cx: &mut App| {

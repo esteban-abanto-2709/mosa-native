@@ -45,13 +45,12 @@ impl Canvas {
         let joined: Vec<_> = joined.map(|line| line.id.clone()).collect();
         let lifted = self.lift(cards, &joined);
         self.forget_columns(std::slice::from_ref(&id));
-        let (root, folder) = (self.root.clone(), self.folder.clone());
-        let (path, this) = (self.path(), cx.weak_entity());
+        let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let work = move || {
             let look =
                 |name: &str| look.unwrap_or_else(|| (icons::choose(name).into(), icons::pastel()));
             let converted = board::convert_column(&root, &path, &id, look)?;
-            Ok((converted, board::open(&folder)))
+            Ok((converted, board::open(&root, &path)))
         };
         let done = move |made: Made<Converted>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
@@ -101,8 +100,7 @@ impl Canvas {
             .map(|card| (card.name.clone(), card.was.clone()))
             .collect();
         let lifted = self.lift(vec![converted.name.clone()], &[]);
-        let (root, folder) = (self.root.clone(), self.folder.clone());
-        let (path, this) = (self.path(), cx.weak_entity());
+        let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let Converted {
             id,
             name,
@@ -112,7 +110,7 @@ impl Canvas {
         } = (*converted).clone();
         let work = move || {
             let reverted = board::revert_column(&root, &path, &converted)?;
-            Ok((reverted, board::open(&folder)))
+            Ok((reverted, board::open(&root, &path)))
         };
         let done = move |made: Made<Reverted>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
