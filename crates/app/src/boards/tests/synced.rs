@@ -1,5 +1,7 @@
 use std::prelude::v1::test;
 
+use gpui_kit::base::test_support::snapshots;
+
 use super::*;
 
 const NOTE: &str = "Guest list.md";
@@ -268,4 +270,62 @@ fn a_deleted_note_stays_in_its_copy_and_is_synced_again_when_undone(cx: &mut Tes
     keys("secondary-z", cx);
     wait(cx);
     assert_eq!(names(&boards, cx), before);
+}
+
+fn frame(id: &'static str, cx: &mut VisualTestContext) -> Bounds<Pixels> {
+    settle(cx);
+    cx.update(|window, _| window.find(id).bounds())
+}
+
+fn read_copies(boards: &Entity<Boards>, cx: &mut VisualTestContext) {
+    boards.update(cx, |boards, cx| boards.read_copies(cx));
+    wait(cx);
+}
+
+#[gpui_kit::test]
+fn the_icon_opens_the_other_board_with_the_copy_selected(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project(cx);
+    assert!(!has_tool("copies", cx));
+    read_copies(&boards, cx);
+    let (icon, tags) = (frame("copies", cx), frame("tags", cx));
+    assert!(icon.right() <= tags.left(), "{icon:?} {tags:?}");
+    press("copies", cx);
+    assert!(has_tool("copies-list", cx));
+    press("copies", cx);
+    assert!(!has_tool("copies-list", cx));
+    press("copies", cx);
+    keys("escape", cx);
+    assert!(!has_tool("copies-list", cx));
+    press("copies", cx);
+    press("Home / Menu", cx);
+    assert_eq!(path(&boards, cx), "Menu");
+    assert_eq!(chosen(&boards, cx), [COPY]);
+    press("copies", cx);
+    press("Home", cx);
+    assert_eq!(path(&boards, cx), "");
+    assert_eq!(chosen(&boards, cx), [NOTE]);
+
+    fs::remove_file(dir.path().join("Menu").join(COPY)).unwrap();
+    read_copies(&boards, cx);
+    assert!(!has_tool("copies", cx));
+}
+
+fn icons(cx: &mut VisualTestContext) -> usize {
+    settle(cx);
+    let all = cx.update(|window, _| snapshots(window));
+    let icons = all.iter().filter(|it| it.label() == Some("Synced copies"));
+    icons.count()
+}
+
+#[gpui_kit::test]
+fn the_icon_comes_and_goes_with_the_copy(cx: &mut TestAppContext) {
+    let (_dir, boards, cx) = open(cx);
+    select(&boards, &[NOTE], cx);
+    use_tool("More options", cx);
+    press("Create Synced Copy", cx);
+    wait(cx);
+    assert_eq!(icons(cx), 2);
+    keys("secondary-z", cx);
+    wait(cx);
+    assert_eq!(icons(cx), 0);
 }

@@ -3,7 +3,7 @@ use std::path::Path;
 
 use board::{
     Card, Content, Error, Parcel, Place, Shift, Source, Style, change_board, copy_cards,
-    create_synced, open,
+    create_synced, list_copies, open,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -236,4 +236,27 @@ fn only_a_note_that_has_copies_is_duplicated_as_another() {
 
     assert_eq!(copy("", "Cast"), "Cast 2");
     assert!(dir.path().join("Cast 2/Ana.md").exists());
+}
+
+#[test]
+fn the_copies_of_each_note_are_listed_with_their_boards() {
+    let dir = project(&[
+        ("Cast/Ana.md", "Ana"),
+        ("Ana.synced", "Note=Cast/Ana.md\n"),
+        ("Two.synced", "Note=Cast/Ana.md\n"),
+        ("Lost.synced", "Note=Gone.md\n"),
+        ("Bo.md", "Bo"),
+    ]);
+    let all = list_copies(dir.path());
+    assert_eq!(all.len(), 1);
+    assert_eq!(
+        (&*all[0].path, &*all[0].name),
+        (&["Cast".to_string()][..], "Ana.md")
+    );
+    let cards = all[0].cards.iter();
+    let cards: Vec<_> = cards
+        .map(|(about, name)| (about.path.join("/"), &**name))
+        .collect();
+    let expected = [("Cast", "Ana.md"), ("", "Ana.synced"), ("", "Two.synced")];
+    assert_eq!(cards, expected.map(|(path, name)| (path.to_string(), name)));
 }

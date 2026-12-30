@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 use crate::create::names_in;
 pub(crate) use crate::references::pointer;
 use crate::references::{Copy, find_copies, follow, inside, read_copy, write_copy};
+use crate::search::{About, Texts};
 use crate::shortcut::real_path;
 use crate::transfer::split_number;
 use crate::trash::{board_dir, find_in_trash, is_plain, rename_entry};
@@ -91,6 +92,37 @@ fn real_note(root: &Path, target: &[String]) -> Option<Vec<String>> {
 pub(crate) fn noted(root: &Path, target: &[String]) -> Option<Vec<String>> {
     let real = real_note(root, target)?;
     Some(real.iter().map(|name| normalized(name)).collect())
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Copies {
+    pub path: Vec<String>,
+    pub name: String,
+    pub cards: Vec<(About, String)>,
+}
+
+pub fn list_copies(root: &Path) -> Vec<Copies> {
+    let mut all: Vec<Copies> = Vec::new();
+    let texts = Texts::read_names(root);
+    for (board, copy) in texts.synced() {
+        let file = board_dir(root, &board.path).join(copy);
+        let Some((path, name)) = find_original(root, &file) else {
+            continue;
+        };
+        let card = (board.clone(), copy.to_string());
+        let mut known = all.iter_mut();
+        if let Some(copies) = known.find(|it| it.path == path && it.name == name) {
+            copies.cards.push(card);
+            continue;
+        }
+        let about = texts.board(&path).cloned().unwrap_or_else(|| About {
+            path: path.clone(),
+            ..About::default()
+        });
+        let cards = vec![(about, name.clone()), card];
+        all.push(Copies { path, name, cards });
+    }
+    all
 }
 
 pub(crate) fn note_of(root: &Path, path: &[String], name: &str) -> Option<Vec<String>> {

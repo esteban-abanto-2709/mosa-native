@@ -4,6 +4,7 @@ mod clip;
 mod columns;
 mod comments;
 mod convert;
+mod copies;
 mod files;
 mod guest;
 mod layers;
@@ -40,6 +41,7 @@ pub use self::clip::Clip;
 use self::clip::{FADED, Mark};
 use self::columns::{Gap, Layer, Slot, Titling, stack};
 use self::comments::{Commenting, Reading};
+pub use self::copies::CopyList;
 use self::files::{FILE_HEIGHT, draw_file, draw_link, guessed_link_height, paper_box};
 use self::guest::Guest;
 pub use self::guest::Untrashed;
@@ -127,6 +129,7 @@ struct Placed {
     file: Option<board::File>,
     source: Option<File>,
     is_lost: bool,
+    has_copies: bool,
     spot: Spot,
     width: f64,
     height: Option<f64>,
@@ -230,6 +233,7 @@ impl Placed {
             file,
             source,
             is_lost,
+            has_copies: false,
             spot: Spot { x, y },
             width: 0.0,
             height: None,
@@ -682,6 +686,8 @@ pub struct Canvas {
     images: Entity<Images>,
     tags: Entity<TagList>,
     clip: Entity<Clip>,
+    copies: Entity<CopyList>,
+    showing_copies: Option<String>,
     previews: Previews,
     players: Players,
     tray: Tray,
@@ -758,6 +764,8 @@ impl Canvas {
             images,
             tags: cx.new(|_| TagList::default()),
             clip: cx.new(|_| Clip::default()),
+            copies: cx.new(|_| CopyList::default()),
+            showing_copies: None,
             previews: Previews::default(),
             players: Players::default(),
             tray,
@@ -1636,6 +1644,7 @@ impl Canvas {
         }
         for (card, shown) in cards.iter_mut().zip(&self.cards) {
             card.drawn_height = shown.drawn_height;
+            card.has_copies = shown.has_copies;
         }
         stack(cards, columns, &HashSet::new(), None);
         *cards == *self.cards
@@ -1971,6 +1980,7 @@ impl Canvas {
                 let is_idle = self.has_only_lines() && self.selected_lines.is_empty();
                 self.tray.is_open &= !is_idle || self.drag.is_some();
                 self.drop_drag(window, cx);
+                self.showing_copies = None;
                 self.clear_selection();
                 self.cancel_cut(cx);
                 cx.notify();
@@ -2924,6 +2934,7 @@ impl Canvas {
         self.stop_captioning(window, cx);
         self.stop_commenting(window, cx);
         self.reading = None;
+        self.showing_copies = None;
         self.stop_labeling(window, cx);
         self.stop_titling(window, cx);
         if let Some(Editing { index, editor, .. }) = self.editing.take() {
@@ -3485,7 +3496,7 @@ impl Canvas {
         view.overlaps(area)
     }
 
-    fn wanted_images(&self, scale: f64) -> Vec<Want> {
+    fn wanted_images(&self, scale: f64, cx: &App) -> Vec<Want> {
         let want = |card: &Placed| {
             let (tile, zoom) = if self.is_in_open_tray(card) {
                 (ROW_TILE, 1.0)
@@ -3500,7 +3511,8 @@ impl Canvas {
             card.want(self.folder.join(&card.name), tile, zoom * scale)
         };
         let wants = self.cards.iter().filter_map(want);
-        wants.chain(self.want_guest(scale)).collect()
+        let wants = wants.chain(self.want_guest(scale));
+        wants.chain(self.want_copies(scale, cx)).collect()
     }
 
     fn measured(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
@@ -3608,6 +3620,7 @@ impl Canvas {
             .children(cut_ring)
             .children(aim)
             .children(sides.into_iter().flatten())
+            .children(self.render_copies(card, cx))
             .children(self.render_badge(
                 search::Place::Card(card.name.clone()),
                 card.badge_area(),
@@ -4313,8 +4326,9 @@ impl Render for Canvas {
         self.tray.area = Bounds::default();
         self.check_links(cx);
         self.read_tracks(cx);
+        self.mark_copies(cx);
         let plays = window.is_window_active();
-        let wants = self.wanted_images(window.scale_factor().into());
+        let wants = self.wanted_images(window.scale_factor().into(), cx);
         self.images
             .update(cx, |images, cx| images.show(wants, plays, cx));
         let (this, listening) = (cx.entity(), cx.entity());

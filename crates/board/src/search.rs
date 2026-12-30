@@ -15,6 +15,7 @@ use crate::column::Names;
 use crate::image::read_text;
 use crate::references::read_shortcut;
 use crate::shortcut::is_shortcut;
+use crate::synced::is_synced;
 use crate::tags::{read_tags, tag_key};
 use crate::{
     Cover, Layout, Link, entry_name, is_card, is_image, is_link, normalized, read_color,
@@ -238,6 +239,15 @@ impl Texts {
         for (dir, about) in inside {
             self.read_board(&dir, about);
         }
+    }
+
+    pub(crate) fn synced(&self) -> impl Iterator<Item = (&About, &str)> {
+        self.boards.iter().flat_map(|(about, entries)| {
+            entries.iter().filter_map(move |entry| match &entry.place {
+                Place::Card(name) if is_synced(name) => Some((about, name.as_str())),
+                _ => None,
+            })
+        })
     }
 
     pub fn board(&self, path: &[String]) -> Option<&About> {

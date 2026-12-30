@@ -54,7 +54,7 @@ use shortcut::is_shortcut;
 pub use shortcut::{Original, Shortcut};
 use style::read_color;
 pub use style::{Style, parse_color, write_color};
-pub use synced::{Source, change_board};
+pub use synced::{Copies, Source, change_board, list_copies};
 pub use tags::{
     RemovedTag, TAGS_FILE, Tag, Tags, clean_tag, find_tag, list_tags, next_tag_color, recolor_tag,
     remove_tag, rename_tag, restore_tag, tag_key,
