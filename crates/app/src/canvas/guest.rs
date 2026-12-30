@@ -218,6 +218,10 @@ impl Canvas {
         card.want(file.clone(), BOARD_TILE, scale)
     }
 
+    pub(super) fn is_dragging_guest(&self) -> bool {
+        self.guest.as_ref().is_some_and(|guest| guest.is_dragged)
+    }
+
     pub fn render_guest(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let guest = self.guest.as_ref().filter(|guest| guest.is_dragged)?;
         let (card, zoom) = (&guest.card, self.view.zoom);
@@ -272,7 +276,7 @@ impl Canvas {
                 ))
                 .children(self.render_padlock(card.padlock(), cx))
                 .child(measure.absolute().size_full())
-                .child(div().absolute().inset(px(-20.)).occlude().cursor_grabbing()),
+                .child(div().absolute().inset(px(-20.)).occlude()),
         )
     }
 }

@@ -3991,7 +3991,7 @@ impl Render for Canvas {
                             if let Some(grid) = &mut this.grid {
                                 grid.paint(bounds, view, window, cx);
                             }
-                            if this.is_panning() {
+                            if this.is_panning() || this.is_dragging_guest() {
                                 window.set_window_cursor_style(CursorStyle::ClosedHand);
                             }
                         });
