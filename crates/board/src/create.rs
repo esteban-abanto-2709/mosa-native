@@ -4,13 +4,13 @@ use std::hash::{BuildHasher, RandomState};
 use std::io::{self, Write};
 use std::path::Path;
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::references::follow;
 use crate::trash::board_dir;
 use crate::{
-    Board, Card, Content, Error, IGNORED, Layout, Style, link, normalized, read_content, read_note,
-    replace, temporary_beside, write_color,
+    Board, Card, Content, Error, IGNORED, Layout, Place, Shift, Style, link, normalized,
+    read_content, read_note, replace, temporary_beside, write_color,
 };
 
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
@@ -204,16 +204,73 @@ pub struct Renamed {
 }
 
 pub fn rename_board(root: &Path, path: &[String], from: &str, to: &str) -> Result<Renamed, Error> {
-    let dir = &board_dir(root, path);
     let name = clean_name(to).ok_or(Error::BadName)?;
-    let old = normalized(from);
-    if name == old {
+    if name == normalized(from) {
         return Ok(Renamed {
             name: from.into(),
             left: Vec::new(),
         });
     }
+    let layout = Layout::read(&board_dir(root, path))?;
+    rename_in(layout, root, path, from, name)
+}
+
+pub fn name_board(
+    root: &Path,
+    path: &[String],
+    from: &str,
+    to: &str,
+    icon: &str,
+    color: u32,
+) -> Result<(Renamed, Shift), Error> {
+    let dir = &board_dir(root, path);
+    let name = clean_name(to).ok_or(Error::BadName)?;
     let mut layout = Layout::read(dir)?;
+    let entry = layout.entry(dir, from);
+    let entry = entry.ok_or_else(|| Error::Moved(from.into()))?;
+    let is_free = |key| entry.get(key).is_none_or(Value::is_null);
+    let look = Shift {
+        name: from.into(),
+        from: Place::default(),
+        to: Place {
+            icon: is_free("icon").then(|| icon.into()),
+            color: is_free("color").then_some(color),
+            ..Place::default()
+        },
+    };
+    layout.shift(dir, &look)?;
+    Ok((rename_in(layout, root, path, from, name)?, look))
+}
+
+pub fn rename_and_shift(
+    root: &Path,
+    path: &[String],
+    shift: &Shift,
+    to: &str,
+) -> Result<Renamed, Error> {
+    let dir = &board_dir(root, path);
+    let name = clean_name(to).ok_or(Error::BadName)?;
+    let mut layout = Layout::read(dir)?;
+    layout.shift(dir, shift)?;
+    rename_in(layout, root, path, &shift.name, name)
+}
+
+fn rename_in(
+    mut layout: Layout,
+    root: &Path,
+    path: &[String],
+    from: &str,
+    name: String,
+) -> Result<Renamed, Error> {
+    let dir = &board_dir(root, path);
+    let old = normalized(from);
+    if name == old {
+        layout.write(dir)?;
+        return Ok(Renamed {
+            name: from.into(),
+            left: Vec::new(),
+        });
+    }
     let mut taken = names_in(dir)?;
     taken.remove(&old.to_lowercase());
     if taken.contains(&name.to_lowercase()) {
