@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use board::{Content, Error, delete_forever, empty_trash, read_trash, restore, trash, undo_trash};
+use board::{
+    Content, Error, delete_forever, empty_trash, read_trash, restore, restore_at, trash,
+    undo_restore_at, undo_trash,
+};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -70,10 +73,10 @@ fn a_board_comes_back_with_everything() {
     assert_eq!(layout(&dir)["lines"], json!([before["lines"][0]]));
 
     let listed = read_trash(dir.path()).unwrap();
-    let Content::Board(menu) = &listed[0].content else {
+    let Content::Board(menu) = &listed[0].card.content else {
         panic!("{:?}", listed[0]);
     };
-    assert_eq!((menu.cards, listed[0].color), (1, Some(0x7fc8a9)));
+    assert_eq!((menu.cards, listed[0].card.color), (1, Some(0x7fc8a9)));
     assert_eq!(menu.icon.as_deref(), Some("cooking-pot"));
     assert!(listed[0].deleted_at.is_some());
 
@@ -256,4 +259,155 @@ fn a_card_whose_column_is_gone_comes_back_where_the_column_was() {
     let cards = board::read(root.path()).unwrap();
     let card = cards.iter().find(|card| card.name == "b.md").unwrap();
     assert_eq!(card.position, Some((40.0, 130.0)));
+}
+
+fn menu() -> Vec<String> {
+    vec!["Menu".into()]
+}
+
+fn text(dir: &TempDir, file: &str) -> String {
+    fs::read_to_string(dir.path().join(file)).unwrap()
+}
+
+#[test]
+fn a_card_is_dropped_on_another_board_with_its_look_and_goes_back() {
+    let dir = example_copy();
+    let id = trash(dir.path(), &[], "Guest list.md", &[]).unwrap().id;
+    let before = index(&dir);
+    let there = json_in(&dir.path().join("Menu/board.json"));
+
+    let dropped = restore_at(dir.path(), &id, &menu(), (300, -20)).unwrap();
+    assert_eq!(dropped.name, "Guest list.md");
+    let cards = json_in(&dir.path().join("Menu/board.json"))["cards"].clone();
+    let expected = json!({
+        "name": "Guest list.md", "x": 300, "y": -20, "w": 300, "tags": ["People"]
+    });
+    assert_eq!(cards[1], expected);
+    assert!(
+        json_in(&dir.path().join("Menu/board.json"))
+            .get("lines")
+            .is_none()
+    );
+    assert_eq!(index(&dir), json!([]));
+
+    let returned = undo_restore_at(dir.path(), &menu(), &dropped).unwrap();
+    assert!(returned.left.is_empty() && !dir.path().join("Menu/Guest list.md").exists());
+    assert_eq!(json_in(&dir.path().join("Menu/board.json")), there);
+    let mut after = index(&dir);
+    after[0]["id"] = before[0]["id"].clone();
+    assert_eq!(after, before);
+
+    let restored = restore(dir.path(), &returned.id).unwrap();
+    assert!(restored.path.is_empty());
+    assert_eq!(layout(&dir)["lines"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn a_card_dropped_on_its_own_board_keeps_its_lines_and_leaves_its_column() {
+    let dir = example_copy();
+    let mut before = layout(&dir);
+    before["columns"] = json!([{ "id": "c", "x": 0, "y": 0, "cards": ["Menu"] }]);
+    fs::write(dir.path().join("board.json"), before.to_string()).unwrap();
+    let id = trash(dir.path(), &[], "Menu", &[]).unwrap().id;
+    let saved = index(&dir);
+
+    let dropped = restore_at(dir.path(), &id, &[], (900, 700)).unwrap();
+    let now = layout(&dir);
+    let card = now["cards"].as_array().unwrap().last().unwrap();
+    assert_eq!(
+        (&card["x"], &card["icon"]),
+        (&json!(900), &json!("cooking-pot"))
+    );
+    assert_eq!(now["columns"][0]["cards"], json!([]));
+    assert_eq!(now["lines"].as_array().unwrap().len(), 2);
+    assert!(dir.path().join("Menu/Drinks.md").exists());
+
+    undo_restore_at(dir.path(), &[], &dropped).unwrap();
+    let mut after = index(&dir);
+    after[0]["id"] = saved[0]["id"].clone();
+    assert_eq!(after, saved);
+}
+
+#[test]
+fn a_dropped_card_never_overwrites_and_gets_its_name_back() {
+    let dir = example_copy();
+    let id = trash(dir.path(), &[], "Welcome.md", &[]).unwrap().id;
+    fs::write(dir.path().join("Menu/welcome.md"), "theirs").unwrap();
+    let dropped = restore_at(dir.path(), &id, &menu(), (0, 0)).unwrap();
+    assert_eq!(dropped.name, "Welcome (restored).md");
+    assert_eq!(text(&dir, "Menu/welcome.md"), "theirs");
+
+    let id = undo_restore_at(dir.path(), &menu(), &dropped).unwrap().id;
+    assert_eq!(restore(dir.path(), &id).unwrap().name, "Welcome.md");
+    let lines = layout(&dir)["lines"].clone();
+    assert!(
+        lines
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|line| line["from"] == "Welcome.md")
+    );
+}
+
+#[test]
+fn links_follow_a_dropped_card_there_and_back() {
+    let dir = example_copy();
+    fs::create_dir(dir.path().join("Plans")).unwrap();
+    fs::write(dir.path().join("Plans/To Menu.md"), "[Menu](../Menu)").unwrap();
+    fs::write(dir.path().join("Rain plan.md"), "[Menu](Menu)").unwrap();
+    let plans = vec!["Plans".to_string()];
+
+    let id = trash(dir.path(), &[], "Rain plan.md", &[]).unwrap().id;
+    let note = restore_at(dir.path(), &id, &plans, (0, 0)).unwrap();
+    assert_eq!(text(&dir, "Plans/Rain plan.md"), "[Menu](../Menu)");
+    let id = trash(dir.path(), &[], "Menu", &[]).unwrap().id;
+    let board = restore_at(dir.path(), &id, &plans, (0, 0)).unwrap();
+    assert_eq!(text(&dir, "Plans/To Menu.md"), "[Menu](./Menu)");
+    assert_eq!(text(&dir, "Plans/Rain plan.md"), "[Menu](./Menu)");
+
+    let menu = undo_restore_at(dir.path(), &plans, &board).unwrap().id;
+    assert_eq!(text(&dir, "Plans/To Menu.md"), "[Menu](../Menu)");
+    let id = undo_restore_at(dir.path(), &plans, &note).unwrap().id;
+    let held = format!(".trash/{id}/Rain plan.md");
+    assert_eq!(text(&dir, &held), "[Menu](./Menu)");
+    restore(dir.path(), &menu).unwrap();
+    restore(dir.path(), &id).unwrap();
+    assert_eq!(text(&dir, "Rain plan.md"), "[Menu](./Menu)");
+}
+
+#[test]
+fn a_card_that_cannot_be_dropped_stays_in_the_trash() {
+    let dir = example_copy();
+    let id = trash(dir.path(), &[], "Welcome.md", &[]).unwrap().id;
+    let before = index(&dir);
+    let gone = vec!["Gone".to_string()];
+    assert!(restore_at(dir.path(), &id, &gone, (0, 0)).is_err());
+    fs::write(dir.path().join("Menu/board.json"), "{").unwrap();
+    assert!(restore_at(dir.path(), &id, &menu(), (0, 0)).is_err());
+    assert_eq!(index(&dir), before);
+    assert_eq!(read_trash(dir.path()).unwrap().len(), 1);
+    assert!(!dir.path().join("Menu/Welcome.md").exists());
+}
+
+#[test]
+fn a_synced_note_dropped_elsewhere_goes_back_to_its_copy() {
+    let dir = example_copy();
+    fs::write(dir.path().join("Copy.synced"), "Note=Menu/Drinks.md\n").unwrap();
+    let original = text(&dir, "Menu/Drinks.md");
+    let id = trash(dir.path(), &menu(), "Drinks.md", &[]).unwrap().id;
+    let saved = index(&dir);
+    let dropped = restore_at(dir.path(), &id, &[], (0, 0)).unwrap();
+    assert_eq!(text(&dir, &dropped.name), original);
+    undo_restore_at(dir.path(), &[], &dropped).unwrap();
+    let after = index(&dir);
+    assert_eq!(after[0]["path"], saved[0]["path"]);
+    let cards = board::read(dir.path()).unwrap();
+    let notes = cards
+        .iter()
+        .filter(|card| card.content == Content::Note(original.clone()));
+    assert_eq!(notes.count(), 1);
+    let id = after[0]["id"].as_str().unwrap();
+    let back = restore(dir.path(), id).unwrap();
+    assert_eq!(back.path, menu());
+    assert_eq!(text(&dir, &format!("Menu/{}", back.name)), original);
 }

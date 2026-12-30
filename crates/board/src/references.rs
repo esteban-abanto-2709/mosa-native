@@ -70,16 +70,28 @@ pub(crate) fn follow(root: &Path, trips: &[Trip], everywhere: bool) -> Vec<Strin
     if trips.iter().all(|(from, to)| from == to) {
         return Vec::new();
     }
+    follow_since(root, trips, everywhere, &entries_at(root))
+}
+
+pub(crate) fn entries_at(root: &Path) -> HashMap<String, Vec<String>> {
+    let entries = read_entries(root).into_iter();
+    entries
+        .map(|entry| (entry.id.clone(), entry.at()))
+        .collect()
+}
+
+pub(crate) fn follow_since(
+    root: &Path,
+    trips: &[Trip],
+    everywhere: bool,
+    old: &HashMap<String, Vec<String>>,
+) -> Vec<String> {
     let mut left = Vec::new();
     let mut holders = Vec::new();
     find_holders(root, Vec::new(), &mut holders, &mut left);
     for holder in &mut holders {
         holder.before = came_from(&holder.at, trips);
     }
-    let old: HashMap<_, _> = read_entries(root)
-        .into_iter()
-        .map(|entry| (entry.id.clone(), entry.at()))
-        .collect();
     if everywhere && move_entries(root, |path| arrives(path, trips)).is_err() {
         left.push("the trash".into());
     }

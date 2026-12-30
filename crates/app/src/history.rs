@@ -1,8 +1,8 @@
 use std::collections::VecDeque;
 
 use board::{
-    Carried, Column, ColumnChange, Converted, CoverFile, LineChange, Place, Removed, RemovedTag,
-    Restack, Shift,
+    Carried, Column, ColumnChange, Converted, CoverFile, Dropped, LineChange, Place, Removed,
+    RemovedTag, Restack, Shift,
 };
 
 use crate::geometry::Spot;
@@ -131,6 +131,12 @@ pub struct Gone {
     pub removed: Removed,
 }
 
+pub struct Landing {
+    pub id: String,
+    pub name: String,
+    pub spot: (i64, i64),
+}
+
 #[derive(Clone)]
 pub struct Dyed {
     pub name: String,
@@ -172,6 +178,8 @@ pub enum Step {
     },
     Revert(Box<Converted>),
     Restore(Vec<Gone>, Changes),
+    Land(Landing),
+    Return(Box<Dropped>),
 }
 
 #[derive(Default)]
@@ -239,6 +247,8 @@ impl History {
                 Step::Restore(_, changes) => changes.rename(from, to),
                 Step::Carry(carried) => carried.rename(board, from, to),
                 Step::Revert(converted) => converted.rename(from, to),
+                Step::Return(dropped) => follow(&mut dropped.name),
+                Step::Land(landing) => follow(&mut landing.name),
                 Step::Tag(_) | Step::Convert { .. } => {}
                 Step::Rename {
                     from: name,

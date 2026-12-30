@@ -706,7 +706,7 @@ impl Canvas {
         cx.notify();
     }
 
-    fn show_new(
+    pub(super) fn show_new(
         &mut self,
         names: &[String],
         ids: &[String],
