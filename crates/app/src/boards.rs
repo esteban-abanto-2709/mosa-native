@@ -390,6 +390,9 @@ impl Boards {
                 canvas.update(cx, |canvas, _| canvas.forget());
             }
         }
+        if let Page::Board(canvas) = &page {
+            canvas.update(cx, |canvas, cx| canvas.catch_up(cx));
+        }
         self.path = path;
         self.way = way;
         self.page = page;

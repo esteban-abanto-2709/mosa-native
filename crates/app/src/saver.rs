@@ -22,6 +22,19 @@ pub struct File {
     pub name: String,
 }
 
+impl File {
+    pub fn follow(&mut self, before: &Path, after: &Path) {
+        let path = moved_path(&self.folder.join(&self.name), before, after);
+        let place = path
+            .as_deref()
+            .and_then(|path| path.parent().zip(path.file_name()));
+        if let Some((folder, name)) = place {
+            self.folder = folder.into();
+            self.name = name.to_string_lossy().into_owned();
+        }
+    }
+}
+
 impl fmt::Display for File {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}/{}", board_name(&self.folder), self.name)
@@ -147,7 +160,7 @@ impl Running {
 pub struct Saver {
     waiting: VecDeque<Changes>,
     notes: HashMap<File, Note>,
-    saving: HashSet<File>,
+    saving: BTreeMap<File, String>,
     moving: HashSet<PathBuf>,
     working: bool,
     current: Option<Running>,
@@ -194,8 +207,16 @@ impl Saver {
     pub fn is_busy_with(&self, file: &File) -> bool {
         let mut waiting = self.waiting.iter();
         waiting.any(|changes| changes.texts.contains_key(file))
-            || self.saving.contains(file)
+            || self.saving.contains_key(file)
             || self.conflicts.contains_key(file)
+    }
+
+    pub fn latest_text(&self, file: &File) -> Option<&String> {
+        let mut waiting = self.waiting.iter().rev();
+        waiting
+            .find_map(|changes| changes.texts.get(file))
+            .or_else(|| self.saving.get(file))
+            .or_else(|| self.conflicts.get(file))
     }
 
     pub fn settled(&self, folder: &Path) -> Option<u64> {
@@ -303,18 +324,9 @@ impl Saver {
     }
 
     pub fn moved(&mut self, before: &Path, after: &Path) {
-        let follow = |file: File| {
-            let path = moved_path(&file.folder.join(&file.name), before, after);
-            let place = path
-                .as_deref()
-                .and_then(|path| path.parent().zip(path.file_name()));
-            match place {
-                Some((folder, name)) => File {
-                    folder: folder.into(),
-                    name: name.to_string_lossy().into_owned(),
-                },
-                None => file,
-            }
+        let follow = |mut file: File| {
+            file.follow(before, after);
+            file
         };
         self.notes = mem::take(&mut self.notes)
             .into_iter()
@@ -442,7 +454,7 @@ impl Saver {
 
     fn take(&mut self) -> Job {
         let waiting = self.waiting.pop_front().unwrap_or_default();
-        self.saving = waiting.texts.keys().cloned().collect();
+        self.saving = waiting.texts.clone();
         self.moving = waiting.moves.keys().cloned().collect();
         self.working = !waiting.work.is_empty();
         let texts = waiting.texts.into_iter().map(|(file, text)| {

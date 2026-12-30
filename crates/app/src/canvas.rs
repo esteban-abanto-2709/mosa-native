@@ -989,7 +989,7 @@ impl Canvas {
     }
 
     pub fn link_board(&mut self, to: &[String], window: &mut Window, cx: &mut Context<Self>) {
-        let url = board::board_link(&self.path(), to);
+        let url = board::board_link(&self.text_path(), to);
         let name = to.last().map_or(HOME, String::as_str);
         if let Some(editing) = &self.editing {
             let editor = editing.editor.clone();
@@ -1612,7 +1612,9 @@ impl Canvas {
             )
             | None => Vec::new(),
         };
-        held.extend(self.editing.as_ref().map(|editing| editing.index));
+        if let Some(editing) = &self.editing {
+            held.extend(self.cards_of(&self.file(editing.index)));
+        }
         held.extend(self.naming.as_ref().map(|naming| naming.index));
         held.extend((0..self.cards.len()).filter(|at| self.is_captioning(&self.cards[*at].name)));
         let saver = self.saver.read(cx);
@@ -1670,7 +1672,8 @@ impl Canvas {
     }
 
     pub fn folder_moved(&mut self, folder: &Path) {
-        self.folder = folder.into();
+        let before = mem::replace(&mut self.folder, folder.into());
+        self.follow_sources(&before, folder);
     }
 
     fn path(&self) -> Vec<String> {
@@ -1686,10 +1689,55 @@ impl Canvas {
     }
 
     fn file(&self, index: usize) -> File {
-        File {
+        self.file_of(&self.cards[index])
+    }
+
+    fn file_of(&self, card: &Placed) -> File {
+        card.source.clone().unwrap_or_else(|| File {
             folder: self.folder.clone(),
-            name: self.cards[index].name.clone(),
+            name: card.name.clone(),
+        })
+    }
+
+    fn cards_of(&self, file: &File) -> Vec<usize> {
+        let cards = self.cards.iter().enumerate();
+        cards
+            .filter(|(_, card)| self.file_of(card) == *file)
+            .map(|(index, _)| index)
+            .collect()
+    }
+
+    fn write(&mut self, file: &File, text: &str) {
+        for index in self.cards_of(file) {
+            if self.cards[index].text != text {
+                self.cards[index].set_text(text.into());
+            }
         }
+    }
+
+    pub fn catch_up(&mut self, cx: &mut Context<Self>) {
+        let saver = self.saver.clone();
+        for index in 0..self.cards.len() {
+            let latest = saver.read(cx).latest_text(&self.file(index));
+            if let Some(text) = latest.filter(|text| **text != self.cards[index].text) {
+                self.cards[index].set_text(text.clone());
+                cx.notify();
+            }
+        }
+    }
+
+    fn follow_sources(&mut self, before: &Path, after: &Path) {
+        for file in self.cards.iter_mut().filter_map(|it| it.source.as_mut()) {
+            file.follow(before, after);
+        }
+    }
+
+    fn text_path(&self) -> Vec<String> {
+        let editing = self.editing.as_ref();
+        editing.map_or_else(
+            || self.path(),
+            |it| self.path_of_board(&self.file(it.index).folder),
+        )
     }
 
     fn on_canvas(&self, position: Point<Pixels>) -> Spot {
@@ -1730,7 +1778,6 @@ impl Canvas {
         self.focus.focus(window, cx);
         let task = Some(&self.cards[index]).filter(|card| card.is_note && !card.is_swatch());
         if !adds_to_selection(event)
-            && self.cards[index].source.is_none()
             && let Some(at) = task.and_then(|card| card.page.task_at(event.position))
         {
             self.check_task(index, at, window, cx);
@@ -2061,11 +2108,17 @@ impl Canvas {
 
     fn dye(&mut self, dyed: Dyed, way: Option<Way>, window: &mut Window, cx: &mut Context<Self>) {
         let Dyed { name, from, to } = dyed.clone();
-        if let Some(index) = self.index_of(&name) {
-            self.cards[index].set_text(to.clone());
-        }
-        let (folder, this) = (self.folder.clone(), cx.weak_entity());
-        let work = move || board::change_note(&folder, &name, &from, &to);
+        let index = self.index_of(&name);
+        let file = index.map_or_else(
+            || File {
+                folder: self.folder.clone(),
+                name,
+            },
+            |index| self.file(index),
+        );
+        self.write(&file, &to);
+        let (shown, this) = (file.clone(), cx.weak_entity());
+        let work = move || board::change_note(&file.folder, &file.name, &from, &to);
         let done = move |result: Result<(), Error>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
                 let Dyed { name, from, to } = dyed;
@@ -2076,10 +2129,10 @@ impl Canvas {
                         to: from,
                     })),
                     Err(error) => {
-                        let mut cards = this.cards.iter_mut();
-                        if let Some(card) = cards.find(|card| card.name == name && card.text == to)
-                        {
-                            card.set_text(from);
+                        for index in this.cards_of(&shown) {
+                            if this.cards[index].text == to {
+                                this.cards[index].set_text(from.clone());
+                            }
                         }
                         this.warn(format!("Couldn't change the color: {error}"), cx);
                         None
@@ -2571,6 +2624,7 @@ impl Canvas {
     ) {
         self.saver
             .update(cx, |saver, _| saver.moved(&before, &after));
+        self.follow_sources(&before, &after);
         self.clip.update(cx, |clip, cx| clip.forget(&before, cx));
         if is_board {
             cx.emit(RenamedBoard { before, after });
@@ -2593,9 +2647,7 @@ impl Canvas {
         let edit = move |this: &mut Self, index, window: &mut Window, cx: &mut Context<Self>| {
             this.edit(index, at, window, cx);
         };
-        if self.cards[index].source.is_none() {
-            self.opening = self.read_note(index, edit, window, cx);
-        }
+        self.opening = self.read_note(index, edit, window, cx);
     }
 
     fn check_task(&mut self, index: usize, at: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -2608,8 +2660,8 @@ impl Canvas {
                 }
                 let mark = if &text[at..=at] == " " { "x" } else { " " };
                 text.replace_range(at..=at, mark);
-                this.cards[index].set_text(text.clone());
                 let file = this.file(index);
+                this.write(&file, &text);
                 this.saver
                     .update(cx, |saver, cx| saver.save_text(&file, text, window, cx));
                 cx.notify();
@@ -2626,11 +2678,12 @@ impl Canvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Task<()>> {
-        let file = self.file(index);
+        let (file, name) = (self.file(index), self.cards[index].name.clone());
         let work = self
             .saver
             .update(cx, |saver, cx| saver.wait_for_work(window, cx));
         if work.is_none() && self.saver.read(cx).is_busy_with(&file) {
+            self.catch_up(cx);
             then(self, index, window, cx);
             return None;
         }
@@ -2640,7 +2693,7 @@ impl Canvas {
             }
             let shown = |this: &Self, cx: &App| {
                 let is_busy = this.saver.read(cx).is_busy_with(&file);
-                let card = this.index_of(&file.name).map(|index| &this.cards[index]);
+                let card = this.index_of(&name).map(|index| &this.cards[index]);
                 (is_busy, card.map(|card| card.text.clone()))
             };
             let note = loop {
@@ -2661,14 +2714,17 @@ impl Canvas {
                 }
             };
             let _ = this.update_in(cx, |this, window, cx| {
-                let Some(index) = this.index_of(&file.name) else {
+                let Some(index) = this.index_of(&name) else {
                     this.opening = None;
                     return;
                 };
                 match note {
-                    None => then(this, index, window, cx),
+                    None => {
+                        this.catch_up(cx);
+                        then(this, index, window, cx);
+                    }
                     Some(Ok(note)) => {
-                        this.cards[index].set_text(note.text().into());
+                        this.write(&file, note.text());
                         this.saver.update(cx, |saver, _| saver.opened(file, note));
                         then(this, index, window, cx);
                     }
@@ -2701,6 +2757,8 @@ impl Canvas {
                 && editing.moves != moves
             {
                 editing.moves = moves;
+                let index = editing.index;
+                this.show_typed(index, editor.read(cx).text());
                 cx.notify();
                 Self::after_layout(window, cx, |this, window, cx| {
                     if this.grow_note(window, cx) {
@@ -2729,6 +2787,14 @@ impl Canvas {
             }
         });
         cx.notify();
+    }
+
+    fn show_typed(&mut self, index: usize, text: &str) {
+        for other in self.cards_of(&self.file(index)) {
+            if other != index && self.cards[other].text != text {
+                self.cards[other].set_text(text.into());
+            }
+        }
     }
 
     fn is_cut(&self, cx: &App) -> bool {
@@ -2775,7 +2841,8 @@ impl Canvas {
         self.stop_titling(window, cx);
         if let Some(Editing { index, editor, .. }) = self.editing.take() {
             editor.update(cx, |editor, cx| editor.save(window, cx));
-            self.cards[index].set_text(editor.read(cx).text().into());
+            let text = editor.read(cx).text().to_string();
+            self.write(&self.file(index), &text);
             self.focus.focus(window, cx);
         }
         self.release(cx);
@@ -2799,12 +2866,7 @@ impl Canvas {
             let _ = this.update(cx, |this, cx| {
                 match note {
                     Ok(note) => {
-                        let mut cards = this.cards.iter_mut();
-                        if file.folder == this.folder
-                            && let Some(card) = cards.find(|card| card.name == file.name)
-                        {
-                            card.set_text(note.text().into());
-                        }
+                        this.write(&file, note.text());
                         this.saver
                             .update(cx, |saver, cx| saver.use_file(file, note, cx));
                     }
@@ -3274,15 +3336,15 @@ impl Canvas {
                     this.drag_to(event.position, cx);
                     let link = this.clicked_link(event.position);
                     this.drop_drag(window, cx);
-                    if let Some(link) = link {
-                        this.follow(link.url(), cx);
+                    if let Some((card, link)) = link {
+                        this.follow(card, link.url(), cx);
                     }
                 });
             }
         });
     }
 
-    fn clicked_link(&self, at: Point<Pixels>) -> Option<note::Link> {
+    fn clicked_link(&self, at: Point<Pixels>) -> Option<(usize, note::Link)> {
         let drag = self.drag.as_ref().filter(|drag| !drag.is_moving)?;
         let Action::Move {
             pressed: Pressed::Card(index),
@@ -3293,11 +3355,12 @@ impl Canvas {
         };
         let card = self.cards.get(index).filter(|_| !drag.adds)?;
         let card = Some(card).filter(|card| card.is_note && !card.is_swatch())?;
-        card.page.link_at(at)
+        Some((index, card.page.link_at(at)?))
     }
 
-    fn follow(&mut self, url: &str, cx: &mut Context<Self>) {
-        if let Some(path) = board::linked_board(&self.path(), url) {
+    fn follow(&mut self, card: usize, url: &str, cx: &mut Context<Self>) {
+        let from = self.path_of_board(&self.file(card).folder);
+        if let Some(path) = board::linked_board(&from, url) {
             cx.emit(FollowLink(path));
             return;
         }
