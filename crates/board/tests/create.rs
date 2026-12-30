@@ -30,20 +30,19 @@ fn new_cards_never_take_a_name_in_use() {
     );
     let board = create_board(dir.path(), 3, 4).unwrap();
     assert_eq!(board.name, "Untitled 2");
-    let color = layout(&dir)["cards"][2]["color"].clone();
 
     let expected = json!({
         "cards": [
             { "name": "Note 2.md", "x": 5, "y": -6, "w": 300 },
             { "name": "Note 3.md", "x": 1, "y": 2, "w": 300 },
-            { "name": "Untitled 2", "x": 3, "y": 4, "color": color },
+            { "name": "Untitled 2", "x": 3, "y": 4 },
         ],
         "extra": [1.50],
     });
     assert_eq!(layout(&dir), expected);
     assert_eq!(fs::read(dir.path().join("note.MD")).unwrap(), b"mine");
     let cards = read(dir.path()).unwrap();
-    assert!(matches!(cards[2].content, Content::Board(_)) && cards[2].color.is_some());
+    assert!(matches!(cards[2].content, Content::Board(_)) && cards[2].color.is_none());
     assert_eq!(cards[2], board);
     assert_eq!(cards[1], written);
 }

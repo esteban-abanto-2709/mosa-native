@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 use std::fs;
-use std::hash::{BuildHasher, RandomState};
 use std::io::{self, Write};
 use std::path::Path;
 
@@ -18,9 +17,6 @@ const LONGEST_NAME: usize = 120;
 const NOTE_WIDTH: i64 = 300;
 const HEADING_WIDTH: i64 = 400;
 const SWATCH: u32 = 0xa9cdf0;
-const COLORS: [u32; 7] = [
-    0xd9ed92, 0x99d98c, 0x52b69a, 0x4aaba2, 0x5e9cb9, 0x95acbd, 0xb8c7d1,
-];
 
 pub const TODO: &str = "- [ ] \n";
 pub const TABLE: &str = "|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n";
@@ -111,10 +107,7 @@ fn create_text(
 pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     let mut layout = Layout::read(dir)?;
     let name = claim(dir, "Untitled", "", |path| fs::create_dir(path))?;
-    let random = RandomState::new().hash_one(0) as usize;
-    let color = COLORS[random % COLORS.len()];
-    let hex = format!("#{color:06X}");
-    layout.add(json!({ "name": name, "x": x, "y": y, "color": hex }));
+    layout.add(json!({ "name": name, "x": x, "y": y }));
     layout.write(dir).inspect_err(|_| {
         let _ = fs::remove_dir(dir.join(&name));
     })?;
@@ -124,7 +117,7 @@ pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
         position: Some((x as f64, y as f64)),
         width: None,
         height: None,
-        color: Some(color),
+        color: None,
         style: None,
         tags: Vec::new(),
         comment: None,
