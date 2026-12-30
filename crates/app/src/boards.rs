@@ -1734,6 +1734,7 @@ impl Render for Boards {
 
 #[cfg(test)]
 mod tests {
+    mod card_menu;
     mod clip;
     mod convert;
 

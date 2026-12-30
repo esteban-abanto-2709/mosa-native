@@ -130,7 +130,7 @@ pub enum Convert {
 }
 
 impl Convert {
-    fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             Convert::Board => "Convert to Board",
             Convert::Heading => "Convert to Heading",

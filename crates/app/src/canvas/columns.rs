@@ -781,7 +781,16 @@ impl Canvas {
                 cx,
             ))
             .children(padlock.map(|it| it.on_mouse_down(MouseButton::Left, press(id.clone()))))
-            .on_mouse_down(MouseButton::Left, press(id));
+            .on_mouse_down(MouseButton::Left, press(id.clone()))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    if this.titling.as_ref().is_none_or(|it| it.id != id) {
+                        cx.stop_propagation();
+                        this.open_menu(Place::Column(id.clone()), event.position, window, cx);
+                    }
+                }),
+            );
         Some(drawn.into_any_element())
     }
 

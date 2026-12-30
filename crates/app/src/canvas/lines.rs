@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use board::search::Place;
 use board::{Arrow, End, Line, LineChange, Weight};
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size};
@@ -665,6 +666,22 @@ impl Canvas {
             Target::Grip(..) => CursorStyle::OpenHand,
             _ => CursorStyle::PointingHand,
         })
+    }
+
+    pub(super) fn press_line_menu(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let id = match self.target_at(event.position) {
+            Some(Target::Label(id)) if self.is_labeling(&id) => return,
+            Some(Target::Grip(id, _) | Target::Label(id) | Target::Line(id)) => id,
+            Some(Target::Dot(_)) | None => return,
+        };
+        cx.stop_propagation();
+        window.prevent_default();
+        self.open_menu(Place::Line(id), event.position, window, cx);
     }
 
     pub(super) fn press_line(
