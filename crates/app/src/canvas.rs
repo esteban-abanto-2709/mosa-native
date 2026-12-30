@@ -21,8 +21,7 @@ use std::time::Duration;
 
 use board::{
     Board, Card, Column, ColumnChange, Content, Contents, Cover, CoverFile, Edit, Error, Height,
-    Image, LineChange, Link, Move, Place, Removed, Renamed, Restored, Shift, Style, Trashed,
-    search,
+    Image, LineChange, Link, Move, Place, Removed, Renamed, Restored, Shift, Style, search,
 };
 use gpui_kit::base::input::Escape;
 use gpui_kit::component::ActiveTheme;
@@ -3722,18 +3721,15 @@ fn draw_row(
 pub struct Preview(Placed);
 
 impl Preview {
-    pub fn new(card: &Trashed) -> Self {
+    pub fn new(card: &Card) -> Self {
         Self(Placed::new(Card {
-            name: card.name.clone(),
-            content: card.content.clone(),
             position: None,
             width: Some(PREVIEW_WIDTH),
             height: None,
-            color: card.color,
-            style: card.style,
             tags: Vec::new(),
             comment: None,
             is_locked: false,
+            ..card.clone()
         }))
     }
 

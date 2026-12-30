@@ -67,7 +67,7 @@ impl TrashPanel {
                 match cards {
                     Ok(cards) => {
                         let with_preview = |card: Trashed| {
-                            let preview = Preview::new(&card);
+                            let preview = Preview::new(&card.card);
                             (card, preview)
                         };
                         this.cards = Some(cards.into_iter().map(with_preview).collect());
@@ -117,7 +117,7 @@ impl TrashPanel {
 
     fn restore(&mut self, card: &Trashed, window: &mut Window, cx: &mut Context<Self>) {
         self.hide(&card.id);
-        let (id, name, path) = (card.id.clone(), card.name.clone(), card.path.clone());
+        let (id, name, path) = (card.id.clone(), card.card.name.clone(), card.path.clone());
         let done = move |this: &mut Self, restored: Restored, cx: &mut Context<Self>| {
             let place = place(&restored.path);
             let gone = if restored.path == path {
@@ -167,11 +167,11 @@ impl TrashPanel {
     }
 
     fn ask_to_delete(&mut self, card: &Trashed, window: &mut Window, cx: &mut Context<Self>) {
-        let inside = match card.content {
+        let inside = match card.card.content {
             board::Content::Board(_) => " and everything inside it",
             _ => "",
         };
-        let name = &card.name;
+        let name = &card.card.name;
         let text = format!("{name}{inside} will be deleted forever. This can't be undone.");
         let id = card.id.clone();
         let accepted = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {

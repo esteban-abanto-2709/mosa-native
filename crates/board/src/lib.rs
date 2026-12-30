@@ -58,7 +58,8 @@ pub use tags::{
 use tags::{read_tags, write_tags};
 pub use transfer::{Carried, CarriedCard, Copied, Parcel, carry_back, carry_cards, copy_cards};
 pub use trash::{
-    Removed, Restored, Trashed, delete_forever, empty_trash, read_trash, restore, trash, undo_trash,
+    Dropped, Removed, Restored, Returned, Trashed, delete_forever, empty_trash, read_trash,
+    restore, restore_at, trash, undo_restore_at, undo_trash,
 };
 
 const LAYOUT_FILE: &str = "board.json";
@@ -345,22 +346,7 @@ pub fn open(dir: &Path) -> Result<Contents, Error> {
             Some((index, entry)) => (*index, Some(*entry)),
             None => (usize::MAX, None),
         };
-        let number = |key| entry.and_then(|entry| entry.get(key)?.as_f64());
-        let card = Card {
-            content: read_content(&file.path(), &name, entry),
-            position: number("x").zip(number("y")),
-            width: number("w").filter(|w| *w > 0.0),
-            height: number("h").filter(|h| *h > 0.0),
-            color: entry.and_then(read_color),
-            style: entry.and_then(Style::read),
-            tags: entry
-                .filter(|_| takes_tags(&name))
-                .map_or_else(Vec::new, read_tags),
-            comment: entry.and_then(|entry| read_text(entry, "comment")),
-            is_locked: entry.is_some_and(|entry| is_on(entry, "locked")),
-            name,
-        };
-        found.push((index, card));
+        found.push((index, Card::read(&file.path(), name, entry)));
     }
     found.sort_by(|(a, left), (b, right)| a.cmp(b).then_with(|| left.name.cmp(&right.name)));
     let cards: Vec<_> = found.into_iter().map(|(_, card)| card).collect();
@@ -481,6 +467,26 @@ fn count_inside(dir: &Path) -> (usize, usize) {
     let shown = files.filter(|file| is_card(&file.file_name().to_string_lossy()));
     let (boards, cards): (Vec<_>, Vec<_>) = shown.partition(|file| file.path().is_dir());
     (boards.len(), cards.len())
+}
+
+impl Card {
+    pub(crate) fn read(path: &Path, name: String, entry: Option<&Value>) -> Self {
+        let number = |key| entry.and_then(|entry| entry.get(key)?.as_f64());
+        Self {
+            content: read_content(path, &name, entry),
+            position: number("x").zip(number("y")),
+            width: number("w").filter(|w| *w > 0.0),
+            height: number("h").filter(|h| *h > 0.0),
+            color: entry.and_then(read_color),
+            style: entry.and_then(Style::read),
+            tags: entry
+                .filter(|_| takes_tags(&name))
+                .map_or_else(Vec::new, read_tags),
+            comment: entry.and_then(|entry| read_text(entry, "comment")),
+            is_locked: entry.is_some_and(|entry| is_on(entry, "locked")),
+            name,
+        }
+    }
 }
 
 fn read_content(path: &Path, name: &str, entry: Option<&Value>) -> Content {

@@ -3340,7 +3340,9 @@ mod tests {
         assert!(!names(&boards, cx).contains(&"Welcome.md".into()));
         assert!(!dir.path().join("Welcome.md").exists());
         let trashed = board::read_trash(dir.path()).unwrap();
-        assert!(matches!(&trashed[0].content, board::Content::Note(text) if text.contains("last")));
+        assert!(
+            matches!(&trashed[0].card.content, board::Content::Note(text) if text.contains("last"))
+        );
         board::restore(dir.path(), &trashed[0].id).unwrap();
         let cards = board::read(dir.path()).unwrap();
         let card = cards.iter().find(|card| card.name == "Welcome.md").unwrap();
@@ -3608,7 +3610,7 @@ mod tests {
         click(("delete-forever", 0usize), cx);
         click("ok", cx);
         let left = board::read_trash(dir.path()).unwrap();
-        assert!(left.iter().all(|card| card.name != "Menu") && left.len() == 2);
+        assert!(left.iter().all(|it| it.card.name != "Menu") && left.len() == 2);
         cx.executor()
             .advance_clock(std::time::Duration::from_secs(1));
         settle(cx);
@@ -3850,7 +3852,7 @@ mod tests {
         assert!(!names(&boards, cx).contains(&"Note.md".into()));
         let trashed = board::read_trash(dir.path()).unwrap();
         assert_eq!(
-            trashed[0].content,
+            trashed[0].card.content,
             board::Content::Note("Do not lose me".into())
         );
         keys("secondary-shift-z", cx);

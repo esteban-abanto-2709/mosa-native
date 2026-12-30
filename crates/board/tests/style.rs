@@ -137,7 +137,7 @@ fn headings_and_swatches_are_created_and_keep_their_look_in_the_trash() {
 
     trash(dir.path(), &[], "Color.md", &[]).unwrap();
     assert_eq!(
-        read_trash(dir.path()).unwrap()[0].style,
+        read_trash(dir.path()).unwrap()[0].card.style,
         Some(Style::Swatch)
     );
 }
