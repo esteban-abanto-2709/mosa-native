@@ -1,4 +1,5 @@
 mod caption;
+mod card_menu;
 mod clip;
 mod columns;
 mod comments;
@@ -31,6 +32,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use self::caption::{Captioning, draw_caption};
+use self::card_menu::CardMenu;
 pub use self::clip::Clip;
 use self::clip::{FADED, Mark};
 use self::columns::{Gap, Layer, Slot, Titling, stack};
@@ -576,6 +578,7 @@ pub struct Canvas {
     commenting: Option<Commenting>,
     reading: Option<Reading>,
     link_form: Option<LinkForm>,
+    menu: Option<CardMenu>,
     may_name: bool,
     naming_soon: Option<Task<()>>,
     saver: Entity<Saver>,
@@ -649,6 +652,7 @@ impl Canvas {
             commenting: None,
             reading: None,
             link_form: None,
+            menu: None,
             may_name: false,
             naming_soon: None,
             saver,
@@ -664,6 +668,7 @@ impl Canvas {
 
     pub fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.waits_for_new = false;
+        self.menu = None;
         self.drop_drag(window, cx);
         self.stop_editing(window, cx);
         self.clear_selection();
@@ -680,6 +685,7 @@ impl Canvas {
     }
 
     pub fn finish_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
         self.drop_drag(window, cx);
         self.stop_editing(window, cx);
     }
@@ -1404,6 +1410,11 @@ impl Canvas {
             .retain(|id| self.columns.iter().any(|column| column.id == *id));
         self.selected_lines
             .retain(|id| self.lines.iter().any(|line| line.id == *id));
+        self.menu.take_if(|_| {
+            self.selected.is_empty()
+                && self.selected_columns.is_empty()
+                && self.selected_lines.is_empty()
+        });
         self.forget_lost_comment();
         self.follow_cursor();
         cx.notify();
@@ -1649,7 +1660,7 @@ impl Canvas {
 
     fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Keystroke { modifiers, key, .. } = &event.keystroke;
-        if self.is_occupied() {
+        if self.is_occupied() || self.menu.is_some() {
             return;
         }
         let secondary = Modifiers::secondary_key(cx);
@@ -3034,6 +3045,13 @@ impl Canvas {
             }
         });
         let (entity, over_lines) = (this.clone(), over.clone());
+        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+            let is_press = phase == DispatchPhase::Capture && event.button == MouseButton::Right;
+            if is_press && over_lines.is_hovered(window) {
+                entity.update(cx, |this, cx| this.press_line_menu(event, window, cx));
+            }
+        });
+        let (entity, over_lines) = (this.clone(), over.clone());
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             if phase == DispatchPhase::Capture {
                 entity.update(cx, |this, cx| {
@@ -3261,7 +3279,20 @@ impl Canvas {
             .absolute()
             .left(px(at.x as f32))
             .top(px(at.y as f32))
-            .on_mouse_down(MouseButton::Left, press(name))
+            .on_mouse_down(MouseButton::Left, press(name.clone()))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    let index = this.index_of(&name);
+                    let is_written =
+                        |at| this.is_editing(at) || this.is_naming(at) || this.is_captioning(&name);
+                    if !index.is_some_and(is_written) {
+                        cx.stop_propagation();
+                        let place = search::Place::Card(name.clone());
+                        this.open_menu(place, event.position, window, cx);
+                    }
+                }),
+            )
     }
 
     fn render_sides(&self, index: usize, cx: &Context<Self>) -> Vec<Stateful<Div>> {
@@ -3940,6 +3971,7 @@ impl Render for Canvas {
             .child(div().flex_1().min_w_0().h_full().child(board))
             .children(self.render_tray(cx))
             .children(over_edge)
+            .children(self.render_menu(window))
     }
 }
 
@@ -3952,6 +3984,11 @@ impl Canvas {
 
     pub fn corner(&self) -> Point<Pixels> {
         self.bounds.origin
+    }
+
+    pub fn middle_of_line(&self, id: &str) -> (f64, f64) {
+        let area = self.line_area(id).unwrap();
+        (area.x + area.w / 2.0, area.y + area.h / 2.0)
     }
 
     pub fn off_center(&self) -> f64 {

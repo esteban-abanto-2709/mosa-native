@@ -99,6 +99,14 @@ impl Taken {
     }
 }
 
+fn in_reading_order<'a>(cards: impl Iterator<Item = &'a Placed>) -> Vec<String> {
+    let (names, areas): (Vec<_>, Vec<_>) = cards
+        .map(|card| (card.name.clone(), card.drawn_or_guessed_area()))
+        .unzip();
+    let order = reading_order(&areas).into_iter();
+    order.map(|at| names[at].clone()).collect()
+}
+
 pub(super) fn shifted(line: &Line, dx: f64, dy: f64) -> Line {
     let mut line = line.clone();
     for end in line.ends_mut() {
@@ -308,17 +316,49 @@ impl Canvas {
         cx: &mut Context<Self>,
     ) {
         let cards = grabbed.spots.iter().map(|(index, _)| &self.cards[*index]);
-        let (names, areas): (Vec<_>, Vec<_>) = cards
-            .map(|card| (card.name.clone(), card.drawn_or_guessed_area()))
-            .unzip();
-        let order = reading_order(&areas).into_iter();
-        let names: Vec<_> = order.map(|at| names[at].clone()).collect();
+        let names = in_reading_order(cards);
         for (index, spot) in &grabbed.spots {
             self.cards[*index].spot = *spot;
         }
         for line in &grabbed.lines {
             self.show_line(None, Some(line));
         }
+        let mut to = self.path();
+        to.push(board);
+        self.send_to_board(names, to, window, cx);
+    }
+
+    pub(super) fn boards_to_go(&self) -> Vec<(String, Vec<String>)> {
+        let mut parent = self.path();
+        let parent = parent.pop().map(|_| ("Parent board".into(), parent));
+        let is_free = |card: &&Placed| card.look.is_some() && !self.selected.contains(&card.name);
+        let boards = self.cards.iter().filter(is_free).map(|card| {
+            let mut path = self.path();
+            path.push(card.name.clone());
+            (card.name.clone(), path)
+        });
+        parent.into_iter().chain(boards).collect()
+    }
+
+    pub(super) fn send_selected(
+        &mut self,
+        to: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let names = in_reading_order(self.selected_cards());
+        if !names.is_empty() {
+            self.send_to_board(names, to, window, cx);
+        }
+    }
+
+    fn send_to_board(
+        &mut self,
+        names: Vec<String>,
+        to: Vec<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.has_conflict(&names, cx) {
             return;
         }
@@ -329,8 +369,6 @@ impl Canvas {
             cards: names.iter().map(|name| (name.clone(), None)).collect(),
             lines: Vec::new(),
         };
-        let mut to = self.path();
-        to.push(board);
         let lifted = self.lift(names, &[]);
         let (root, folder, this) = (self.root.clone(), self.folder.clone(), cx.weak_entity());
         let work = move || {

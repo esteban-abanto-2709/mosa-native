@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::*;
 
-const COLUMN: (f64, f64) = (840.0, 60.0);
+pub(super) const COLUMN: (f64, f64) = (840.0, 60.0);
 
 fn page(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Entity<Canvas> {
     boards.read_with(cx, |boards, _| match &boards.page {
@@ -17,7 +17,7 @@ fn saved(dir: &TempDir) -> Value {
     serde_json::from_str(&layout(dir)).unwrap()
 }
 
-fn party(
+pub(super) fn party(
     change: impl FnOnce(&mut Value),
     cx: &mut TestAppContext,
 ) -> (TempDir, Entity<Boards>, &mut VisualTestContext) {
