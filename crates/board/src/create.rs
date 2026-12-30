@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 use crate::references::follow;
 use crate::trash::board_dir;
 use crate::{
-    Board, Card, Content, Error, IGNORED, Layout, Place, Shift, Style, link, normalized,
-    read_content, read_note, replace, shortcut, temporary_beside, write_color,
+    Board, Card, Content, Error, IGNORED, Layout, Place, Shift, Style, link, normalized, read_note,
+    replace, shortcut, temporary_beside, write_color,
 };
 
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
@@ -197,7 +197,8 @@ fn add_file(
         let _ = fs::remove_file(&temporary);
     })?;
     let path = dir.join(&name);
-    layout.add(json!({ "name": name, "x": x, "y": y }));
+    let entry = json!({ "name": name, "x": x, "y": y });
+    layout.add(entry.clone());
     replace(&temporary, &path)
         .map_err(Error::from)
         .and_then(|()| layout.write(dir))
@@ -205,18 +206,7 @@ fn add_file(
             let _ = fs::remove_file(&temporary);
             let _ = fs::remove_file(&path);
         })?;
-    Ok(Card {
-        content: read_content(root, &path, &name, None),
-        name,
-        position: Some((x as f64, y as f64)),
-        width: None,
-        height: None,
-        color: None,
-        style: None,
-        tags: Vec::new(),
-        comment: None,
-        is_locked: false,
-    })
+    Ok(Card::read(root, &path, name, Some(&entry)))
 }
 
 #[derive(Clone, Debug, PartialEq)]

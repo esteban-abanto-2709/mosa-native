@@ -124,6 +124,8 @@ struct Placed {
     image: Option<Image>,
     link: Option<Link>,
     file: Option<board::File>,
+    source: Option<File>,
+    is_lost: bool,
     spot: Spot,
     width: f64,
     height: Option<f64>,
@@ -180,11 +182,20 @@ impl Placed {
     fn new(card: Card) -> Self {
         let place = Place::of(&card);
         let (mut look, mut image, mut link, mut file) = (None, None, None, None);
+        let mut source = None;
+        let is_lost = matches!(card.content, Content::Synced(None));
+        let clean = |text: String| {
+            let text = text.trim_start_matches('\u{feff}');
+            (text.replace("\r\n", "\n"), true)
+        };
         let (text, is_note) = match card.content {
-            Content::Note(text) => {
-                let text = text.trim_start_matches('\u{feff}');
-                (text.replace("\r\n", "\n"), true)
+            Content::Note(text) => clean(text),
+            Content::Synced(Some(note)) => {
+                let (folder, name) = (note.folder, note.name);
+                source = Some(File { folder, name });
+                clean(note.text)
             }
+            Content::Synced(None) => ("Note not found".into(), false),
             Content::Board(board) => {
                 look = Some(BoardLook::new(board, card.color, Leads::Inside));
                 (card.name.clone(), false)
@@ -216,6 +227,8 @@ impl Placed {
             image,
             link,
             file,
+            source,
+            is_lost,
             spot: Spot { x, y },
             width: 0.0,
             height: None,
@@ -339,7 +352,7 @@ impl Placed {
     }
 
     fn takes_color(&self) -> bool {
-        !self.is_heading() && !self.is_swatch() && !self.is_shortcut()
+        !self.is_heading() && !self.is_swatch() && !self.is_shortcut() && !self.is_lost
     }
 
     fn is_audio(&self) -> bool {
@@ -940,8 +953,9 @@ impl Canvas {
         }
     }
 
-    pub fn has_shortcuts(&self) -> bool {
-        self.cards.iter().any(Placed::is_shortcut)
+    pub fn shows_other_boards(&self) -> bool {
+        let is_other = |card: &Placed| card.is_shortcut() || card.is_lost || card.source.is_some();
+        self.cards.iter().any(is_other)
     }
 
     pub fn crumb(&self, path: &[String], size: f64, scale: f64) -> Option<Crumb> {
@@ -1716,6 +1730,7 @@ impl Canvas {
         self.focus.focus(window, cx);
         let task = Some(&self.cards[index]).filter(|card| card.is_note && !card.is_swatch());
         if !adds_to_selection(event)
+            && self.cards[index].source.is_none()
             && let Some(at) = task.and_then(|card| card.page.task_at(event.position))
         {
             self.check_task(index, at, window, cx);
@@ -2578,7 +2593,9 @@ impl Canvas {
         let edit = move |this: &mut Self, index, window: &mut Window, cx: &mut Context<Self>| {
             this.edit(index, at, window, cx);
         };
-        self.opening = self.read_note(index, edit, window, cx);
+        if self.cards[index].source.is_none() {
+            self.opening = self.read_note(index, edit, window, cx);
+        }
     }
 
     fn check_task(&mut self, index: usize, at: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -3423,7 +3440,7 @@ impl Canvas {
         };
         let padlock = self.render_padlock(card.padlock(), cx);
         let is_fixed = card.look.is_some() || card.is_swatch() || card.slot.is_some();
-        let is_fixed = is_fixed || card.place.is_locked;
+        let is_fixed = is_fixed || card.is_lost || card.place.is_locked;
         let sides = (!is_fixed).then(|| self.render_sides(index, cx));
         let aim = (self.drop_board.as_ref() == Some(&card.name)).then(|| {
             div()
@@ -3756,9 +3773,13 @@ fn card_box(card: &Placed, editor: Option<&Entity<Editor>>, zoom: f64, cx: &App)
         .when(editor.is_some(), |card_box| {
             card_box.border_color(cx.theme().ring)
         })
-        .when(!card.is_note && card.paper().is_none(), |card_box| {
-            card_box.bg(cx.theme().secondary)
+        .when(card.is_lost, |card_box| {
+            card_box.text_color(palette(cx).subtle)
         })
+        .when(
+            !card.is_note && !card.is_lost && card.paper().is_none(),
+            |card_box| card_box.bg(cx.theme().secondary),
+        )
         .map(|card_box| {
             if let Some(editor) = editor {
                 card_box.child(Editor::draw(editor, card.text_height(), zoom, cx))
@@ -4111,6 +4132,11 @@ impl Canvas {
             .index_of(name)
             .and_then(|at| self.cards[at].look.as_ref());
         look.unwrap().count.to_string()
+    }
+
+    pub fn note(&self, name: &str) -> (String, Place) {
+        let card = &self.cards[self.index_of(name).unwrap()];
+        (card.text.clone(), card.place.clone())
     }
 
     pub fn line_ids(&self) -> Vec<String> {

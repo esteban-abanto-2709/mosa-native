@@ -62,7 +62,10 @@ fn a_tag_is_the_same_without_accents_capital_letters_or_extra_spaces() {
     let dir = folder(LAYOUT);
     assert_eq!(tags_of(dir.path(), "a.md"), ["Idea", "Por aprobar"]);
     assert!(tags_of(dir.path(), "b.md").is_empty());
-    assert!(tags_of(dir.path(), "copy.synced").is_empty());
+    assert_eq!(
+        tags_of(dir.path(), "copy.synced"),
+        tags_of(dir.path(), "a.md")
+    );
     assert_eq!(open(dir.path(), &[]).unwrap().columns[0].tags, ["Idea"]);
 }
 

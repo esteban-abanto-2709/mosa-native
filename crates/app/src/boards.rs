@@ -465,8 +465,8 @@ impl Boards {
         }
     }
 
-    fn shows_shortcuts(&self, cx: &App) -> bool {
-        matches!(&self.page, Page::Board(canvas) if canvas.read(cx).has_shortcuts())
+    fn shows_other_boards(&self, cx: &App) -> bool {
+        matches!(&self.page, Page::Board(canvas) if canvas.read(cx).shows_other_boards())
     }
 
     pub fn watch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -491,7 +491,7 @@ impl Boards {
                     this.read_panel(cx);
                     if change == Change::Root {
                         this.watch(window, cx);
-                    } else if this.shows_shortcuts(cx)
+                    } else if this.shows_other_boards(cx)
                         || change.concerns(&this.visit(this.level(), cx).folder)
                     {
                         this.look(PAUSE, window, cx);
@@ -1843,6 +1843,7 @@ mod tests {
     mod pan;
     mod screen_reader;
     mod shortcuts;
+    mod synced;
 
     use std::fs;
     use std::prelude::v1::test;

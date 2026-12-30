@@ -54,6 +54,7 @@ use shortcut::is_shortcut;
 pub use shortcut::{Original, Shortcut};
 use style::read_color;
 pub use style::{Style, parse_color, write_color};
+pub use synced::Source;
 pub use tags::{
     RemovedTag, TAGS_FILE, Tag, Tags, clean_tag, find_tag, list_tags, next_tag_color, recolor_tag,
     remove_tag, rename_tag, restore_tag, tag_key,
@@ -89,6 +90,7 @@ pub enum Content {
     Note(String),
     Board(Board),
     Shortcut(Shortcut),
+    Synced(Option<Source>),
     Image(Image),
     Link(Link),
     File(File),
@@ -454,7 +456,7 @@ fn is_card(name: &str) -> bool {
 }
 
 pub fn takes_tags(name: &str) -> bool {
-    !name.to_lowercase().ends_with(synced::EXTENSION)
+    !synced::is_synced(name)
 }
 
 fn card_names(dir: &Path) -> io::Result<Names> {
@@ -481,7 +483,7 @@ fn count_inside(dir: &Path) -> (usize, usize) {
 impl Card {
     pub(crate) fn read(root: &Path, path: &Path, name: String, entry: Option<&Value>) -> Self {
         let number = |key| entry.and_then(|entry| entry.get(key)?.as_f64());
-        Self {
+        let card = Self {
             content: read_content(root, path, &name, entry),
             position: number("x").zip(number("y")),
             width: number("w").filter(|w| *w > 0.0),
@@ -494,6 +496,11 @@ impl Card {
             comment: entry.and_then(|entry| read_text(entry, "comment")),
             is_locked: entry.is_some_and(|entry| is_on(entry, "locked")),
             name,
+        };
+        if synced::is_synced(&card.name) && path.is_file() {
+            synced::dress(root, path, card)
+        } else {
+            card
         }
     }
 }

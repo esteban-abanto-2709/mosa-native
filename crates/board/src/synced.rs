@@ -6,12 +6,20 @@ use serde_json::{Map, Value, json};
 
 use crate::create::names_in;
 use crate::references::{Copy, find_copies, follow, inside, read_copy, write_copy};
+use crate::shortcut::real_path;
 use crate::trash::{board_dir, find_in_trash, is_plain, rename_entry};
-use crate::{Error, Layout, entry_name, replace};
+use crate::{Card, Content, Error, Layout, entry_name, replace};
 
 pub(crate) const EXTENSION: &str = ".synced";
 const NOTE: &str = ".md";
 const LOOK: [&str; 5] = ["color", "style", "tags", "w", "h"];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Source {
+    pub folder: PathBuf,
+    pub name: String,
+    pub text: String,
+}
 
 #[derive(Default)]
 pub(crate) struct Handed {
@@ -23,6 +31,55 @@ struct Taken {
     name: String,
     copy: String,
     left: Vec<String>,
+}
+
+pub(crate) fn is_synced(name: &str) -> bool {
+    name.to_lowercase().ends_with(EXTENSION)
+}
+
+pub(crate) fn dress(root: &Path, file: &Path, copy: Card) -> Card {
+    let bare = Card {
+        content: Content::Synced(None),
+        width: None,
+        height: None,
+        color: None,
+        style: None,
+        tags: Vec::new(),
+        ..copy
+    };
+    let Some((path, name)) = find_original(root, file) else {
+        return bare;
+    };
+    let folder = board_dir(root, &path);
+    let layout = Layout::read(&folder).unwrap_or_default();
+    let entry = layout.card_entry(&name);
+    let note = Card::read(root, &folder.join(&name), name, entry);
+    let Content::Note(text) = note.content else {
+        return bare;
+    };
+    Card {
+        content: Content::Synced(Some(Source {
+            folder,
+            name: note.name,
+            text,
+        })),
+        width: note.width,
+        height: note.height,
+        color: note.color,
+        style: note.style,
+        tags: note.tags,
+        ..bare
+    }
+}
+
+pub(crate) fn find_original(root: &Path, file: &Path) -> Option<(Vec<String>, String)> {
+    let target = read_copy(file).ok()?;
+    if !is_note(root, &target) {
+        return None;
+    }
+    let mut path = real_path(root, &target).unwrap_or(target);
+    let name = path.pop()?;
+    Some((path, name))
 }
 
 pub(crate) fn hand_over(

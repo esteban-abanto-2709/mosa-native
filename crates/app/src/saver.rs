@@ -199,15 +199,14 @@ impl Saver {
     }
 
     pub fn settled(&self, folder: &Path) -> Option<u64> {
-        let is_inside = |file: &File| file.folder == folder;
         let is_waiting = |changes: &Changes| {
             !changes.work.is_empty()
                 || changes.moves.contains_key(folder)
-                || changes.texts.keys().any(is_inside)
+                || !changes.texts.is_empty()
         };
         let busy = self.working
             || self.moving.contains(folder)
-            || self.saving.iter().any(is_inside)
+            || !self.saving.is_empty()
             || self.waiting.iter().any(is_waiting);
         (!busy).then_some(self.changes)
     }
