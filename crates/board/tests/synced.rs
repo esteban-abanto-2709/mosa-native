@@ -1,8 +1,9 @@
 use std::fs;
 use std::path::Path;
 
+use board::search::{Kind, Place, Texts};
 use board::{
-    Card, Content, Error, Parcel, Place, Shift, Source, Style, change_board, copy_cards,
+    Card, Content, Error, Parcel, Place as Look, Shift, Source, Style, change_board, copy_cards,
     create_synced, list_copies, open,
 };
 use serde_json::{Value, json};
@@ -78,8 +79,8 @@ fn layout(dir: &TempDir, name: &str) -> Value {
     serde_json::from_slice(&fs::read(dir.path().join(name)).unwrap()).unwrap()
 }
 
-fn shift(root: &Path, name: &str, change: impl Fn(&mut Place)) -> Shift {
-    let from = Place::of(&card(root, name));
+fn shift(root: &Path, name: &str, change: impl Fn(&mut Look)) -> Shift {
+    let from = Look::of(&card(root, name));
     let mut to = from.clone();
     change(&mut to);
     let name = name.into();
@@ -259,4 +260,27 @@ fn the_copies_of_each_note_are_listed_with_their_boards() {
         .collect();
     let expected = [("Cast", "Ana.md"), ("", "Ana.synced"), ("", "Two.synced")];
     assert_eq!(cards, expected.map(|(path, name)| (path.to_string(), name)));
+}
+
+#[test]
+fn a_text_is_found_once_and_the_comment_of_a_copy_stays() {
+    let dir = project(&[
+        ("Cast/Ana.md", "She brings the lamp"),
+        ("Cast/board.json", CAST),
+        ("Ana.synced", "Note=Cast/Ana.md\n"),
+        ("board.json", HOME),
+    ]);
+    let texts = Texts::read(dir.path());
+    for typed in ["lamp", "Ana", "Idea", "Other"] {
+        let groups = texts.search(typed).into_iter();
+        let places: Vec<_> = groups.flat_map(|it| it.hits).map(|hit| hit.place).collect();
+        let found = (typed != "Other").then(|| Place::Card("Ana.md".into()));
+        assert_eq!(places, Vec::from_iter(found), "{typed}");
+    }
+    let comments = texts.commented("Mine");
+    let hit = &comments[0].hits[0];
+    assert_eq!(
+        (hit.kind, &hit.place),
+        (Kind::Note, &Place::Card("Ana.synced".into()))
+    );
 }

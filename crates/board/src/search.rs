@@ -159,6 +159,9 @@ impl Texts {
             let mut dir = root.to_path_buf();
             dir.extend(&about.path);
             for entry in entries {
+                if entry.is_copy() {
+                    continue;
+                }
                 if let (Kind::Note | Kind::Link, Place::Card(name)) = (entry.kind, &entry.place) {
                     files.push((dir.join(name), entry));
                 }
@@ -299,7 +302,7 @@ impl Texts {
         let wanted = fold(typed.trim()).0;
         let in_body = fold(&plain(typed)).0;
         self.groups(|entries| {
-            let hits = entries.iter();
+            let hits = entries.iter().filter(|entry| !entry.is_copy());
             hits.filter_map(|entry| entry.find(&wanted, &in_body))
                 .collect()
         })
@@ -307,6 +310,10 @@ impl Texts {
 }
 
 impl Entry {
+    fn is_copy(&self) -> bool {
+        matches!(&self.place, Place::Card(name) if is_synced(name))
+    }
+
     fn label(&self, wanted: &str) -> Marked {
         if self.label.shown.is_empty() {
             return Marked {
@@ -394,7 +401,7 @@ fn read_card(path: &Path, name: &str, card: Option<&Value>) -> Entry {
         Kind::Image
     } else if is_link(name) {
         Kind::Link
-    } else if name.to_lowercase().ends_with(".md") {
+    } else if name.to_lowercase().ends_with(".md") || is_synced(name) {
         Kind::Note
     } else {
         Kind::File
