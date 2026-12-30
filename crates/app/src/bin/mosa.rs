@@ -3,6 +3,7 @@ use std::io::{self, Write};
 use std::process::{Command, ExitCode, Stdio};
 
 const PICTURE: &str = "picture";
+const USAGE: &str = include_str!("../usage.txt");
 
 fn main() -> ExitCode {
     match run() {
@@ -15,11 +16,28 @@ fn main() -> ExitCode {
 }
 
 fn run() -> io::Result<ExitCode> {
+    let mut args = env::args_os().skip(1).peekable();
+    let picture = args.peek().is_some_and(|arg| arg == PICTURE);
+    if picture {
+        args.next();
+    }
+    if args.len() == 1 {
+        match args.peek().and_then(|arg| arg.to_str()) {
+            Some("--help") => {
+                println!("{USAGE}");
+                return Ok(ExitCode::SUCCESS);
+            }
+            Some("--version") if !picture => {
+                println!("mosa {}", env!("CARGO_PKG_VERSION"));
+                return Ok(ExitCode::SUCCESS);
+            }
+            _ => {}
+        }
+    }
     let app = env::current_exe()?.with_file_name(format!("mosa-native{EXE_SUFFIX}"));
     let mut command = Command::new(app);
     command.arg(PICTURE).stdin(Stdio::null());
-    let mut args = env::args_os().skip(1);
-    if args.next().is_some_and(|arg| arg == PICTURE) {
+    if picture {
         command.args(args);
     }
     let output = command.output()?;

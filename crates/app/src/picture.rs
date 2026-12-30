@@ -18,7 +18,7 @@ use crate::saver::Saver;
 use crate::{icons, theme};
 
 pub const COMMAND: &str = "picture";
-const USAGE: &str = "Usage: mosa picture <project folder> <image.png> [--board \"Menu/Drinks\"] [--area \"x,y,width,height\"]";
+const USAGE: &str = include_str!("usage.txt");
 const MARGIN: f64 = 32.0;
 const MAX_SIDE: f64 = 2000.0;
 const WAIT: Duration = Duration::from_millis(5);
