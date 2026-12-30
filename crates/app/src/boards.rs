@@ -1798,6 +1798,7 @@ mod tests {
     mod clip;
     mod convert;
     mod guest;
+    mod pan;
 
     use std::fs;
     use std::prelude::v1::test;

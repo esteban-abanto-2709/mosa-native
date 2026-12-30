@@ -9,6 +9,7 @@ mod guest;
 mod layers;
 mod lines;
 mod link_form;
+mod pan;
 mod player;
 mod previews;
 mod tags;
@@ -42,6 +43,7 @@ use self::guest::Guest;
 pub use self::guest::Untrashed;
 use self::lines::{Labeling, LineDrag, Target};
 use self::link_form::LinkForm;
+use self::pan::{Pan, keep_presses};
 use self::player::{Players, Slider};
 use self::previews::Previews;
 use self::tray::Tray;
@@ -567,6 +569,7 @@ pub struct Canvas {
     grid: Option<Grid>,
     bounds: Bounds<Pixels>,
     drag: Option<Drag>,
+    pan: Option<Pan>,
     editing: Option<Editing>,
     opening: Option<Task<()>>,
     notice: Option<SharedString>,
@@ -642,6 +645,7 @@ impl Canvas {
             grid: Some(Grid::default()),
             bounds: Bounds::default(),
             drag: None,
+            pan: None,
             editing: None,
             opening: None,
             notice: None,
@@ -3085,6 +3089,9 @@ impl Canvas {
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             if phase == DispatchPhase::Capture {
                 entity.update(cx, |this, cx| {
+                    if this.pan_to(event, cx) {
+                        return;
+                    }
                     if event.dragging() {
                         this.drag_to(event.position, cx);
                     } else {
@@ -3100,6 +3107,12 @@ impl Canvas {
             if phase == DispatchPhase::Capture && is_zoom {
                 entity.update(cx, |this, cx| this.scroll(event, window, cx));
                 cx.stop_propagation();
+            }
+        });
+        let entity = this.clone();
+        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+            if phase == DispatchPhase::Capture {
+                entity.update(cx, |this, cx| this.release_pan(event, window, cx));
             }
         });
         let entity = this.clone();
@@ -3288,6 +3301,7 @@ impl Canvas {
         div()
             .id(format!("card-{name}"))
             .when(is_cut_out, |card| card.opacity(FADED))
+            .when(self.is_editing(index), keep_presses)
             .group("card")
             .child(drawn)
             .children(cut_ring)
@@ -3318,9 +3332,8 @@ impl Canvas {
                     let is_written =
                         |at| this.is_editing(at) || this.is_naming(at) || this.is_captioning(&name);
                     if !index.is_some_and(is_written) {
-                        cx.stop_propagation();
                         let place = search::Place::Card(name.clone());
-                        this.open_menu(place, event.position, window, cx);
+                        this.press_place(place, event, window, cx);
                     }
                 }),
             )
@@ -3436,7 +3449,8 @@ impl Canvas {
             .text_center()
             .text_size(scaled(BOARD_NAME_SIZE))
             .line_height(scaled(LINE_HEIGHT));
-        name.relative()
+        keep_presses(name)
+            .relative()
             .h(scaled(LINE_HEIGHT))
             .min_w(scaled(LINE_HEIGHT))
             .px(CARET_WIDTH)
@@ -3960,6 +3974,8 @@ impl Render for Canvas {
             .on_key_down(cx.listener(Self::press_key))
             .on_action(cx.listener(|this, _: &Escape, window, cx| this.escape(window, cx)))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press_empty))
+            .on_mouse_down(MouseButton::Middle, cx.listener(Self::press_pan))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::press_pan))
             .on_drop(cx.listener(|this, files: &ExternalPaths, window, cx| {
                 this.add_files(files.paths().to_vec(), window.mouse_position(), window, cx);
             }))
@@ -3974,6 +3990,9 @@ impl Render for Canvas {
                             let view = this.view;
                             if let Some(grid) = &mut this.grid {
                                 grid.paint(bounds, view, window, cx);
+                            }
+                            if this.is_panning() {
+                                window.set_window_cursor_style(CursorStyle::ClosedHand);
                             }
                         });
                         Self::listen_to_mouse(&listening, over, window);
@@ -4008,6 +4027,10 @@ impl Canvas {
     pub fn chosen(&self) -> [Vec<String>; 3] {
         [&self.selected, &self.selected_columns, &self.selected_lines]
             .map(|chosen| chosen.iter().cloned().collect())
+    }
+
+    pub fn is_editing_note(&self) -> bool {
+        self.editing.is_some()
     }
 
     pub fn corner(&self) -> Point<Pixels> {

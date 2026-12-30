@@ -7,7 +7,7 @@ use super::*;
 
 const MENU: &str = "popup-menu";
 
-fn page(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Entity<Canvas> {
+pub(super) fn page(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Entity<Canvas> {
     boards.read_with(cx, |boards, _| match &boards.page {
         Page::Board(canvas) => canvas.clone(),
         Page::Problem(problem) => panic!("{problem}"),
@@ -25,16 +25,16 @@ fn open_on(boards: &Entity<Boards>, name: &str, cx: &mut VisualTestContext) {
     right_click(at, cx);
 }
 
-fn on_column(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Point<Pixels> {
+pub(super) fn on_column(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Point<Pixels> {
     at_spot(boards, (COLUMN.0 + 100.0, COLUMN.1 + 20.0), cx)
 }
 
-fn on_line(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Point<Pixels> {
+pub(super) fn on_line(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> Point<Pixels> {
     let (x, y) = page(boards, cx).read_with(cx, |canvas, _| canvas.middle_of_line("line-1"));
     at_spot(boards, (x, y), cx)
 }
 
-fn at_spot(
+pub(super) fn at_spot(
     boards: &Entity<Boards>,
     (x, y): (f64, f64),
     cx: &mut VisualTestContext,
@@ -46,7 +46,7 @@ fn at_spot(
     corner + point(px(at.x as f32), px(at.y as f32))
 }
 
-fn is_open(cx: &mut VisualTestContext) -> bool {
+pub(super) fn is_open(cx: &mut VisualTestContext) -> bool {
     settle(cx);
     cx.update(|window, _| window.try_find(MENU).is_some())
 }

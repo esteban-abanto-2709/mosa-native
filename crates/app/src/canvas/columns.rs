@@ -9,6 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use super::comments::{column_bubble, column_padlock};
+use super::pan::keep_presses;
 use super::tags::column_badge;
 use super::{
     Action, CLICK_DISTANCE, Canvas, DOUBLE_CLICK_WAIT, Drag, EDGE, GRIP, GRIP_SIZE, Grabbed,
@@ -699,7 +700,7 @@ impl Canvas {
                     .text_size(scaled(TITLE_SIZE))
                     .line_height(scaled(TITLE_HEIGHT));
                 let field = Styled::h(field, scaled(TITLE_HEIGHT));
-                div().id("title").w_full().child(field)
+                keep_presses(div().id("title")).w_full().child(field)
             }
             None => {
                 let (color, text) = if column.title.is_empty() {
@@ -786,8 +787,7 @@ impl Canvas {
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     if this.titling.as_ref().is_none_or(|it| it.id != id) {
-                        cx.stop_propagation();
-                        this.open_menu(Place::Column(id.clone()), event.position, window, cx);
+                        this.press_place(Place::Column(id.clone()), event, window, cx);
                     }
                 }),
             );

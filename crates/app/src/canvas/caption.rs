@@ -6,6 +6,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use super::lines::FIELD_MARGIN;
+use super::pan::keep_presses;
 use super::{Canvas, Placed, adds_to_selection};
 use crate::note::{LINE_HEIGHT, TEXT_SIZE};
 
@@ -136,7 +137,7 @@ impl Canvas {
         let side = scaled(SIDE) - FIELD_SIZE.input_px();
         let typed = div().ml(side).mr(side - FIELD_MARGIN).child(typed);
         Some(
-            caption_box(zoom, cx)
+            keep_presses(caption_box(zoom, cx))
                 .px_0()
                 .id("caption")
                 .cursor_text()
