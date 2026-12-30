@@ -174,6 +174,7 @@ impl Boards {
         let clip = cx.new(|_| Clip::default());
         let shared = (&saver, &images, &tags, &clip);
         let home = Self::canvas(root.clone(), root.clone(), contents, shared, window, cx);
+        home.update(cx, |home, cx| home.focus(window, cx));
         Self {
             visited: HashMap::from([(root.clone(), home.clone())]),
             root,
@@ -3958,6 +3959,21 @@ mod tests {
         keys("secondary-z", cx);
         assert_eq!(spot(&boards, "Food", cx), start);
         assert_eq!(notice(&boards, cx), None);
+    }
+
+    #[gpui_kit::test]
+    fn the_keys_reach_the_first_board_without_a_click(cx: &mut TestAppContext) {
+        let (_dir, boards, cx) = open(cx);
+        cx.simulate_event(ScrollEvent {
+            position: point(px(300.), px(300.)),
+            delta: ScrollDelta::Pixels(point(px(0.), px(-150.))),
+            modifiers: Modifiers::control(),
+            ..Default::default()
+        });
+        cx.simulate_modifiers_change(Modifiers::default());
+        assert!(shown(&boards, cx).0.zoom < 0.8);
+        keys("secondary-0", cx);
+        assert!((shown(&boards, cx).0.zoom - 1.0).abs() < 1e-9);
     }
 
     #[gpui_kit::test]
