@@ -10,7 +10,7 @@ account, no database, no cloud.
 
 > **Status:** early. You can open a board and the boards inside it, move, resize, create
 > and delete cards, add images, GIFs, links and any other file, play audio, see images large, edit notes, use colors
-> and headings, stack cards in columns, join them with lines, tag them, comment on them, and give boards an icon or a cover.
+> and headings, write long texts in documents, stack cards in columns, join them with lines, tag them, comment on them, and give boards an icon or a cover.
 
 ## Download
 
@@ -109,7 +109,7 @@ On a board:
 | Drop a card, a column or a line  | Lines it up with the dots of the board      |
 | Drag a tool from the left        | Creates a note, a table, a line, a board... |
 | Click a tool                     | Creates it in the middle of the view        |
-| Click the dots under Board       | Offers a color swatch and a heading         |
+| Click the dots under Board       | Offers a color, a document and a heading    |
 | Click Upload                     | Chooses files from the computer             |
 | Drop files on the board          | Adds them where they are dropped            |
 | `Ctrl` + `V`                     | Adds the copied image, files or web address |
@@ -130,7 +130,7 @@ On a board:
 | `Delete` or `Backspace`          | Sends the selected cards to the trash       |
 | `Ctrl` + `Z`                     | Undoes the last change                      |
 | `Ctrl` + `Shift` + `Z`, or `Y`   | Repeats what was undone                     |
-| Click a selected board's name    | Renames it and its folder                   |
+| Click a selected board's name    | Renames it and its folder. Also a document  |
 | Drag a column by its title       | Moves it with its cards                     |
 | Drag a card over a column        | Puts it where the gap opens                 |
 | Drag a card out of a column      | Takes it back to the board                  |
@@ -150,6 +150,9 @@ On a board:
 | Drag an end of a line            | Takes it to another card, column or spot    |
 | Click a selected line's label    | Edits it. `Shift` + `Enter` adds a line     |
 | Double click a note              | Edits its text                              |
+| Double click a document          | Opens its text in a large sheet             |
+| Click the name in the sheet      | Renames the document and its file           |
+| `Escape`, X, or click outside    | Closes the sheet, with everything saved     |
 | Click a link in a note           | Opens it in the browser, or its board       |
 | Double click a swatch            | Changes its color                           |
 | Double click a board             | Opens it                                    |
@@ -170,6 +173,7 @@ On a board:
 | Select cards, click the dots     | Brings them to the front, or to the back    |
 | Select boards, click **Icon**    | Changes their icon, or gives them a cover   |
 | Select notes, click the dots     | Turns them into headings, and back          |
+| Select notes, click the dots     | Turns them into documents, and back         |
 | Select an image, click **Edit**  | Opens it to crop, rotate or flip it         |
 | `Ctrl` + `K`, or the magnifier   | Searches all the boards                     |
 | Click the tag at the top         | Lists the tags and their cards              |
@@ -313,6 +317,14 @@ A heading is a note with large text and no card behind it, to name an area of th
 into a heading only adds `"style": "heading"` to `board.json`: its text, color and size are kept for when
 it comes back. A swatch shows a
 color and its hex code, which is the text of its `.md` file. A note with a style that this app does not know is shown as a normal note.
+
+A document is a note for a long text, such as a scene or a chapter. On the board it is a small card with its
+name and its number of words, and a double click opens the text in a sheet over the board. The sheet has the
+same tools and shortcuts as a note and is saved in the same way. If another program changes the file, the new
+text shows in the open sheet, unless you have something unsaved: then the app asks which version to keep.
+Changing the name at the top renames the file, and its position, column, lines, links and synced copies
+follow it. Turning a note into a document only adds `"style": "document"` to `board.json`, so it comes back
+the same.
 
 A line follows its cards. Drop an end on a card to join it to the whole card, or hold it still for half a
 second first to pin it to that point. Dropped anywhere else, it stays loose on the board. A line can have a
