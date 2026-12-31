@@ -37,8 +37,23 @@ These steps are for Windows, the only system where the app has been tried.
    The first time takes several minutes, because it builds every library. After that it is much
    faster. When it ends, a window opens with the board.
 
-The [README](README.md#run-it-from-the-code) explains what you can do in the app and what each folder
-of the code is for.
+The [guide](docs/guide.md) explains what you can do in the app.
+
+Only one copy of the app runs at a time. To try a change in the code, close the app first: otherwise
+`cargo run` shows the copy that was already open.
+
+## Folders of the code
+
+| Folder         | What it is                                        |
+| -------------- | ------------------------------------------------- |
+| `crates/app`   | The app: window, canvas and mouse                 |
+| `crates/board` | Reads and saves boards, without any interface     |
+| `crates/note`  | Reads and edits the Markdown of a note            |
+| `docs`         | The guide, how to publish a version, and images   |
+| `scripts`      | What the release needs besides Cargo              |
+| `installer`    | The installer for Windows                         |
+| `examples`     | Two projects to try the app. The tests use one    |
+| `target`       | What Cargo builds. It is created on its own       |
 
 ## Take an issue
 

@@ -1,8 +1,12 @@
 use std::collections::VecDeque;
 
-use board::{Column, ColumnChange, CoverFile, LineChange, Place, Removed, RemovedTag, Shift};
+use board::{
+    Carried, Column, ColumnChange, Converted, CoverFile, Dropped, LineChange, Place, Removed,
+    RemovedTag, Restack, Shift,
+};
 
 use crate::geometry::Spot;
+use crate::saver::File;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Way {
@@ -46,11 +50,13 @@ pub struct Changes {
     pub cards: Vec<Moved>,
     pub columns: Vec<ColumnChange>,
     pub lines: Vec<LineChange>,
+    pub order: Option<Restack>,
 }
 
 impl Changes {
     pub fn is_empty(&self) -> bool {
-        self.cards.is_empty() && self.columns.is_empty() && self.lines.is_empty()
+        let has_cards = !self.cards.is_empty() || self.order.is_some();
+        !has_cards && self.columns.is_empty() && self.lines.is_empty()
     }
 
     pub fn has_comments(&self) -> bool {
@@ -65,6 +71,7 @@ impl Changes {
             cards: self.cards.into_iter().map(Moved::back).collect(),
             columns: self.columns.into_iter().map(ColumnChange::back).collect(),
             lines: self.lines.into_iter().map(LineChange::back).collect(),
+            order: self.order.map(Restack::back),
         }
     }
 
@@ -73,6 +80,7 @@ impl Changes {
         cards.for_each(|card| card.name = to.into());
         self.columns.iter_mut().for_each(|it| it.rename(from, to));
         self.lines.iter_mut().for_each(|it| it.rename(from, to));
+        self.order.iter_mut().for_each(|it| it.rename(from, to));
     }
 }
 
@@ -124,6 +132,12 @@ pub struct Gone {
     pub removed: Removed,
 }
 
+pub struct Landing {
+    pub id: String,
+    pub name: String,
+    pub spot: (i64, i64),
+}
+
 #[derive(Clone)]
 pub struct Dyed {
     pub name: String,
@@ -148,12 +162,29 @@ pub enum TagChange {
 
 pub enum Step {
     Move(Changes),
-    Rename { from: String, to: String },
+    Rename {
+        from: String,
+        to: String,
+        look: Option<Box<Shift>>,
+    },
+    RenameElsewhere {
+        file: File,
+        to: String,
+    },
     Swatch(Dyed),
     Cover(Vec<Covered>),
     Tag(TagChange),
     Trash(Doomed),
+    Carry(Box<Carried>),
+    Convert {
+        id: String,
+        icon: String,
+        color: u32,
+    },
+    Revert(Box<Converted>),
     Restore(Vec<Gone>, Changes),
+    Land(Landing),
+    Return(Box<Dropped>),
 }
 
 #[derive(Default)]
@@ -206,7 +237,7 @@ impl History {
         self.steps(way).push(step);
     }
 
-    pub fn renamed(&mut self, way: Way, from: &str, to: &str) {
+    pub fn renamed(&mut self, way: Way, board: &[String], from: &str, to: &str) {
         let follow = |name: &mut String| {
             if name == from {
                 *name = to.into();
@@ -219,9 +250,20 @@ impl History {
                 Step::Cover(covered) => covered.iter_mut().for_each(|it| follow(&mut it.name)),
                 Step::Swatch(dyed) => follow(&mut dyed.name),
                 Step::Restore(_, changes) => changes.rename(from, to),
-                Step::Tag(_) => {}
-                Step::Rename { from: name, .. } => {
-                    if name == from {
+                Step::Carry(carried) => carried.rename(board, from, to),
+                Step::Revert(converted) => converted.rename(from, to),
+                Step::Return(dropped) => follow(&mut dropped.name),
+                Step::Land(landing) => follow(&mut landing.name),
+                Step::Tag(_) | Step::Convert { .. } | Step::RenameElsewhere { .. } => {}
+                Step::Rename {
+                    from: name,
+                    to: old,
+                    ..
+                } => {
+                    if name == from && old == from {
+                        *name = to.into();
+                        *old = to.into();
+                    } else if name == from {
                         *name = to.into();
                         return;
                     }

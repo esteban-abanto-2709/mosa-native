@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use board::search::Place;
-use board::{Error, Tags, tag_key, takes_tags};
+use board::{Error, Tags, tag_key};
 use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -18,6 +18,9 @@ type Edited = (TagChange, Vec<String>);
 pub(super) const SIZE: f64 = 24.0;
 pub(super) const OUT: f64 = 10.0;
 const PLAIN_WIDTH: f64 = 30.0;
+const BESIDE_ARROW: f64 = 20.0;
+const BESIDE_COPIES: f64 = 24.0;
+const FROM_COPIES: f64 = 40.0;
 const DIGIT_WIDTH: f64 = 7.8;
 const HOVER_DELAY: Duration = Duration::from_millis(100);
 
@@ -39,11 +42,16 @@ impl Placed {
     pub(super) fn badge_area(&self) -> Area {
         let count = self.place.tags.len();
         let is_in_column = self.slot.is_some();
-        if self.look.is_some() {
-            let x = if is_in_column {
+        if let Some(tile) = self.tile() {
+            let left = if is_in_column {
                 24.0
             } else {
-                BOARD_WIDTH / 2.0 - 36.0 - OUT
+                (BOARD_WIDTH - tile) / 2.0
+            };
+            let x = match is_in_column {
+                _ if self.is_shortcut() => left + BESIDE_ARROW,
+                true => left,
+                false => left - OUT,
             };
             return badge(x, 58.0, count);
         }
@@ -54,9 +62,21 @@ impl Placed {
             false => -OUT,
         };
         let y = self.drawn_or_guessed_area().h - SIZE - bottom;
-        let mut area = badge(-OUT, y, count);
+        let is_table = self.page.is_only_a_table();
+        let has_copies = self.has_copies && !self.is_swatch();
+        let left = if has_copies && !is_table {
+            BESIDE_COPIES
+        } else {
+            -OUT
+        };
+        let mut area = badge(left, y, count);
         if is_in_column && self.is_note && !self.is_swatch() {
-            area.x = self.width + OUT - area.w;
+            let out = if has_copies && is_table {
+                -FROM_COPIES
+            } else {
+                OUT
+            };
+            area.x = self.width + out - area.w;
         }
         area
     }
@@ -98,7 +118,7 @@ impl Canvas {
     }
 
     pub fn chosen_tags(&self) -> Vec<Vec<String>> {
-        let cards = self.selected_cards().filter(|card| takes_tags(&card.name));
+        let cards = self.selected_cards().filter(|card| card.takes_tags());
         let cards = cards.map(|card| card.place.tags.clone());
         let columns = self.chosen_columns().map(|column| column.tags.clone());
         cards.chain(columns).collect()
@@ -126,12 +146,12 @@ impl Canvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let cards = self.selected_cards().filter(|card| takes_tags(&card.name));
+        let cards = self.selected_cards().filter(|card| card.takes_tags());
         let names = cards.map(|card| card.name.clone()).collect();
         let changes = Changes {
             cards: self.changed_cards(names, |place| change(&mut place.tags)),
             columns: self.changed_columns(&self.selected_columns, |it| change(&mut it.tags)),
-            lines: Vec::new(),
+            ..Changes::default()
         };
         self.put_back(changes, None, window, cx);
         let tags = self.tags.clone();
@@ -352,6 +372,10 @@ mod tests {
         assert_eq!(corner(r#", "style": "heading""#), (-10.0, 52.0, 37.8, 24.0));
         let board = placed("Menu", r#", "tags": ["x"]"#, "").badge_area();
         assert_eq!((board.x, board.y), (26.0, 58.0));
+
+        let mut note = placed("a.md", r#", "tags": ["x"]"#, "text");
+        note.has_copies = true;
+        assert_eq!(note.badge_area().x, 24.0);
 
         let mut heading = placed("a.md", r#", "style": "heading", "tags": ["x"]"#, "Hi");
         heading.set_slot(Some(super::super::Slot {

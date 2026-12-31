@@ -1,388 +1,128 @@
+<div align="center">
+
+<img src="crates/app/assets/icon.svg" alt="" width="88">
+
 # Mosa Native
 
-A fast, native moodboard app where every board is a folder on your disk.
+**A fast, native moodboard where every board is a folder on your disk.**
 
-Mosa Native is written in Rust and draws its own interface: there is no browser inside.
-Your ideas stay in plain files that you can open, move and back up without the app. No
-account, no database, no cloud.
+Lay out images, notes and ideas on an endless canvas, alone or with an AI.<br>
+No account. No cloud. No browser inside.
 
-![The example board, with formatted notes and an image](docs/board.png)
+[![Latest version](https://img.shields.io/github/v/release/esteban-abanto-2709/mosa-native?label=version&color=f6a32b)](https://github.com/esteban-abanto-2709/mosa-native/releases/latest)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-5fa8a0)](LICENSE)
+[![Made with Rust](https://img.shields.io/badge/made%20with-Rust-a63d33)](https://www.rust-lang.org)
 
-> **Status:** early. You can open a board and the boards inside it, move, resize, create
-> and delete cards, add images, GIFs, links and any other file, play audio, see images large, edit notes, use colors
-> and headings, stack cards in columns, join them with lines, tag them, comment on them, and give boards an icon or a cover.
+### [Download for Windows](https://github.com/esteban-abanto-2709/mosa-native/releases/latest/download/mosa-native-setup.exe)
 
-## Download
+[Guide](docs/guide.md) · [What's new](https://github.com/esteban-abanto-2709/mosa-native/releases) · [Contributing](CONTRIBUTING.md)
 
-For Windows 10 or 11, 64 bits:
+<img src="docs/images/moodboard.gif" alt="Opening a board of game levels, moving one with its arrows, writing a note and reading a story" width="100%">
 
-1. Download [`mosa-native-setup.exe`](https://github.com/esteban-abanto-2709/mosa-native/releases/latest/download/mosa-native-setup.exe).
-2. Open it. It installs the app in a few seconds, without administrator permission, and opens it.
-   After that, **Mosa Native** is in the Start menu.
+<sub>The example project, <a href="examples/Lantern%20Trail">Lantern Trail</a>. Art by <a href="https://www.peppercarrot.com">David Revoy</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</sub>
 
-The app is not signed, so Windows may warn about an unknown publisher. To go on, choose **More
-info** and then **Run anyway**. Each installer is built on GitHub from the code of its version.
+</div>
 
-To update, download the new installer and open it: it replaces the previous version. If the app is
-open, it asks you to close it first, so nothing you are writing is lost. To uninstall, use
-**Installed apps** in the Windows settings. Neither of them touches the folders with your ideas or the
-list of recent projects.
+## What it is for
 
-It can be installed next to Mosa, the web version: each one has its own folder, data and icon. If you
-used the `.zip` of an earlier version, delete its folder. Your recent projects are kept.
+Designing a game, a character, a story, a brand, a room: anything that starts as a pile of pictures and
+half ideas. Put them where you can see them all at once, and move them until they make sense.
 
-On other systems, [run it from the code](#run-it-from-the-code). It has only been tried on
-Windows.
+- **Boards inside boards.** Keep the characters, the world and the art apart, each with its own cover.
+- **Everything on one canvas.** Images, GIFs, audio, links, tables, color swatches, tasks and notes with
+  real formatting. Long texts open in their own sheet.
+- **Show how things connect.** Stack cards in columns and join them with arrows that follow them.
+- **Find it again.** `Ctrl` + `K` searches every board. Tags and comments cross all of them.
+- **Reuse without copying.** The same board or note can be in several places and stay up to date.
 
-## How ideas are stored
+<table>
+<tr>
+<td width="50%"><img src="docs/images/dark.webp" alt="Three character sheets joined by arrows, in the dark theme"></td>
+<td width="50%"><img src="docs/images/light.webp" alt="The same board in the light theme"></td>
+</tr>
+</table>
 
-A board is a folder. Each Markdown file in it is a note, and any other file is a card. Positions, columns and
-lines are saved in a `board.json` file next to them. A folder inside a board is another board, with the name of the
-folder.
+## Made for people and AI together
+
+Boards are plain files, so an AI that can edit files can build one with you. You talk, it writes and
+arranges the cards, and they show up while you watch.
+
+<img src="docs/images/with-an-ai.gif" alt="An empty board fills with a storyboard, arrows and notes while an AI writes its files" width="100%">
+
+**With [Claude Code](https://claude.com/claude-code) there is nothing to set up.** Open a folder in Mosa
+Native, start Claude Code in that folder and ask:
+
+> Turn the story into a trailer of thirty seconds. Six shots, with arrows between them.
+
+The app leaves instructions in the folder, so it already knows how cards are stored, how to place them
+without overlaps, and how to look at a picture of the board to check its work. With another AI, ask it to
+read `.claude/rules/mosa-native.md` first. [More about working with an AI](docs/guide.md#working-with-an-ai).
+
+## Your ideas are yours
+
+A board is a folder. A note is a Markdown file. You can read them, back them up or put them in Git, with or
+without the app.
 
 ```text
-Ideas/
-├── board.json      where each card is, the columns and the lines
-├── Note.md         a note
-├── photo.jpg       an image
-├── example.link    a web page
-└── StoryBoard/     another board
+Lantern Trail/
+├── board.json             where each card is, the columns and the lines
+├── Pitch.md               a note
+├── The last lantern.jpg   an image
+└── Characters/            another board
 ```
 
-## Run it from the code
+It works offline and nothing is uploaded. The app only uses the network to get the title and image of the
+links that you add.
 
-You need [Rust](https://rustup.rs). On Windows, it also asks for the Visual Studio C++
-build tools.
+## Light on your computer
 
-```sh
-cargo run
-```
-
-A project is the folder of a board. The start screen creates one or opens a folder that already
-exists. The next time, it lists the projects that were opened, with the last one selected: press
-`Enter` to open it. To open a folder directly, such as the example in this repository:
-
-```sh
-cargo run -- "examples/Garden Party"
-```
-
-Moving a card or editing a note changes the files of that folder, so use a copy to play
-around.
-
-On the start screen:
-
-| Control                          | What it does                                |
-| -------------------------------- | ------------------------------------------- |
-| Type                             | Filters the projects by name or path        |
-| Up and down arrows               | Change the selected project                 |
-| `Enter`, or a click on a project | Opens it in its own window                  |
-| The three dots of a project      | Show its folder, or take it off the list    |
-
-Taking a project off the list never touches its files. Several projects can be open at once, each
-in its own window. Choosing one that is already open shows its window.
-
-Only one copy of the app runs at a time. Starting it again shows the start screen of the one that is
-already open or, with a folder, opens that folder there. To try a change in the code, close the app
-first: otherwise `cargo run` shows the copy that was already open.
-
-The list is stored with the data of the app, never inside the boards. On Windows it is in
-`%LOCALAPPDATA%\mosa-native\recent.json`.
-
-The app is light or dark, like the rest of the system. `Ctrl` + `Shift` + `D` switches between
-light and dark in every window, and the app remembers it. **View** has both, and a third choice
-that follows the system again.
-
-On a board:
-
-| Control                          | What it does                                |
-| -------------------------------- | ------------------------------------------- |
-| Wheel                            | Moves around the board                      |
-| `Ctrl` + wheel                   | Zooms at the cursor                         |
-| Drag a card                      | Moves it, or all the selected ones          |
-| Drop a card, a column or a line  | Lines it up with the dots of the board      |
-| Drag a tool from the left        | Creates a note, a table, a line, a board... |
-| Click a tool                     | Creates it in the middle of the view        |
-| Click the dots under Board       | Offers a color swatch and a heading         |
-| Click Upload                     | Chooses files from the computer             |
-| Drop files on the board          | Adds them where they are dropped            |
-| `Ctrl` + `V`                     | Adds the copied image, files or web address |
-| Click a card                     | Selects it                                  |
-| `Shift` + click a card           | Adds it to the selection, or takes it off   |
-| Drag on an empty spot            | Selects what the box touches                |
-| `Ctrl` + `A`                     | Selects every card, column and line         |
-| `Escape`, or click an empty spot | Clears the selection                        |
-| Arrow keys, `Shift` for more     | Move the selected cards                     |
-| Drag the edge of a card          | Changes its size and saves it               |
-| `Delete` or `Backspace`          | Sends the selected cards to the trash       |
-| `Ctrl` + `Z`                     | Undoes the last change                      |
-| `Ctrl` + `Shift` + `Z`, or `Y`   | Repeats what was undone                     |
-| Click a selected board's name    | Renames it and its folder                   |
-| Drag a column by its title       | Moves it with its cards                     |
-| Drag a card over a column        | Puts it where the gap opens                 |
-| Drag a card out of a column      | Takes it back to the board                  |
-| Click **Unsorted**               | Opens the tray of cards without a position  |
-| Drag a card out of the tray      | Places it, or all the selected ones         |
-| Drag a card to the tray          | Takes it off the board and keeps the file   |
-| Drag the right edge of a column  | Changes its width                           |
-| Click a selected column's title  | Edits it                                    |
-| Click the corner of a column     | Collapses it to its title, or expands it    |
-| `Delete` on a selected column    | Sends it and its cards to the trash         |
-| Drag the dot of a selected card  | Draws a line to where it is dropped         |
-| Click a line                     | Selects it, with its tools at the left      |
-| Drag a line                      | Moves it with its cards                     |
-| Drag the middle dot of a line    | Curves it. A double click makes it straight |
-| Drag an end of a line            | Takes it to another card, column or spot    |
-| Click a selected line's label    | Edits it. `Shift` + `Enter` adds a line     |
-| Double click a note              | Edits its text                              |
-| Click a link in a note           | Opens it in the browser, or its board       |
-| Double click a swatch            | Changes its color                           |
-| Double click a board             | Opens it                                    |
-| Double click an image            | Shows it large                              |
-| Double click a link              | Opens it in the browser                     |
-| Double click any other file      | Opens it in the program of the computer     |
-| Select an audio, click **Loop**  | Makes it start again at the end             |
-| Select cards, click **Color**    | Changes their color, or takes it off        |
-| Select cards, click **Tags**     | Adds, creates or takes off their tags       |
-| Point at the tags of a card      | Shows their names. A click changes them     |
-| Select a card, click **Comment** | Writes a comment about it, or changes it    |
-| Point at the bubble of a card    | Shows its comment. A click edits it         |
-| Select cards, click the dots     | Locks their position, or unlocks it         |
-| Select boards, click **Icon**    | Changes their icon, or gives them a cover   |
-| Select notes, click the dots     | Turns them into headings, and back          |
-| Select an image, click **Edit**  | Opens it to crop, rotate or flip it         |
-| `Ctrl` + `K`, or the magnifier   | Searches all the boards                     |
-| Click the tag at the top         | Lists the tags and their cards              |
-| Click the bubble at the top      | Lists the comments of all the boards        |
-| Click a name in the path         | Goes back to that board                     |
-| `Ctrl` + `O`, or the folder icon | Opens another project                       |
-| `Enter`, while naming a board    | Keeps the new name. `Escape` discards it    |
-| `Escape`, or a click outside it  | Stops editing                               |
-
-While you edit a note, the tools at the left change its format too:
-
-| Control                          | What it does                                |
-| -------------------------------- | ------------------------------------------- |
-| `Ctrl` + `B`, `I`, `E`           | Bold, italic, inline code                   |
-| `Ctrl` + `Shift` + `S`           | Strikethrough                               |
-| `Ctrl` + `Alt` + `1`, `2`, `0`   | Large heading, heading, normal text         |
-| `Ctrl` + `Alt` + `C`, `N`        | Code block, callout                         |
-| `Ctrl` + `Shift` + `B`           | Quote                                       |
-| `Ctrl` + `Shift` + `7`, `8`, `9` | Numbered list, list, tasks                  |
-| `Tab`, `Shift` + `Tab`           | Moves a list item, or changes of cell       |
-| `Enter`, `Shift` + `Enter`       | New paragraph, new line                     |
-| `Ctrl` + `Z`                     | Undoes the last change of the text          |
-| Click **Text style**             | Offers the styles, colors and highlights    |
-| Click **Insert**                 | Adds a divider, or a link to another board  |
-| Click **Link**                   | Adds, changes or takes off a link           |
-| **Row**, **Column**, in a table  | Add one after the cell, or delete it        |
-| `Ctrl` + `V`                     | Pastes with the formats of the page         |
-| `Ctrl` + `Shift` + `V`           | Pastes only the text                        |
-
-On a large image:
-
-| Control                          | What it does                                |
-| -------------------------------- | ------------------------------------------- |
-| Wheel, or the buttons below      | Zooms in and out                            |
-| Drag                             | Moves the image when it is zoomed in        |
-| **Edit**                         | Crops, rotates or flips it, and comes back  |
-| Click the percentage             | Shows it at its real size                   |
-| Left and right arrows            | Go to the previous and next image           |
-| Right click, **Copy image**      | Copies it at full size                      |
-| `Escape`, or click outside       | Goes back to the board                      |
-
-While you edit an image:
-
-| Control                          | What it does                                |
-| -------------------------------- | ------------------------------------------- |
-| **Crop**                         | Shows the whole image and the part to keep  |
-| Drag a handle or an edge         | Changes the part that stays                 |
-| Drag inside, or arrow keys       | Moves that part. `Shift` moves it more      |
-| Drag outside of it               | Starts a new one                            |
-| **Rotate left**, or a **Flip**   | Turns or mirrors the image                  |
-| **Save**                         | Applies everything, as one step to undo     |
-| `Escape`, or **Cancel**          | Leaves the image as it was                  |
-
-Editing an image never changes its file: the crop, the rotation and the flip are saved in `board.json`.
-
-The path at the top, such as `Home / Menu`, starts at the folder that was opened. The app never
-goes above it. A board that was already visited keeps its position and zoom until the app closes.
-
-The search looks in every board of the project: the names of boards and files, the text of notes,
-captions, line labels, column titles, tags, and the title, description and address of links. Accents and
-capital letters do not matter: `pinata` finds `Piñata`. The up and down arrows choose a result, and
-`Enter` opens its board with the card selected and in view. If the card is in a collapsed column, the
-column expands, and undo collapses it again. A result that is a board opens that board. Results can be
-sorted by last viewed, last modified or relevance. Before you type, the search lists the last boards
-you viewed. That list is kept with the data of the app, not in the project. The trash is not searched.
-
-Tags mark cards and columns that share a topic, wherever they are. A card only shows how many it has.
-The Tags panel, at the top, lists every tag of the project with its number of cards. Choosing one shows
-its cards in all the boards, and a click takes you to the card. The dots next to a tag, in the menu of the
-toolbar, rename it, change its color or delete it. That reaches every board and the trash, and undo
-brings it back. If the `board.json` of a board can't be read, nothing is changed and the app says which one.
-Accents and capital letters do not make two tags different. Names and colors are kept in `.tags.json`, in the
-folder of the project, and a tag that another program writes in a `board.json` joins the list by itself.
-
-A comment keeps a doubt or a reminder about a card or a column out of its text. There is one for each,
-in plain text. `Ctrl` + `Enter` or a click outside saves it, `Escape` leaves it as it was, and deleting
-all the text deletes the comment. The Comments panel, at the top, lists the ones of all the boards and
-filters them by the words of the comment or the name of the card. A click takes you to the card. Only one
-panel is open at a time, Tags or Comments. Comments are saved as `comment` in `board.json`.
-
-The trash, at the bottom left, lists what was deleted. **Restore** returns a card to its board and
-position, or to Home if that board no longer exists. **Delete forever** and **Empty trash** ask
-first. Deleted cards are kept in the `.trash` folder of the project.
-
-Undo and redo cover creating, deleting, moving, resizing, renaming, changing colors, styles,
-icons, covers, tags, comments, lines or loop and editing images, and change the files back too. They are also at the top right. Undoing a new note sends it to the trash, with its text. If another
-program changed a card in the meantime, the app leaves it alone and says so. The history lasts while
-the board is open. While you edit a note, the shortcuts act on its text.
-
-A file or folder that arrives without a position, such as one that an AI adds, waits in a tray called
-Unsorted and never covers another card. A button at the top right says how many there are and opens it.
-When it is empty the button goes away, and it comes back while you drag a card, so that you can drop it
-there. A card in the tray keeps its color, size, tags and comment, and its lines return when you place it.
-
-Changes made by another program, such as an AI working in the same folder, show up on their own.
-Zoom, position and selection stay as they are, and a card that you are dragging, resizing or editing
-is left alone until you finish. If the folder of the open board is renamed or deleted, the app says so.
-While a project is open, Windows does not let you rename the folders above it.
-
-A board has an icon and a color. The icon is one of the 1512 [Phosphor](https://phosphoricons.com)
-icons, which are part of the app, or up to four letters. **Search icons** finds them by name or by a
-related word: `food` finds a carrot. An image can be the cover of a board, in place of its icon and
-color: a PNG, JPG, GIF or WebP file, copied into the folder of the board as `.portada.png`, or with its
-own extension. Removing it shows the icon again. A cover that was replaced or removed can come back
-with undo only while the board that shows it is open.
-
-Notes, images, links and other files can have a color, from the palette or written as a hex code. It is saved
-as `color` in `board.json`, and the text on it changes to one that can be read. The color of an image
-shows through its transparent parts.
-
-A heading is a note with large text and no card behind it, to name an area of the board. Turning a note
-into a heading only adds `"style": "heading"` to `board.json`: its text, color and size are kept for when
-it comes back. A swatch shows a
-color and its hex code, which is the text of its `.md` file. A note with a style that this app does not know is shown as a normal note.
-
-A line follows its cards. Drop an end on a card to join it to the whole card, or hold it still for half a
-second first to pin it to that point. Dropped anywhere else, it stays loose on the board. A line can have a
-color, an arrow on either end, three widths, dashes and a label. **Lock Position**, behind the dots, keeps it
-from being moved or curved by mistake. When a card is deleted, its lines stay in the same place with a loose
-end, and undo joins them again. A line to a card that does not exist is not shown, but stays in `board.json`.
-
-A note is saved when you pause typing and when you stop editing. If another program changed
-its file in the meantime, the app asks which version to keep. If Windows shuts down before you
-answer, the file stays as it is and what you typed is saved beside it, as `Note (my version).md`.
-
-To resize a card, drag its right edge, its bottom edge or the corner between them. A note grows with
-its text until you change its height. From then on that height stays, and the note grows again only
-when what you type no longer fits. Boards inside a board always have the same size.
-
-**Lock Position**, behind the dots, keeps the selected cards and columns from being moved or resized by
-mistake. A small padlock shows which ones are locked. They can still be edited, and a locked card inside a
-column moves with it.
-
-PNG, JPG, WebP, SVG and GIF files show as images, and GIFs play while they are in view. Adding a
-file copies it into the folder of the board, with its own name or `photo 2.png` if that name is
-taken. The original stays where it was. An image keeps its proportions when you resize it. To add a
-caption, select the image and click **Caption**. Double-click a caption to change it, and leave it empty
-to remove it. It is the `title` of the card in `board.json`.
-
-Any other file, and an image that can't be read, shows its icon, name and size. A file that could run a
-program, such as `.exe`, `.bat` or `.lnk`, asks before it opens.
-
-A link is a `.link` file with the format of a Windows shortcut: `URL=`, and optionally `Title=`, `Image=`
-and `Description=`. Only `http` and `https` addresses open. The app looks up the title, image and
-description of a page once, when its card is first seen, and writes them in the file. It keeps a small copy
-of the image in the `.previews` folder of the project, so the card looks the same offline. This is the only
-time the app uses the network. With no internet, the link shows its address, and the app tries again the
-next time the project is opened. For YouTube and Vimeo, it asks the site for the title and image of the video.
-
-MP3, WAV, OGG, M4A and FLAC files play in their card, with a bar to jump to any part. An audio goes on
-when its card leaves the view, and stops when you go to another board. One that can't be read, such as an
-OGG with Opus, shows as any other file.
-
-Notes show headings, bold, italic, strikethrough, links, lists, tasks, tables, text color, highlight,
-quotes, callouts, code and dividers. Any other Markdown stays as plain text.
-
-| Folder         | What it is                                        |
-| -------------- | ------------------------------------------------- |
-| `crates/app`   | The app: window, canvas and mouse                 |
-| `crates/board` | Reads and saves boards, without any interface     |
-| `crates/note`  | Reads and edits the Markdown of a note            |
-| `docs`         | How to publish a version, and images              |
-| `scripts`      | What the release needs besides Cargo              |
-| `installer`    | The installer for Windows                         |
-| `examples`     | A small board to try the app and to run the tests |
-| `target`       | What Cargo builds. It is created on its own       |
-
-## Picture of a board
-
-`mosa` saves a board as a PNG from a terminal, so an AI that arranges the cards can look at the
-result. It shows no window, works whether the app is open or not, and never changes the project:
-
-```sh
-mosa picture "Garden Party" party.png
-mosa picture "Garden Party" drinks.png --board "Menu"
-mosa picture "Garden Party" part.png --area "0,0,800,400"
-```
-
-The command is in the folder of the app. In PowerShell, write its path in place of `mosa`:
-`& "$env:LOCALAPPDATA\Programs\Mosa Native\mosa.exe"`. From the code, write
-`cargo run -- picture` instead of `mosa picture`.
-
-- `--board` is the path of a board inside the project, such as `"Menu/Drinks"`. Without it, the
-  picture is of the project itself.
-- `--area` is `x,y,width,height`, with the same numbers as `board.json`. Without it, the picture
-  shows every card.
-- A picture has at most 2000 pixels on each side. What does not fit is made smaller, and the
-  command says so: ask for a part of the board to read its text.
-- The image replaces one with the same name. It can't be saved inside the project, where it
-  would become a card.
-- If something goes wrong, it writes what happened and ends with an exit code other than zero.
-
-## Working with an AI
-
-When a folder is opened, the app writes `.claude/rules/mosa-native.md` in it. Claude Code reads that
-file by itself in any session started there, so it already knows how boards and cards are stored,
-how to arrange them without overlaps, and how to look at a picture of the result.
-
-That file belongs to the app, which rewrites it when it changes. Write your own rules in
-`.claude/CLAUDE.md`: the app never touches it, or anything else in `.claude`. The file has the path of
-the `mosa` command on your computer, so leave it out if you share the folder.
-
-## Size, speed and memory
-
-Compared with the desktop app of Mosa, the web version:
+It is written in Rust and draws its own interface. Compared with Mosa, the web version, in its desktop app:
 
 |                                | Mosa Native | Mosa   |
 | ------------------------------ | ----------- | ------ |
 | Installer                      | 11 MB       | 125 MB |
-| Installed                      | 45 MB       | 360 MB |
 | From launch to a visible board | 404 ms      | 929 ms |
-| Memory in use                  | 20 MB       | 184 MB |
-| Memory reserved                | 94 MB       | 387 MB |
+| Memory in use                  | 22 MB       | 184 MB |
 
-Mosa Native from the code of December 2026 and Mosa 0.3.0. Times and memory are the median of five
-runs of each app, taking turns, with the example board, on Windows 11 with an Intel Core i5-14600KF
-and 32 GB of memory.
+[How it was measured](docs/guide.md#size-speed-and-memory).
 
-- **Mosa Native** is a release build that gets the folder when it starts. The time ends when
-  the board is visible on the screen.
-- **Mosa** always shows its start screen first. Its time adds what it takes to show
-  that screen, about 535 ms, and to open the board from it, about 400 ms. The time a person
-  takes to click is not counted. It ran with a data folder of its own, apart from the one of daily
-  use.
-- **Memory** is read five seconds after the board opens, and adds up all the processes of the
-  app. In use is the private working set, and reserved is the private bytes. Memory on the
-  graphics card is not included.
+## Get started
+
+1. Download [`mosa-native-setup.exe`](https://github.com/esteban-abanto-2709/mosa-native/releases/latest/download/mosa-native-setup.exe),
+   for Windows 10 or 11, 64 bits, and open it. It needs no administrator permission.
+2. The app is not signed, so Windows may warn about an unknown publisher. To go on, choose **More info** and
+   then **Run anyway**. Each installer is built on GitHub from the code of its version.
+3. Create a project, or open a folder that you already have. To look around first, download this repository
+   and open a copy of `examples/Lantern Trail`.
+
+[Updating and uninstalling](docs/guide.md#installing-updating-and-uninstalling) never touch your folders.
+
+> **Good to know:** the app is young and has only been tried on Windows. It saves your changes to your files
+> as you make them, so keep a copy of what matters. Videos and PDF files open in their own program, not
+> inside a card.
+
+## Run it from the code
+
+You need [Rust](https://rustup.rs). On Windows, it also asks for the Visual Studio C++ build tools.
+
+```sh
+git clone https://github.com/esteban-abanto-2709/mosa-native
+cd mosa-native
+cp -r "examples/Lantern Trail" "../Lantern Trail"
+cargo run --release -- "../Lantern Trail"
+```
 
 ## Contributing
 
-Bugs, ideas and code are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to take part.
+Bugs, ideas and code are welcome, also if you don't know Rust. [CONTRIBUTING.md](CONTRIBUTING.md) explains
+how to take part.
 
 ## License
 
-[AGPL-3.0](LICENSE). You can use, study, change and share Mosa Native. If you distribute a
-modified version, or offer it over a network, you must share its source code under the same
-license.
+[AGPL-3.0](LICENSE). You can use, study, change and share Mosa Native. If you distribute a modified version,
+or offer it over a network, you must share its source code under the same license.
+
+The images in `examples/Lantern Trail` and `docs/images` show art from
+[Pepper&Carrot](https://www.peppercarrot.com) by David Revoy, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was made smaller, and cropped in some places.
+The game in the example is made up, and is not one of his projects.

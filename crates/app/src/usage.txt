@@ -1,0 +1,1 @@
+Usage: mosa picture <project folder> <image.png> [--board "Menu/Drinks"] [--area "x,y,width,height"]

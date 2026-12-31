@@ -2,6 +2,7 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::clip::FADED;
 use super::columns::Slot;
 use super::{
     Action, Canvas, Drag, Grabbed, Placed, Pressed, SELECTION_WIDTH, adds_to_selection, draw_link,
@@ -12,7 +13,7 @@ use crate::side_panel::{draw_header, draw_panel, header_button, title};
 use crate::theme::palette;
 
 const WIDTH: f64 = 279.0;
-const DROP_OFFSET: f64 = 20.0;
+pub(super) const DROP_OFFSET: f64 = 20.0;
 const GAP: f64 = 20.0;
 const ROW_SPACE: f32 = 6.0;
 pub(super) const SLOT: Slot = Slot {
@@ -289,6 +290,7 @@ impl Canvas {
         let (name, is_selected) = (card.name.clone(), self.selected.contains(&card.name));
         let row = div()
             .id(format!("unsorted-{}", card.name))
+            .when(self.is_cut_out(&name, cx), |row| row.opacity(FADED))
             .test_support()
             .relative()
             .cursor_grab()
@@ -341,7 +343,7 @@ mod tests {
             fs::write(dir.path().join(name), "A note").unwrap();
         }
         let folder = dir.path().to_path_buf();
-        let contents = board::open(&folder).unwrap();
+        let contents = board::open(&folder, &[]).unwrap();
         let (canvas, cx) = cx.add_window_view(|window, cx| {
             let saver = cx.new(|_| Saver::default());
             let images = cx.new(|_| Images::default());
@@ -470,7 +472,11 @@ mod tests {
         click("unsorted", cx);
         let at = place_of("unsorted-B.md", cx);
         drag(at, (460., 60.), cx);
-        let inside = || board::open(dir.path()).unwrap().columns[0].cards.clone();
+        let inside = || {
+            board::open(dir.path(), &[]).unwrap().columns[0]
+                .cards
+                .clone()
+        };
         assert_eq!(inside(), ["B.md", "D.md"]);
         assert_eq!(position(&dir, "B.md"), None);
         assert_eq!(unsorted(&canvas, cx), ["C.md"]);
@@ -498,7 +504,7 @@ mod tests {
         drag(a, (to.x.into(), to.y.into()), cx);
         assert_eq!(unsorted(&canvas, cx), ["C.md", "A.md", "B.md", "D.md"]);
         assert_eq!(position(&dir, "A.md"), None);
-        let contents = board::open(dir.path()).unwrap();
+        let contents = board::open(dir.path(), &[]).unwrap();
         assert!(contents.columns[0].cards.is_empty());
         let card = contents.cards.iter().find(|it| it.name == "A.md").unwrap();
         assert_eq!((card.width, card.height), (Some(200.0), Some(100.0)));
@@ -584,7 +590,7 @@ mod tests {
             fs::write(dir.path().join(name), "New").unwrap();
         }
         let refresh = |cx: &mut VisualTestContext| {
-            let contents = board::open(dir.path()).unwrap();
+            let contents = board::open(dir.path(), &[]).unwrap();
             canvas.update(cx, |canvas, cx| canvas.refresh(contents, cx));
         };
         refresh(cx);

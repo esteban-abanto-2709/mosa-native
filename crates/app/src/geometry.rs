@@ -1,7 +1,8 @@
 const MARGIN: f64 = 40.0;
-const FRAME: f64 = 160.0;
-const MIN_ZOOM: f64 = 0.25;
-const MAX_ZOOM: f64 = 2.0;
+pub const FRAME: f64 = 160.0;
+pub const FIT: f64 = 48.0;
+pub const MIN_ZOOM: f64 = 0.25;
+pub const MAX_ZOOM: f64 = 2.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Spot {
@@ -61,6 +62,16 @@ impl Area {
             && self.y < other.y + other.h
             && other.y < self.y + self.h
     }
+
+    pub fn joined(self, other: Area) -> Self {
+        let (x, y) = (self.x.min(other.x), self.y.min(other.y));
+        Self {
+            x,
+            y,
+            w: (self.x + self.w).max(other.x + other.w) - x,
+            h: (self.y + self.h).max(other.y + other.h) - y,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,8 +98,8 @@ impl View {
         }
     }
 
-    pub fn framing(area: &Area, width: f64, height: f64) -> Self {
-        let room = |size: f64| (size - 2.0 * FRAME).max(FRAME);
+    pub fn framing(area: &Area, margin: f64, width: f64, height: f64) -> Self {
+        let room = |size: f64| (size - 2.0 * margin).max(margin);
         let fits = (room(width) / area.w).min(room(height) / area.h);
         let zoom = fits.clamp(MIN_ZOOM, 1.0);
         Self {
@@ -160,6 +171,37 @@ mod tests {
             assert!((before.x - after.x).abs() < 1e-9 && (before.y - after.y).abs() < 1e-9);
             assert!((MIN_ZOOM..=MAX_ZOOM).contains(&view.zoom));
         }
+    }
+
+    #[test]
+    fn framing_shows_every_area_inside_the_margin() {
+        let area = |x, y, w, h| Area { x, y, w, h };
+        let all = [
+            area(-900.0, 40.0, 300.0, 100.0),
+            area(700.0, -500.0, 200.0, 80.0),
+            area(0.0, 600.0, 10.0, 300.0),
+        ];
+        let whole = all.into_iter().reduce(Area::joined).unwrap();
+        assert_eq!(whole, area(-900.0, -500.0, 1800.0, 1400.0));
+
+        let view = View::framing(&whole, FIT, 1000.0, 700.0);
+        for area in all {
+            let start = view.to_screen(Spot {
+                x: area.x,
+                y: area.y,
+            });
+            let end = view.to_screen(Spot {
+                x: area.x + area.w,
+                y: area.y + area.h,
+            });
+            assert!(start.x >= FIT - 1e-9 && end.x <= 1000.0 - FIT + 1e-9);
+            assert!(start.y >= FIT - 1e-9 && end.y <= 700.0 - FIT + 1e-9);
+        }
+
+        let small = View::framing(&all[2], FIT, 1000.0, 700.0);
+        assert_eq!(small.zoom, 1.0);
+        let huge = View::framing(&area(0.0, 0.0, 90000.0, 10.0), FIT, 1000.0, 700.0);
+        assert_eq!(huge.zoom, MIN_ZOOM);
     }
 
     #[test]

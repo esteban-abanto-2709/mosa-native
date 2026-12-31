@@ -7,6 +7,10 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::theme::{HEADING_FONT, LOGO, LOGO_MARK};
 
+mod names;
+
+pub use names::{choose, pastel};
+
 const PHOSPHOR: &str = include_str!("../assets/phosphor-duotone.tsv");
 const FOLDER: &str = "phosphor/";
 
@@ -48,6 +52,7 @@ gpui_kit::assets::icon_assets!(
         Ban,
         BetweenHorizontalEnd,
         BetweenVerticalEnd,
+        BringToFront,
         Check,
         ChevronLeft,
         ChevronsUpDown,
@@ -65,6 +70,7 @@ gpui_kit::assets::icon_assets!(
         ImageUp,
         LayoutDashboard,
         Link2,
+        LocateFixed,
         Lock,
         LockOpen,
         MessageSquare,
@@ -72,7 +78,9 @@ gpui_kit::assets::icon_assets!(
         PanelTop,
         Repeat,
         RotateCcwSquare,
+        SendToBack,
         Spline,
+        SquareArrowOutUpRight,
         SquareCenterlineDashedHorizontal,
         SquareCenterlineDashedVertical,
         StickyNote,
@@ -80,6 +88,7 @@ gpui_kit::assets::icon_assets!(
         TableRowsSplit,
         Tag,
         Trash,
+        X,
     ]
 );
 

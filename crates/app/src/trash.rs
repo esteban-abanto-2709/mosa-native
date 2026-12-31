@@ -18,6 +18,7 @@ use crate::toolbar;
 pub enum TrashEvent {
     Close,
     Restored,
+    Press(Box<Trashed>, Point<Pixels>),
 }
 
 pub struct TrashPanel {
@@ -29,6 +30,7 @@ pub struct TrashPanel {
     notice: Option<SharedString>,
     problem: Option<SharedString>,
     reading: Option<Task<()>>,
+    area: Bounds<Pixels>,
 }
 
 impl EventEmitter<TrashEvent> for TrashPanel {}
@@ -53,6 +55,7 @@ impl TrashPanel {
             notice: None,
             problem: None,
             reading: None,
+            area: Bounds::default(),
         };
         this.read(cx);
         this
@@ -67,7 +70,7 @@ impl TrashPanel {
                 match cards {
                     Ok(cards) => {
                         let with_preview = |card: Trashed| {
-                            let preview = Preview::new(&card);
+                            let preview = Preview::new(&card.card);
                             (card, preview)
                         };
                         this.cards = Some(cards.into_iter().map(with_preview).collect());
@@ -108,7 +111,18 @@ impl TrashPanel {
         cx.notify();
     }
 
-    fn hide(&mut self, id: &str) {
+    pub fn covers(&self, at: Point<Pixels>) -> bool {
+        at.x < self.area.right()
+    }
+
+    pub fn untrashed(&mut self, problem: Option<String>, cx: &mut Context<Self>) {
+        self.notice = None;
+        self.problem = problem.map(SharedString::from);
+        self.read(cx);
+        cx.notify();
+    }
+
+    pub fn hide(&mut self, id: &str) {
         self.reading = None;
         if let Some(cards) = &mut self.cards {
             cards.retain(|(card, _)| card.id != id);
@@ -117,7 +131,7 @@ impl TrashPanel {
 
     fn restore(&mut self, card: &Trashed, window: &mut Window, cx: &mut Context<Self>) {
         self.hide(&card.id);
-        let (id, name, path) = (card.id.clone(), card.name.clone(), card.path.clone());
+        let (id, name, path) = (card.id.clone(), card.card.name.clone(), card.path.clone());
         let done = move |this: &mut Self, restored: Restored, cx: &mut Context<Self>| {
             let place = place(&restored.path);
             let gone = if restored.path == path {
@@ -167,11 +181,11 @@ impl TrashPanel {
     }
 
     fn ask_to_delete(&mut self, card: &Trashed, window: &mut Window, cx: &mut Context<Self>) {
-        let inside = match card.content {
+        let inside = match card.card.content {
             board::Content::Board(_) => " and everything inside it",
             _ => "",
         };
-        let name = &card.name;
+        let name = &card.card.name;
         let text = format!("{name}{inside} will be deleted forever. This can't be undone.");
         let id = card.id.clone();
         let accepted = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
@@ -213,13 +227,26 @@ impl TrashPanel {
         preview: &Preview,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        let (restored, deleted) = (card.clone(), card.clone());
+        let (restored, deleted, pressed) = (card.clone(), card.clone(), card.clone());
         let file = preview.picture_file(card.file(&self.root));
         div()
             .flex()
             .flex_col()
             .gap(px(4.))
-            .child(preview.draw(self.images.read(cx).picture(&file), cx))
+            .child(
+                div()
+                    .id(("trashed", index))
+                    .test_support()
+                    .cursor_grab()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |_, event: &MouseDownEvent, _, cx| {
+                            let pressed = Box::new(pressed.clone());
+                            cx.emit(TrashEvent::Press(pressed, event.position));
+                        }),
+                    )
+                    .child(preview.draw(self.images.read(cx).picture(&file), cx)),
+            )
             .child(
                 div()
                     .text_size(px(11.))
@@ -323,6 +350,7 @@ impl Render for TrashPanel {
                 .text_color(colors.subtle)
                 .child("The trash is empty")
         });
+        let this = cx.entity();
         div()
             .id("trash-panel")
             .occlude()
@@ -355,6 +383,14 @@ impl Render for TrashPanel {
             })
             .text_color(colors.text)
             .shadow_lg()
+            .child(
+                canvas(
+                    move |bounds, _, cx| this.update(cx, |this, _| this.area = bounds),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
             .child(
                 div()
                     .px(px(16.))
@@ -398,5 +434,12 @@ impl Render for TrashPanel {
                             })),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+impl TrashPanel {
+    pub fn problem(&self) -> Option<SharedString> {
+        self.problem.clone()
     }
 }

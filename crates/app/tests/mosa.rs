@@ -56,3 +56,24 @@ fn an_error_reaches_the_terminal() {
         assert!(error.contains(message), "{error}");
     }
 }
+
+#[test]
+fn help_is_successful_and_writes_only_to_stdout() {
+    for args in [&["--help"][..], &["picture", "--help"]] {
+        let output = mosa(args);
+        assert!(output.status.success());
+        assert!(output.stderr.is_empty());
+        assert!(output.stdout.starts_with(b"Usage: mosa picture"));
+    }
+}
+
+#[test]
+fn version_matches_the_app_package() {
+    let output = mosa(&["--version"]);
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim(),
+        concat!("mosa ", env!("CARGO_PKG_VERSION"))
+    );
+}

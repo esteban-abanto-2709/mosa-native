@@ -19,6 +19,10 @@ const KEYS: [&str; 11] = [
     "locked",
 ];
 
+pub(crate) fn new_id() -> String {
+    format!("{:08x}", RandomState::new().hash_one(0) as u32)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum End {
     Card(String),
@@ -182,7 +186,7 @@ pub struct Line {
 impl Line {
     pub fn new(from: End, to: End) -> Self {
         Self {
-            id: format!("{:08x}", RandomState::new().hash_one(0) as u32),
+            id: new_id(),
             from,
             to,
             arrow: Arrow::End,

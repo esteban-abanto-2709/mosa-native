@@ -22,6 +22,19 @@ pub struct File {
     pub name: String,
 }
 
+impl File {
+    pub fn follow(&mut self, before: &Path, after: &Path) {
+        let path = moved_path(&self.folder.join(&self.name), before, after);
+        let place = path
+            .as_deref()
+            .and_then(|path| path.parent().zip(path.file_name()));
+        if let Some((folder, name)) = place {
+            self.folder = folder.into();
+            self.name = name.to_string_lossy().into_owned();
+        }
+    }
+}
+
 impl fmt::Display for File {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}/{}", board_name(&self.folder), self.name)
@@ -147,7 +160,7 @@ impl Running {
 pub struct Saver {
     waiting: VecDeque<Changes>,
     notes: HashMap<File, Note>,
-    saving: HashSet<File>,
+    saving: BTreeMap<File, String>,
     moving: HashSet<PathBuf>,
     working: bool,
     current: Option<Running>,
@@ -194,20 +207,31 @@ impl Saver {
     pub fn is_busy_with(&self, file: &File) -> bool {
         let mut waiting = self.waiting.iter();
         waiting.any(|changes| changes.texts.contains_key(file))
-            || self.saving.contains(file)
+            || self.saving.contains_key(file)
             || self.conflicts.contains_key(file)
     }
 
+    pub fn is_saved(&self, file: &File, text: &str) -> bool {
+        !self.is_busy_with(file) && self.notes.get(file).map(Note::text) == Some(text)
+    }
+
+    pub fn latest_text(&self, file: &File) -> Option<&String> {
+        let mut waiting = self.waiting.iter().rev();
+        waiting
+            .find_map(|changes| changes.texts.get(file))
+            .or_else(|| self.saving.get(file))
+            .or_else(|| self.conflicts.get(file))
+    }
+
     pub fn settled(&self, folder: &Path) -> Option<u64> {
-        let is_inside = |file: &File| file.folder == folder;
         let is_waiting = |changes: &Changes| {
             !changes.work.is_empty()
                 || changes.moves.contains_key(folder)
-                || changes.texts.keys().any(is_inside)
+                || !changes.texts.is_empty()
         };
         let busy = self.working
             || self.moving.contains(folder)
-            || self.saving.iter().any(is_inside)
+            || !self.saving.is_empty()
             || self.waiting.iter().any(is_waiting);
         (!busy).then_some(self.changes)
     }
@@ -303,11 +327,10 @@ impl Saver {
         files.any(|file| file.folder.join(&file.name).starts_with(path))
     }
 
-    pub fn renamed(&mut self, folder: &Path, from: &str, to: &str) {
-        let (before, after) = (folder.join(from), folder.join(to));
-        let follow = |file: File| File {
-            folder: moved_path(&file.folder, &before, &after).unwrap_or(file.folder),
-            name: file.name,
+    pub fn moved(&mut self, before: &Path, after: &Path) {
+        let follow = |mut file: File| {
+            file.follow(before, after);
+            file
         };
         self.notes = mem::take(&mut self.notes)
             .into_iter()
@@ -320,18 +343,21 @@ impl Saver {
                 .collect();
         };
         follow_texts(&mut self.conflicts);
+        let (from, to) = (board_name(before), board_name(after));
         for changes in &mut self.waiting {
             follow_texts(&mut changes.texts);
-            if let Some(moves) = changes.moves.get_mut(folder)
-                && let Some(mut moved) = moves.remove(from)
+            let moves = before.parent().and_then(|it| changes.moves.get_mut(it));
+            if let Some(moves) = moves
+                && let Some(mut moved) = moves.remove(&*from)
+                && before.parent() == after.parent()
             {
-                moved.name = to.into();
-                moves.insert(to.into(), moved);
+                moved.name = to.to_string();
+                moves.insert(to.to_string(), moved);
             }
             changes.moves = mem::take(&mut changes.moves)
                 .into_iter()
                 .map(|(folder, moves)| {
-                    let folder = moved_path(&folder, &before, &after).unwrap_or(folder);
+                    let folder = moved_path(&folder, before, after).unwrap_or(folder);
                     (folder, moves)
                 })
                 .collect();
@@ -432,7 +458,7 @@ impl Saver {
 
     fn take(&mut self) -> Job {
         let waiting = self.waiting.pop_front().unwrap_or_default();
-        self.saving = waiting.texts.keys().cloned().collect();
+        self.saving = waiting.texts.clone();
         self.moving = waiting.moves.keys().cloned().collect();
         self.working = !waiting.work.is_empty();
         let texts = waiting.texts.into_iter().map(|(file, text)| {
@@ -749,7 +775,9 @@ mod tests {
                 move || board::rename_board(&inside, &[], "Menu", "Food"),
                 move |name, _, cx| {
                     let name = name.unwrap().name;
-                    let _ = weak.update(cx, |saver, _| saver.renamed(&folder, "Menu", &name));
+                    let _ = weak.update(cx, |saver, _| {
+                        saver.moved(&folder.join("Menu"), &folder.join(name))
+                    });
                 },
                 window,
                 cx,

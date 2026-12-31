@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use crate::look::{Char, Link, Look};
-use crate::read::{Item, Leaf, LeafKind, Reader, Show};
+use crate::read::{Item, Leaf, LeafKind, Reader, Show, columns};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Marker {
@@ -47,6 +47,7 @@ pub struct Strip {
     pub(crate) content: Range<usize>,
     pub(crate) top: Range<usize>,
     pub(crate) item: Option<Range<usize>>,
+    pub(crate) column: usize,
     pub(crate) indent: usize,
     pub check: Option<usize>,
     pub(crate) segment: Range<usize>,
@@ -196,6 +197,11 @@ impl Document {
 
     pub fn strips(&self) -> &[Strip] {
         &self.strips
+    }
+
+    pub fn words(&self) -> usize {
+        let words = |strip: &Strip| strip.text().split_whitespace().count();
+        self.strips.iter().map(words).sum()
     }
 
     pub fn table(&self, place: Place) -> &Table {
@@ -428,9 +434,10 @@ impl Builder<'_> {
             }
         }
         let mut from = line.lead;
-        let spaces = text.len() - text.trim_start().len();
+        let spaces = text.len() - text.trim_start_matches([' ', '\t']).len();
         if let Some(item) = self.item_at(&at) {
             strip.depth = item.depth;
+            strip.column = item.column;
             strip.indent = item.indent;
             strip.item = Some(item.range.clone());
             if at.contains(&item.range.start) {
@@ -441,7 +448,9 @@ impl Builder<'_> {
                     strip.check = check.map(|check| item.range.start + check + 1);
                 }
             } else {
-                from += spaces.min(item.indent.saturating_sub(line.lead - at.start));
+                let is_before =
+                    |end: &usize| columns(&source[at.start..line.lead + end], 0) < item.indent;
+                from += (0..spaces).take_while(is_before).count();
             }
         }
         if let Some(first) = heading

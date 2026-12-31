@@ -18,7 +18,7 @@ use crate::saver::Saver;
 use crate::{icons, theme};
 
 pub const COMMAND: &str = "picture";
-const USAGE: &str = "Usage: mosa picture <project folder> <image.png> [--board \"Menu/Drinks\"] [--area \"x,y,width,height\"]";
+const USAGE: &str = include_str!("usage.txt");
 const MARGIN: f64 = 32.0;
 const MAX_SIDE: f64 = 2000.0;
 const WAIT: Duration = Duration::from_millis(5);
@@ -251,7 +251,11 @@ async fn take(
     cx: &mut AsyncApp,
 ) -> Result<String, String> {
     let shown = folder.display().to_string();
-    let reading = cx.update(|cx| read_patiently(folder.clone(), cx));
+    let names = folder.strip_prefix(&root).unwrap_or(&folder).iter();
+    let path = names
+        .map(|name| name.to_string_lossy().into_owned())
+        .collect();
+    let reading = cx.update(|cx| read_patiently(root.clone(), path, cx));
     let mut contents = reading.await.map_err(|error| {
         if is_missing(&error) {
             format!("Folder not found: {shown}")
@@ -511,7 +515,7 @@ mod tests {
         let layout = r#"{"cards": [{"name": "A.md"}],
             "columns": [{"id": "1", "title": "One", "x": 0, "y": 0, "w": 300, "cards": ["A.md"]}]}"#;
         fs::write(folder.join("board.json"), layout).unwrap();
-        let contents = board::open(&folder).unwrap();
+        let contents = board::open(&folder, &[]).unwrap();
         let (_canvas, cx) = cx.add_window_view(|window, cx| {
             let saver = cx.new(|_| Saver::default());
             let images = cx.new(|_| Images::default());

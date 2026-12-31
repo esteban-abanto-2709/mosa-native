@@ -1,12 +1,15 @@
 use std::time::Duration;
 
+use board::search::Place;
 use board::{Arrow, End, Line, LineChange, Weight};
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::clip::{FADED, shifted};
 use super::comments::{column_bubble, column_padlock};
+use super::pan::keep_presses;
 use super::tags::column_badge;
 use super::{
     Action, BOARD_TILE, CARET_WIDTH, CLICK_DISTANCE, Canvas, Grabbed, LINE_HALF, Layer, Placed,
@@ -191,7 +194,7 @@ fn badge_at(corner: Spot, badge: Option<Area>, tip: Tip) -> Option<Badge> {
 impl Placed {
     fn face(&self) -> Area {
         let area = self.drawn_or_guessed_area();
-        if self.look.is_none() || self.slot.is_some() {
+        if !self.is_compact() || self.slot.is_some() {
             return area;
         }
         Area {
@@ -207,7 +210,7 @@ impl Placed {
         let badges = [self.tag_badge(), self.comment_bubble(), self.padlock()];
         let badges = badges.map(|badge| badge_at(self.spot, badge, tip));
         let Area { x, y, w, h } = area;
-        if self.look.is_none() || self.slot.is_some() {
+        if !self.is_compact() || self.slot.is_some() {
             let center = Spot {
                 x: x + w / 2.0,
                 y: y + h / 2.0,
@@ -293,9 +296,11 @@ impl Canvas {
     }
 
     pub(super) fn line_areas(&self) -> impl Iterator<Item = Area> {
-        let paths = self.lines.iter().filter_map(|line| self.path_of(line));
-        let curves = paths.map(|path| path.shown.area());
-        curves.chain(self.label_areas.values().copied())
+        let shown = self.lines.iter().filter_map(|line| {
+            let curve = self.path_of(line)?.shown.area();
+            Some([Some(curve), self.label_areas.get(&line.id).copied()])
+        });
+        shown.flatten().flatten()
     }
 
     pub(super) fn line_area(&self, id: &str) -> Option<Area> {
@@ -350,14 +355,7 @@ impl Canvas {
 
     pub(super) fn move_lines(&mut self, started_at: &[Line], dx: f64, dy: f64) {
         for before in started_at {
-            let mut line = before.clone();
-            for end in line.ends_mut() {
-                if let End::Loose { x, y } = end {
-                    let moved = Spot { x: *x, y: *y }.moved(dx, dy);
-                    (*x, *y) = (moved.x, moved.y);
-                }
-            }
-            self.show_line(Some(before), Some(&line));
+            self.show_line(Some(before), Some(&shifted(before, dx, dy)));
         }
     }
 
@@ -571,27 +569,34 @@ impl Canvas {
             if hits == [false, false] {
                 return None;
             }
-            let Path { full, range, .. } = self.path_of(line)?;
-            let start = if hits[0] { range.0 } else { 0.0 };
-            let end = if hits[1] { range.1 } else { 1.0 };
-            let (a, b) = (full.at(start), full.at(end));
-            let loose = |spot: Spot| End::Loose {
-                x: spot.x.round(),
-                y: spot.y.round(),
-            };
-            let mut to = line.clone();
-            if hits[0] {
-                to.from = loose(a);
-            }
-            if hits[1] {
-                to.to = loose(b);
-            }
-            let middle = full.at((start + end) / 2.0);
-            to.bend = line.bend.map(|_| bend_through(a, b, middle));
-            let to = Some(to.rounded());
+            let to = Some(self.loosened(line, hits)?);
             Some(LineChange { from, to })
         };
         self.shown_lines().filter_map(change).collect()
+    }
+
+    pub(super) fn loosened(&self, line: &Line, hits: [bool; 2]) -> Option<Line> {
+        if hits == [false, false] {
+            return Some(line.clone());
+        }
+        let Path { full, range, .. } = self.path_of(line)?;
+        let start = if hits[0] { range.0 } else { 0.0 };
+        let end = if hits[1] { range.1 } else { 1.0 };
+        let (a, b) = (full.at(start), full.at(end));
+        let loose = |spot: Spot| End::Loose {
+            x: spot.x.round(),
+            y: spot.y.round(),
+        };
+        let mut to = line.clone();
+        if hits[0] {
+            to.from = loose(a);
+        }
+        if hits[1] {
+            to.to = loose(b);
+        }
+        let middle = full.at((start + end) / 2.0);
+        to.bend = line.bend.map(|_| bend_through(a, b, middle));
+        Some(to.rounded())
     }
 
     fn grips(&self, line: &Line, path: &Path) -> Vec<(Grip, Spot)> {
@@ -664,6 +669,20 @@ impl Canvas {
             Target::Grip(..) => CursorStyle::OpenHand,
             _ => CursorStyle::PointingHand,
         })
+    }
+
+    pub(super) fn press_line_menu(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let id = match self.target_at(event.position) {
+            Some(Target::Label(id)) if self.is_labeling(&id) => return,
+            Some(Target::Grip(id, _) | Target::Label(id) | Target::Line(id)) => id,
+            Some(Target::Dot(_)) | None => return,
+        };
+        self.press_place(Place::Line(id), event, window, cx);
     }
 
     pub(super) fn press_line(
@@ -989,12 +1008,16 @@ impl Canvas {
                 (pen, drawn, over.prepaint_in(bounds, window, cx), over_all)
             },
             move |_, (pen, drawn, mut over, over_all), window, cx| {
-                let (selected, cursor) = {
+                let (selected, cursor, faded) = {
                     let this = painted.read(cx);
-                    (this.selected_lines.clone(), this.line_cursor())
+                    let faded = drawn.iter().map(|it| this.is_cut_line(&it.line, cx));
+                    let faded: Vec<_> = faded.collect();
+                    (this.selected_lines.clone(), this.line_cursor(), faded)
                 };
-                for drawn in &drawn {
-                    pen.draw(drawn, color_of(&drawn.line, cx), window);
+                for (drawn, faded) in drawn.iter().zip(faded) {
+                    let color = color_of(&drawn.line, cx);
+                    let color = if faded { color.opacity(FADED) } else { color };
+                    pen.draw(drawn, color, window);
                 }
                 for drawn in drawn.iter().filter(|it| selected.contains(&it.line.id)) {
                     let color = color_of(&drawn.line, cx).opacity(0.3);
@@ -1029,7 +1052,7 @@ impl Canvas {
         let (end, area) = self.aimed()?;
         let is_board = |name| {
             let index = self.index_of(name);
-            index.is_some_and(|index| self.cards[index].look.is_some())
+            index.is_some_and(|index| self.cards[index].is_compact())
         };
         let corner = self.view.to_screen(Spot {
             x: area.x,
@@ -1145,6 +1168,7 @@ impl Canvas {
             .text_center()
             .bg(paper.map_or(colors.line, |paper| paper.color))
             .text_color(paper.map_or(colors.line_ink, |paper| paper.ink))
+            .when(self.is_cut_line(line, cx), |label| label.opacity(FADED))
             .child(label.clone());
         Some(self.centered(path.middle, self.measured_label(line, shown, cx)))
     }
@@ -1167,7 +1191,7 @@ impl Canvas {
             .p_0()
             .text_size(scaled(LABEL_SIZE))
             .line_height(scaled(LABEL_LINE_HEIGHT));
-        div()
+        keep_presses(div())
             .flex_none()
             .min_w(scaled(LABEL_LINE_HEIGHT + 2.0 * side))
             .max_w(scaled(LABEL_WIDTH))
@@ -1287,7 +1311,7 @@ mod tests {
             fs::write(dir.path().join(name), "A note").unwrap();
         }
         let folder = dir.path().to_path_buf();
-        let contents = board::open(&folder).unwrap();
+        let contents = board::open(&folder, &[]).unwrap();
         let (canvas, cx) = cx.add_window_view(|window, cx| {
             let saver = cx.new(|_| Saver::default());
             let images = cx.new(|_| Images::default());
@@ -1324,7 +1348,7 @@ mod tests {
     }
 
     fn saved(dir: &TempDir) -> Contents {
-        board::open(dir.path()).unwrap()
+        board::open(dir.path(), &[]).unwrap()
     }
 
     fn text(dir: &TempDir) -> String {

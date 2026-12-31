@@ -162,7 +162,7 @@ pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), Share
     if shown {
         return Ok(());
     }
-    let reading = cx.update(|cx| read_patiently(folder.clone(), cx));
+    let reading = cx.update(|cx| read_patiently(folder.clone(), Vec::new(), cx));
     let shown = folder.display();
     let contents = reading.await.map_err(|error| {
         if is_missing(&error) {

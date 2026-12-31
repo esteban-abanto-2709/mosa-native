@@ -566,11 +566,7 @@ pub fn draw_board(
     cx: &App,
 ) -> Stateful<Div> {
     let colors = palette(cx);
-    let count = count_label(&board::Board {
-        boards: about.boards,
-        cards: about.cards,
-        ..Default::default()
-    });
+    let count = count_label(about.boards, about.cards, 0);
     let name = about.path.last().map_or(HOME, String::as_str);
     let square = (!about.path.is_empty()).then(|| {
         let look = crumb_of(root, about, 1.0);
@@ -634,6 +630,7 @@ pub fn draw_hit(
     let icon = match hit.kind {
         Kind::Note => "icons/sticky-note.svg",
         Kind::Board => "icons/layout-dashboard.svg",
+        Kind::Shortcut => "icons/square-arrow-out-up-right.svg",
         Kind::Image => "icons/image.svg",
         Kind::Link => "icons/link-2.svg",
         Kind::File => "icons/file.svg",

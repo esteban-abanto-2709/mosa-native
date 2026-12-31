@@ -2,8 +2,9 @@ use std::fs;
 use std::path::Path;
 
 use board::{
-    Card, Content, Place, Shift, Style, change_note, create_heading, create_swatch, create_table,
-    create_todo, read, read_trash, shift, trash,
+    Card, Content, End, Error, Place, Shift, Style, change_note, create_document, create_heading,
+    create_swatch, create_table, create_todo, open as open_board, read, read_trash, rename_board,
+    shift, trash,
 };
 use tempfile::TempDir;
 
@@ -53,7 +54,7 @@ fn colors_and_styles_are_read() {
     let looks: Vec<_> = looks.iter().map(|card| (card.color, card.style)).collect();
     let expected = [
         (Some(0xffe08a), None),
-        (None, Some(Style::Unknown)),
+        (None, Some(Style::Document)),
         (None, Some(Style::Unknown)),
         (None, Some(Style::Swatch)),
     ];
@@ -83,7 +84,7 @@ fn a_color_changes_nothing_else_and_is_undone() {
     fs::write(dir.path().join("board.json"), &written).unwrap();
     shift(dir.path(), &[back]).unwrap();
     assert_eq!(card(dir.path(), "b.md").color, None);
-    assert_eq!(card(dir.path(), "b.md").style, Some(Style::Unknown));
+    assert_eq!(card(dir.path(), "b.md").style, Some(Style::Document));
     assert!(layout().contains(r##""color": "red""##));
 }
 
@@ -137,7 +138,37 @@ fn headings_and_swatches_are_created_and_keep_their_look_in_the_trash() {
 
     trash(dir.path(), &[], "Color.md", &[]).unwrap();
     assert_eq!(
-        read_trash(dir.path()).unwrap()[0].style,
+        read_trash(dir.path()).unwrap()[0].card.style,
         Some(Style::Swatch)
     );
+}
+
+#[test]
+fn a_document_is_created_and_renamed_with_everything_that_points_to_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    for name in ["Document.md", "Document 2.md"] {
+        let card = create_document(root, 1, 2).unwrap();
+        assert_eq!((&*card.name, card.style), (name, Some(Style::Document)));
+        assert_eq!(card.content, Content::Note(String::new()));
+        assert_eq!(read(root).unwrap().last(), Some(&card));
+    }
+    fs::create_dir(root.join("Scenes")).unwrap();
+    fs::write(root.join("Scenes/Copy.synced"), "Note=Document.md\n").unwrap();
+    let layout = r#"{"cards":[{"name":"Document.md","x":1,"y":2,"style":"document"}],
+        "columns":[{"id":"c","title":"C","x":9,"y":9,"cards":["Document.md"]}],
+        "lines":[{"id":"l","from":"Document.md","to":"Scenes","arrow":"end"}]}"#;
+    fs::write(root.join("board.json"), layout).unwrap();
+
+    let taken = rename_board(root, &[], "Document.md", "Document 2.md");
+    assert!(matches!(taken, Err(Error::Taken)), "{taken:?}");
+    let renamed = rename_board(root, &[], "Document.md", "The storm.md").unwrap();
+    assert_eq!(renamed.name, "The storm.md");
+    let contents = open_board(root, &[]).unwrap();
+    assert_eq!(card(root, "The storm.md").style, Some(Style::Document));
+    assert_eq!(contents.columns[0].cards, ["The storm.md"]);
+    assert_eq!(contents.lines[0].from, End::Card("The storm.md".into()));
+    let copy = &open_board(root, &["Scenes".into()]).unwrap().cards[0];
+    assert_eq!(copy.style, Some(Style::Document));
+    assert!(matches!(&copy.content, Content::Synced(Some(it)) if it.name == "The storm.md"));
 }

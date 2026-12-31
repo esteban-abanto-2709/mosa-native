@@ -46,8 +46,8 @@ fn beside(corner: Area, comment: Option<&String>) -> Area {
 
 impl Placed {
     pub(super) fn bubble_area(&self) -> Area {
-        if self.look.is_some() && self.slot.is_none() {
-            return bubble(BOARD_WIDTH / 2.0 - 36.0 - OUT, 4.0 - OUT);
+        if let Some(tile) = self.tile().filter(|_| self.slot.is_none()) {
+            return bubble((BOARD_WIDTH - tile) / 2.0 - OUT, 4.0 - OUT);
         }
         let above = if self.is_heading() { OVER_HEADING } else { OUT };
         bubble(-OUT, -above)
@@ -145,6 +145,9 @@ impl Canvas {
     }
 
     pub fn render_over_bubble(&self, cx: &Context<Self>) -> Option<Deferred> {
+        if self.showing_copies.is_some() {
+            return self.render_copy_list(cx);
+        }
         let commenting = self.commenting.as_ref().filter(|it| it.is_at_bubble);
         let (bubble, height, content) = match commenting {
             Some(commenting) => {

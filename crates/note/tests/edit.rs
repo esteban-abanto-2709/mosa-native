@@ -313,6 +313,53 @@ fn lists_change_kind_and_level() {
 }
 
 #[test]
+fn nested_lists_keep_their_indentation() {
+    const SPACES: &str = "- a\n    - b\n    - c\n        - d";
+    const TABS: &str = "- a\n\t- b\n\t- c\n\t\t- d";
+    const QUOTE: &str = "> - a\n>     - b\n>     - c\n>         - d";
+    let split = |source: &str| typed(source, 1, 1, "\nx");
+    assert_eq!(split(SPACES), "- a\n    - b\n    - x\n    - c\n        - d");
+    assert_eq!(split(TABS), "- a\n\t- b\n\t- x\n\t- c\n\t\t- d");
+    assert_eq!(
+        split(QUOTE),
+        "> - a\n>     - b\n>     - x\n>     - c\n>         - d"
+    );
+    assert_eq!(typed("1. a\n\t1. b", 1, 1, "\nx"), "1. a\n\t1. b\n\t2. x");
+    assert_eq!(
+        typed("- a\n\t- [x] b", 1, 1, "\nx"),
+        "- a\n\t- [x] b\n\t- [ ] x"
+    );
+    assert_eq!(typed("- a\n\t- b", 1, 1, "\n\nx"), "- a\n\t- b\n- x");
+    assert_eq!(typed(TABS, 1, 1, "!"), TABS.replace('b', "b!"));
+
+    let indent = |source: &str, strip| after(source, (strip, 0), |edit| assert!(edit.indent()));
+    let outdent = |source: &str, strip| after(source, (strip, 0), |edit| assert!(edit.outdent()));
+    assert_eq!(indent(SPACES, 2), "- a\n    - b\n      - c\n          - d");
+    assert_eq!(indent(TABS, 2), "- a\n\t- b\n\t  - c\n\t\t  - d");
+    assert_eq!(outdent(&indent(TABS, 2), 2), TABS);
+    assert_eq!(outdent(TABS, 2), "- a\n\t- b\n- c\n\t- d");
+    assert_eq!(outdent(SPACES, 2), "- a\n    - b\n- c\n    - d");
+    assert_eq!(outdent(QUOTE, 2), "> - a\n>     - b\n> - c\n>     - d");
+
+    let number = |source: &str| after(source, (2, 0), |edit| edit.toggle_list(List::Number));
+    assert_eq!(number(TABS), "- a\n\t- b\n\t1. c\n\t\t - d");
+    assert_eq!(number(SPACES), "- a\n    - b\n    1. c\n         - d");
+
+    let soft = |source: &str| {
+        after(source, (1, 1), |edit| {
+            edit.soft_break();
+            edit.insert("x");
+        })
+    };
+    assert_eq!(soft("- a\n    - b"), "- a\n    - b\n      x");
+    assert_eq!(soft("- a\n\t- b"), "- a\n\t- b\n\t  x");
+    assert_eq!(
+        after("- a\n\t- b", (1, 1), |edit| edit.insert("\n1\n\n2\n")),
+        "- a\n\t- b1\n\n\t  2"
+    );
+}
+
+#[test]
 fn blocks_change() {
     let set = |block| move |edit: &mut Edit| edit.set_block(block);
     assert_eq!(after("a\nb", (0, 0), set(Block::Heading(1))), "# a\nb");
@@ -542,11 +589,12 @@ fn any_mix_of_formats_reads_back_the_same() {
 fn random_editing_never_breaks() {
     let words = [
         "a", " ", "*", "**", "`", "|", "- ", "# ", "[", "](u)", "ñ", "🎉", "_", "~~", "<", "1. ",
-        "> ", "---", "x\ny", "- a\n- b", "```\nq",
+        "> ", "---", "x\ny", "- a\n- b", "```\nq", "\t- ",
     ];
+    let source = format!("{MESSY}\n- a\n\t- [ ] b\n\t\t1. c\n    * d\n\n>\t- e\n>     - f\n");
     for seed in 1..150 {
         let mut dice = Dice(seed * 7919);
-        let mut edit = Edit::new(MESSY.into());
+        let mut edit = Edit::new(source.clone());
         for _ in 0..60 {
             let mut place = || {
                 let strip = dice.roll(edit.document().strips().len());

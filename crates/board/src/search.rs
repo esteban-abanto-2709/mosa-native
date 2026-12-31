@@ -13,6 +13,9 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::column::Names;
 use crate::image::read_text;
+use crate::references::read_shortcut;
+use crate::shortcut::is_shortcut;
+use crate::synced::is_synced;
 use crate::tags::{read_tags, tag_key};
 use crate::{
     Cover, Layout, Link, entry_name, is_card, is_image, is_link, normalized, read_color,
@@ -41,6 +44,7 @@ pub enum Place {
 pub enum Kind {
     Note,
     Board,
+    Shortcut,
     Image,
     Link,
     File,
@@ -155,6 +159,9 @@ impl Texts {
             let mut dir = root.to_path_buf();
             dir.extend(&about.path);
             for entry in entries {
+                if entry.is_copy() {
+                    continue;
+                }
                 if let (Kind::Note | Kind::Link, Place::Card(name)) = (entry.kind, &entry.place) {
                     files.push((dir.join(name), entry));
                 }
@@ -207,6 +214,8 @@ impl Texts {
                     };
                     inside.push((path.clone(), board));
                 }
+            } else if is_shortcut(&name) {
+                about.boards += 1;
             } else {
                 about.cards += 1;
             }
@@ -233,6 +242,15 @@ impl Texts {
         for (dir, about) in inside {
             self.read_board(&dir, about);
         }
+    }
+
+    pub(crate) fn synced(&self) -> impl Iterator<Item = (&About, &str)> {
+        self.boards.iter().flat_map(|(about, entries)| {
+            entries.iter().filter_map(move |entry| match &entry.place {
+                Place::Card(name) if is_synced(name) => Some((about, name.as_str())),
+                _ => None,
+            })
+        })
     }
 
     pub fn board(&self, path: &[String]) -> Option<&About> {
@@ -284,7 +302,7 @@ impl Texts {
         let wanted = fold(typed.trim()).0;
         let in_body = fold(&plain(typed)).0;
         self.groups(|entries| {
-            let hits = entries.iter();
+            let hits = entries.iter().filter(|entry| !entry.is_copy());
             hits.filter_map(|entry| entry.find(&wanted, &in_body))
                 .collect()
         })
@@ -292,6 +310,10 @@ impl Texts {
 }
 
 impl Entry {
+    fn is_copy(&self) -> bool {
+        matches!(&self.place, Place::Card(name) if is_synced(name))
+    }
+
     fn label(&self, wanted: &str) -> Marked {
         if self.label.shown.is_empty() {
             return Marked {
@@ -373,24 +395,32 @@ pub fn is_long_enough(typed: &str) -> bool {
 fn read_card(path: &Path, name: &str, card: Option<&Value>) -> Entry {
     let kind = if path.is_dir() {
         Kind::Board
+    } else if is_shortcut(name) {
+        Kind::Shortcut
     } else if is_image(name) {
         Kind::Image
     } else if is_link(name) {
         Kind::Link
-    } else if name.to_lowercase().ends_with(".md") {
+    } else if name.to_lowercase().ends_with(".md") || is_synced(name) {
         Kind::Note
     } else {
         Kind::File
     };
     let stem = Path::new(name).file_stem().filter(|_| kind != Kind::Board);
-    let label = stem.map_or(name.into(), |stem| stem.to_string_lossy());
+    let original = (kind == Kind::Shortcut)
+        .then(|| read_shortcut(path).ok()?.pop())
+        .flatten();
+    let label = original.unwrap_or_else(|| {
+        stem.map_or(name.into(), |stem| stem.to_string_lossy())
+            .into_owned()
+    });
     let title = card
         .and_then(|card| read_text(card, "title"))
         .filter(|_| kind == Kind::Image);
     Entry {
         place: Place::Card(name.into()),
         kind,
-        label: Text::new(label.into()),
+        label: Text::new(label),
         body: title.map(|title| Text::new(one_line(&title))),
         tags: card
             .filter(|_| takes_tags(name))

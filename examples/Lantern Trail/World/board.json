@@ -1,0 +1,202 @@
+{
+  "cards": [
+    {
+      "name": "Trail.md",
+      "x": 0,
+      "y": 0,
+      "w": 560,
+      "style": "heading"
+    },
+    {
+      "name": "Whispering forest.jpg",
+      "crop": {
+        "x": 0,
+        "y": 0.11,
+        "w": 1,
+        "h": 0.8333
+      }
+    },
+    {
+      "name": "Mirror falls.jpg",
+      "crop": {
+        "x": 0,
+        "y": 0.06,
+        "w": 1,
+        "h": 0.8807
+      }
+    },
+    {
+      "name": "Crooked house.jpg",
+      "crop": {
+        "x": 0.0593,
+        "y": 0,
+        "w": 0.8815,
+        "h": 1
+      }
+    },
+    {
+      "name": "The dragon's hoard.jpg",
+      "crop": {
+        "x": 0,
+        "y": 0.02,
+        "w": 1,
+        "h": 0.9521
+      }
+    }
+  ],
+  "columns": [
+    {
+      "id": "level-1",
+      "title": "1. Whispering forest",
+      "x": 0,
+      "y": 70,
+      "w": 350,
+      "cards": [
+        "Whispering forest.jpg",
+        "Whispering forest note.md"
+      ]
+    },
+    {
+      "id": "level-2",
+      "title": "2. Mirror falls",
+      "x": 470,
+      "y": 70,
+      "w": 350,
+      "cards": [
+        "Mirror falls.jpg",
+        "Mirror falls note.md"
+      ]
+    },
+    {
+      "id": "level-3",
+      "title": "3. Sleeping market",
+      "x": 940,
+      "y": 70,
+      "w": 350,
+      "cards": [
+        "Sleeping market.jpg",
+        "Sleeping market note.md"
+      ]
+    },
+    {
+      "id": "level-4",
+      "title": "4. Crooked house",
+      "x": 940,
+      "y": 520,
+      "w": 350,
+      "cards": [
+        "Crooked house.jpg",
+        "Crooked house note.md"
+      ]
+    },
+    {
+      "id": "level-5",
+      "title": "5. The dragon's hoard",
+      "x": 470,
+      "y": 520,
+      "w": 350,
+      "cards": [
+        "The dragon's hoard.jpg",
+        "The dragon's hoard note.md"
+      ]
+    },
+    {
+      "id": "level-6",
+      "title": "6. The last step",
+      "x": 0,
+      "y": 520,
+      "w": 350,
+      "cards": [
+        "The last step.jpg",
+        "The last step note.md"
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "id": "step-1",
+      "from": {
+        "column": "level-1",
+        "x": 1,
+        "y": 0.4
+      },
+      "to": {
+        "column": "level-2",
+        "x": 0,
+        "y": 0.4
+      },
+      "arrow": "end",
+      "label": "glide",
+      "color": "#F6A32B",
+      "weight": "thick"
+    },
+    {
+      "id": "step-2",
+      "from": {
+        "column": "level-2",
+        "x": 1,
+        "y": 0.4
+      },
+      "to": {
+        "column": "level-3",
+        "x": 0,
+        "y": 0.4
+      },
+      "arrow": "end",
+      "label": "follow",
+      "color": "#F6A32B",
+      "weight": "thick"
+    },
+    {
+      "id": "step-3",
+      "from": {
+        "column": "level-3",
+        "x": 0.5,
+        "y": 1
+      },
+      "to": {
+        "column": "level-4",
+        "x": 0.5,
+        "y": 0
+      },
+      "arrow": "end",
+      "label": "nightfall",
+      "color": "#F6A32B",
+      "weight": "thick"
+    },
+    {
+      "id": "step-4",
+      "from": {
+        "column": "level-4",
+        "x": 0,
+        "y": 0.4
+      },
+      "to": {
+        "column": "level-5",
+        "x": 1,
+        "y": 0.4
+      },
+      "arrow": "end",
+      "label": "a key",
+      "color": "#F6A32B",
+      "weight": "thick"
+    },
+    {
+      "id": "step-5",
+      "from": {
+        "column": "level-5",
+        "x": 0,
+        "y": 0.4
+      },
+      "to": {
+        "column": "level-6",
+        "x": 1,
+        "y": 0.4
+      },
+      "arrow": "end",
+      "label": "run!",
+      "color": "#E05545",
+      "weight": "thick"
+    }
+  ]
+}

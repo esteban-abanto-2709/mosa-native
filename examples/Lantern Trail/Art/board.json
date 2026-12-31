@@ -1,0 +1,46 @@
+{
+  "cards": [
+    {
+      "name": "Look.md",
+      "x": 0,
+      "y": 0,
+      "w": 500,
+      "style": "heading"
+    },
+    {
+      "name": "House plan.jpg",
+      "x": 0,
+      "y": 60,
+      "w": 700,
+      "title": "The house: floors and rooms"
+    },
+    {
+      "name": "Thumbnails.jpg",
+      "x": 740,
+      "y": 60,
+      "w": 560,
+      "title": "Nine ideas for the opening shot"
+    },
+    {
+      "name": "Shapes.md",
+      "x": 740,
+      "y": 440,
+      "w": 270,
+      "color": "#F6A32B"
+    },
+    {
+      "name": "House.md",
+      "x": 1030,
+      "y": 440,
+      "w": 270
+    },
+    {
+      "name": "Test.md",
+      "x": 740,
+      "y": 570,
+      "w": 560
+    }
+  ],
+  "columns": [],
+  "lines": []
+}

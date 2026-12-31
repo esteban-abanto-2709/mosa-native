@@ -4,6 +4,7 @@ use serde_json::Value;
 pub enum Style {
     Heading,
     Swatch,
+    Document,
     Unknown,
 }
 
@@ -13,6 +14,7 @@ impl Style {
         Some(match style.as_str() {
             Some("heading") => Style::Heading,
             Some("swatch") => Style::Swatch,
+            Some("document") => Style::Document,
             _ => Style::Unknown,
         })
     }
@@ -21,6 +23,7 @@ impl Style {
         match self {
             Style::Heading => "heading",
             Style::Swatch => "swatch",
+            Style::Document => "document",
             Style::Unknown => "",
         }
     }

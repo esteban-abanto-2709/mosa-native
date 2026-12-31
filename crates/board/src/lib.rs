@@ -1,16 +1,20 @@
 mod column;
+mod convert;
 mod cover;
 mod create;
 mod edit;
 mod file;
 mod image;
+mod layers;
 mod line;
 mod link;
 mod references;
 pub mod search;
+mod shortcut;
 mod style;
 mod synced;
 mod tags;
+mod transfer;
 mod trash;
 
 use std::collections::{HashMap, HashSet};
@@ -32,27 +36,35 @@ use image::read_text;
 
 use column::Names;
 pub use column::{Column, ColumnChange};
+pub use convert::{Converted, Reverted, convert_column, revert_column};
 pub use cover::{Cover, CoverFile, change_cover, is_cover, load_cover, read_cover};
 pub use create::{
-    Renamed, TABLE, TODO, clean_name, copy_file, create_board, create_heading, create_link,
-    create_note, create_swatch, create_table, create_todo, keep_my_version, rename_board,
-    save_image,
+    Renamed, TABLE, TODO, clean_name, copy_file, create_board, create_document, create_heading,
+    create_link, create_note, create_shortcut, create_swatch, create_synced, create_table,
+    create_todo, keep_my_version, name_board, rename_and_shift, rename_board, save_image,
 };
 pub use edit::{Crop, Edit};
 pub use file::{File, is_audio};
 pub use image::{Image, Stamp, is_image, read as read_image};
+pub use layers::{Layers, Restack, restack};
 pub use line::{Arrow, Bend, End, Line, LineChange, Weight};
 pub use link::{Link, fill_link, is_link, web_address};
 pub use references::{board_link, linked_board};
+use shortcut::is_shortcut;
+pub use shortcut::{Original, Shortcut};
 use style::read_color;
 pub use style::{Style, parse_color, write_color};
+pub use synced::{Copies, Source, change_board, list_copies};
 pub use tags::{
     RemovedTag, TAGS_FILE, Tag, Tags, clean_tag, find_tag, list_tags, next_tag_color, recolor_tag,
     remove_tag, rename_tag, restore_tag, tag_key,
 };
 use tags::{read_tags, write_tags};
+pub use transfer::{Carried, CarriedCard, Copied, Parcel, carry_back, carry_cards, copy_cards};
+use trash::board_dir;
 pub use trash::{
-    Removed, Restored, Trashed, delete_forever, empty_trash, read_trash, restore, trash, undo_trash,
+    Dropped, Removed, Restored, Returned, Trashed, delete_forever, empty_trash, read_trash,
+    restore, restore_at, trash, undo_restore_at, undo_trash,
 };
 
 const LAYOUT_FILE: &str = "board.json";
@@ -77,6 +89,8 @@ pub struct Card {
 pub enum Content {
     Note(String),
     Board(Board),
+    Shortcut(Shortcut),
+    Synced(Option<Source>),
     Image(Image),
     Link(Link),
     File(File),
@@ -156,6 +170,20 @@ impl Place {
             comment: card.comment.clone(),
             is_locked: card.is_locked,
         }
+    }
+
+    pub fn wear(&mut self, other: &Self) {
+        self.width = other.width;
+        self.height = other.height;
+        self.color = other.color;
+        self.style = other.style;
+        self.tags.clone_from(&other.tags);
+    }
+
+    pub fn wears(&self, other: &Self) -> bool {
+        let mut dressed = self.clone();
+        dressed.wear(other);
+        dressed == *self
     }
 
     fn numbers(&self) -> [(&'static str, Option<f64>); 4] {
@@ -239,9 +267,12 @@ pub enum Error {
     Moved(String),
     LineMoved,
     ColumnMoved,
+    Restacked,
     NotText,
     BadName,
     Taken,
+    Gone(String),
+    InsideItself,
     NotCover,
 }
 
@@ -269,12 +300,17 @@ impl fmt::Display for Error {
             Error::ColumnMoved => {
                 write!(f, "the column was changed or deleted by another program")
             }
+            Error::Restacked => {
+                write!(f, "the order of the cards was changed by another program")
+            }
             Error::NotText => write!(f, "the file is not UTF-8 text"),
             Error::BadName => write!(
                 f,
                 "a name can't be empty, start or end with a dot, or have \\ / : * ? \" < > |"
             ),
             Error::Taken => write!(f, "something with that name already exists"),
+            Error::Gone(name) => write!(f, "{name} is no longer in its board"),
+            Error::InsideItself => write!(f, "a board can't go inside itself"),
             Error::NotCover => write!(
                 f,
                 "it is not a PNG, JPG, GIF or WebP image that can be read"
@@ -308,10 +344,11 @@ impl From<Vec<Card>> for Contents {
 }
 
 pub fn read(dir: &Path) -> Result<Vec<Card>, Error> {
-    open(dir).map(|contents| contents.cards)
+    open(dir, &[]).map(|contents| contents.cards)
 }
 
-pub fn open(dir: &Path) -> Result<Contents, Error> {
+pub fn open(root: &Path, path: &[String]) -> Result<Contents, Error> {
+    let dir = &board_dir(root, path);
     let layout = Layout::read(dir)?;
     let mut order = HashMap::new();
     for (index, entry) in layout.cards().iter().enumerate() {
@@ -331,22 +368,7 @@ pub fn open(dir: &Path) -> Result<Contents, Error> {
             Some((index, entry)) => (*index, Some(*entry)),
             None => (usize::MAX, None),
         };
-        let number = |key| entry.and_then(|entry| entry.get(key)?.as_f64());
-        let card = Card {
-            content: read_content(&file.path(), &name, entry),
-            position: number("x").zip(number("y")),
-            width: number("w").filter(|w| *w > 0.0),
-            height: number("h").filter(|h| *h > 0.0),
-            color: entry.and_then(read_color),
-            style: entry.and_then(Style::read),
-            tags: entry
-                .filter(|_| takes_tags(&name))
-                .map_or_else(Vec::new, read_tags),
-            comment: entry.and_then(|entry| read_text(entry, "comment")),
-            is_locked: entry.is_some_and(|entry| is_on(entry, "locked")),
-            name,
-        };
-        found.push((index, card));
+        found.push((index, Card::read(root, &file.path(), name, entry)));
     }
     found.sort_by(|(a, left), (b, right)| a.cmp(b).then_with(|| left.name.cmp(&right.name)));
     let cards: Vec<_> = found.into_iter().map(|(_, card)| card).collect();
@@ -383,15 +405,7 @@ pub fn change(
         return Ok(());
     }
     let mut layout = Layout::read(dir)?;
-    for shift in shifts {
-        layout.shift(dir, shift)?;
-    }
-    if !columns.is_empty() {
-        layout.change_columns(&card_names(dir)?, columns)?;
-    }
-    for line in lines {
-        layout.change_line(dir, line)?;
-    }
+    layout.change(dir, shifts, columns, lines)?;
     layout.write(dir)
 }
 
@@ -448,7 +462,7 @@ fn is_card(name: &str) -> bool {
 }
 
 pub fn takes_tags(name: &str) -> bool {
-    !name.to_lowercase().ends_with(synced::EXTENSION)
+    !synced::is_synced(name)
 }
 
 fn card_names(dir: &Path) -> io::Result<Names> {
@@ -465,11 +479,39 @@ fn card_names(dir: &Path) -> io::Result<Names> {
 fn count_inside(dir: &Path) -> (usize, usize) {
     let files = fs::read_dir(dir).into_iter().flatten().flatten();
     let shown = files.filter(|file| is_card(&file.file_name().to_string_lossy()));
-    let (boards, cards): (Vec<_>, Vec<_>) = shown.partition(|file| file.path().is_dir());
+    let is_board = |file: &fs::DirEntry| {
+        file.path().is_dir() || is_shortcut(&file.file_name().to_string_lossy())
+    };
+    let (boards, cards): (Vec<_>, Vec<_>) = shown.partition(is_board);
     (boards.len(), cards.len())
 }
 
-fn read_content(path: &Path, name: &str, entry: Option<&Value>) -> Content {
+impl Card {
+    pub(crate) fn read(root: &Path, path: &Path, name: String, entry: Option<&Value>) -> Self {
+        let number = |key| entry.and_then(|entry| entry.get(key)?.as_f64());
+        let card = Self {
+            content: read_content(root, path, &name, entry),
+            position: number("x").zip(number("y")),
+            width: number("w").filter(|w| *w > 0.0),
+            height: number("h").filter(|h| *h > 0.0),
+            color: entry.and_then(read_color),
+            style: entry.and_then(Style::read),
+            tags: entry
+                .filter(|_| takes_tags(&name))
+                .map_or_else(Vec::new, read_tags),
+            comment: entry.and_then(|entry| read_text(entry, "comment")),
+            is_locked: entry.is_some_and(|entry| is_on(entry, "locked")),
+            name,
+        };
+        if synced::is_synced(&card.name) && path.is_file() {
+            synced::dress(root, path, card)
+        } else {
+            card
+        }
+    }
+}
+
+fn read_content(root: &Path, path: &Path, name: &str, entry: Option<&Value>) -> Content {
     let text = |key| entry.and_then(|entry| entry.get(key)?.as_str());
     if path.is_dir() {
         let (boards, cards) = count_inside(path);
@@ -495,6 +537,9 @@ fn read_content(path: &Path, name: &str, entry: Option<&Value>) -> Content {
         let title = entry.and_then(|entry| read_text(entry, "title"));
         return image::read(path, title, edit.unwrap_or_default())
             .map_or_else(file, Content::Image);
+    }
+    if is_shortcut(name) {
+        return Content::Shortcut(Shortcut::read(root, path));
     }
     if is_link(name) {
         let text = fs::read(path).unwrap_or_default();
@@ -576,6 +621,25 @@ impl Layout {
             root,
             ends_with_newline: bytes.ends_with(b"\n"),
         })
+    }
+
+    fn change(
+        &mut self,
+        dir: &Path,
+        shifts: &[Shift],
+        columns: &[ColumnChange],
+        lines: &[LineChange],
+    ) -> Result<(), Error> {
+        for shift in shifts {
+            self.shift(dir, shift)?;
+        }
+        if !columns.is_empty() {
+            self.change_columns(&card_names(dir)?, columns)?;
+        }
+        for line in lines {
+            self.change_line(dir, line)?;
+        }
+        Ok(())
     }
 
     fn cards(&self) -> &[Value] {

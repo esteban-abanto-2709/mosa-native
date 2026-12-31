@@ -7,10 +7,9 @@ Mosa Native rewrites this file: do not edit it. The user's own rules go in `.cla
 
 ## If `mosa.md` is next to this file
 
-It belongs to Mosa, another app that opens the same folders and can show more than this one:
-documents. Its rules about files are valid too. When both files
-are here, create only what both apps show, which is what this file describes, and use the rest
-only if the user asks for it. Take pictures of the board as explained here.
+It belongs to Mosa, another app that opens the same folders. Its rules about files are valid too.
+When both files are here, create only what this file describes, and use the rest only if the user
+asks for it. Take pictures of the board as explained here.
 
 ## How to work with the user
 
@@ -23,7 +22,8 @@ The user thinks out loud. Turn it into cards on a board, not into a long answer 
 - **Respect what is there.** Read the board first and add in free space. Do not move, rewrite or
   delete existing cards unless they ask.
 - **Write the cards in the user's language**, with their words and names.
-- **One idea per note**, 40 words at most. A topic with a life of its own, or a board with more
+- **One idea per note**, 40 words at most. A long text to read and write in order, such as a scene,
+  a dialogue or a chapter, is a document. A topic with a life of its own, or a board with more
   than about 25 cards, asks for a board inside.
 - **Say little in the chat:** which board, what you added, and the next question.
 
@@ -32,6 +32,9 @@ The user thinks out loud. Turn it into cards on a board, not into a long answer 
 - **Board:** a folder. Its name is the name of the board. This folder is the first board, "Home".
 - **Note:** a `.md` file. The name of the file is not shown on the card, so the text must make
   sense without it.
+- **Document:** a `.md` file with a long text, marked with `"style": "document"` in `board.json`.
+  Its card shows only the name of the file and how many words it has, and a double click opens it in a
+  large sheet. The name of the file is its title: choose it well, and do not repeat it as a heading.
 - **Image:** a `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg` or `.gif` file. To add one, copy it into the
   folder of the board and leave the original where it was. If the name is taken, use `photo 2.png`.
 - **Link:** a `.link` file, a text with the address in a line: `URL=https://example.com/page`. Only
@@ -57,12 +60,43 @@ separates paragraphs. Other Markdown and HTML show as plain text with their symb
 **Links to a board or note** are Markdown links with a path relative to the folder of the note, with
 spaces and symbols encoded: `[The crew](../Characters/The%20crew)`.
 
-Two kinds of files made by Mosa point to something else by its path from the project folder. Here
-they are drawn as a file:
+**Shortcuts to a board** show a board that already exists on another board too, such as a character in
+the scene where they appear. Use one instead of copying the folder or making a board like it. It looks
+like the board, with an arrow, and a double click opens the original.
 
-- `.shortcut`: another way into a board, with a line `Board=Characters/Villains`.
-- `.synced`: a copy of a note that shares its text, with a line `Note=Characters/Ana.md`. To change
-  the text, edit the note it names.
+- It is a file on the board where it is seen, such as `Scenes/Villains.shortcut`, with one line: the
+  path of the original from the project folder, with the exact names.
+
+  ```
+  Board=Characters/Villains
+  ```
+
+- It goes in `board.json` like any card, by its full name: `"name": "Villains.shortcut"`.
+- The path leads to a real board, never to another `.shortcut` or to Home. If that folder does not
+  exist, the card says "Board not found".
+- Its name, icon, color, cover and cards are those of the original: change them there. Deleting the
+  shortcut does not delete the board.
+
+**Synced copies of a note** show the same note in more than one place, such as a rule that several
+boards need to have in view. Use one when the text must stay the same everywhere. If each place will
+tell it in its own way, write another note. To lead to a whole board, use a shortcut.
+
+- It is a file on the board where it is seen, such as `Scenes/Ana.synced`, with one line: the path of
+  the note from the project folder, with the exact names.
+
+  ```
+  Note=Characters/Ana.md
+  ```
+
+- It goes in `board.json` like any card, by its full name and with its own `x` and `y`:
+  `"name": "Ana.synced"`.
+- The path leads to a `.md` file, never to another `.synced`. If that note does not exist, the card
+  says "Note not found".
+- The text exists only once, in the note it names. To change it, edit that `.md`: every copy shows it.
+- `color`, `style`, `tags`, `w` and `h` are also those of the note: write them in the entry of the
+  note, in its own board. In the entry of the copy they do nothing.
+- Its position, `comment` and `locked` are its own.
+- Links in the text start from the folder of the note, not from the one of the copy.
 
 ## `board.json`
 
@@ -105,9 +139,11 @@ Each folder has its own, with the position of **its** cards:
   line. See "Comments" below.
 - `locked: true`: the user locked the card, of any kind. Do not move it or change its size. Its text and
   its look can still change. Never write or remove it, unless the user asks.
-- `style`, only for notes: `heading` or `swatch`. A `heading` is large text with no card behind it,
+- `style`, only for notes: `document`, `heading` or `swatch`. A `document` is a long text that opens in
+  its own sheet: use it when the text matters more than seeing it on the board. Its `color` paints
+  the icon, and it does not use `w` or `h`. Taking the style out makes it a normal note. A `heading` is large text with no card behind it,
   to name an area of the board. A `swatch` is a sample of a color: its `.md` file has only the hex
-  code, such as `#A9CDF0`. Neither uses `color` or `h`. Any other style shows as a normal note.
+  code, such as `#A9CDF0`. These two do not use `color` or `h`. Any other style shows as a normal note.
 - `icon`, only for boards: a name from Phosphor Icons (`sword`, `crown`, `map-trifold`, `book-open`)
   or up to four capital letters or digits: `text:REC`. Give every new board an icon and a color.
   A name that does not exist shows the default icon.
@@ -130,6 +166,7 @@ about the same thing: they line up on their own and never overlap.
   icon, and its own `x`, `y`, `w` and `h` are not used while it is there.
 - `collapsed: true`: shows only the title and how many cards it has.
 - `above`: the name of the card that the column is drawn over. Without it, it is below everything.
+  If two columns are over the same card, the last one in `columns` is on top.
 - `color`: paints the frame, not its cards. `tags` and `comment` are also its own, and not of its cards.
 - `locked: true`: the user locked it. Do not move it.
 
@@ -195,13 +232,13 @@ Work out the sizes before you write the positions:
   and between paragraphs, headings, lists and other blocks 8 more, which already counts the blank
   line. Between the items of a list, 10 more. With a width of 300 a line fits about 36 letters, and
   a longer one takes two or more: `ceil(letters / 36)`. For other widths, `(w - 24) / 7.5` letters.
-  Each level of a list takes 27 of width.
+  Each level of a list takes 27 of width. A synced copy has the size of its note.
 - **Inside a note:** a row of a table is 16 plus 20 for each line of its tallest cell, and the
   columns share the width by the length of their text. A callout and a code block add 16. A divider is 1, with 16 above and
   below.
 - **Heading:** 8 of height plus 36 for each line. With a width of 400 a line fits about 26 letters.
 - **Swatch:** 144 × 144, always.
-- **Board:** 144 × 124, always.
+- **Board**, a shortcut to one, and a document: 144 × 124, always.
 - **Image:** `w × pixels high / pixels wide`, counting only the part that `crop` leaves and
   swapping both if `rotate` is 90 or 270. With a `title`, add 36 plus 20 for each line of
   `(w - 48) / 7.5` letters.
@@ -210,8 +247,8 @@ Work out the sizes before you write the positions:
 - **Audio:** `w` or 338 of width, 140 of height.
 - **Any other file:** `w` or 300 of width, 68 of height.
 - **Column:** 78 of height, plus the height of each card and 8 more for each one. Collapsed, 78; empty,
-  178. Inside, a note fits about 41 letters in a line with the default width, and a board is 92 of
-  height. A swatch and a heading keep their height.
+  178. Inside, a note fits about 41 letters in a line with the default width, and a board or a
+  document is 92 of height. A swatch and a heading keep their height.
 
 Then:
 
@@ -277,7 +314,7 @@ restore it from the app:
 }
 ```
 
-`type` is `note`, `board`, `image`, `link` or `file`. `path` is the list of folders from the project folder
+`type` is `note`, `board`, `shortcut`, `image`, `link` or `file`. `path` is the list of folders from the project folder
 to the board, `[]` for Home. `layout` is the entry it had in `cards`. If `lines` had lines to that
 card, move them to a `lines` list in this entry.
 

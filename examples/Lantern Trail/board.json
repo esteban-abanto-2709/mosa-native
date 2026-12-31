@@ -1,0 +1,151 @@
+{
+  "cards": [
+    {
+      "name": "Title.md",
+      "x": 0,
+      "y": 0,
+      "w": 300,
+      "style": "heading"
+    },
+    {
+      "name": "Pitch.md",
+      "x": 0,
+      "y": 56,
+      "w": 300
+    },
+    {
+      "name": "Characters",
+      "x": 0,
+      "y": 218,
+      "color": "#F4A9A0",
+      "icon": "users"
+    },
+    {
+      "name": "World",
+      "x": 156,
+      "y": 218,
+      "color": "#A9D8A0",
+      "icon": "map-trifold"
+    },
+    {
+      "name": "Art",
+      "x": 0,
+      "y": 362,
+      "color": "#F7D58B",
+      "icon": "palette"
+    },
+    {
+      "name": "The first night.md",
+      "x": 156,
+      "y": 362,
+      "style": "document",
+      "color": "#F6A32B"
+    },
+    {
+      "name": "Rule of light.md",
+      "x": 0,
+      "y": 510,
+      "w": 300,
+      "color": "#F6A32B"
+    },
+    {
+      "name": "Mood.md",
+      "x": 0,
+      "y": 627,
+      "w": 300
+    },
+    {
+      "name": "The last lantern.jpg",
+      "x": 332,
+      "y": 0,
+      "w": 752
+    },
+    {
+      "name": "Floating isle.jpg",
+      "x": 332,
+      "y": 319,
+      "w": 476
+    },
+    {
+      "name": "Carrot.jpg",
+      "x": 816,
+      "y": 319,
+      "w": 268,
+      "crop": {
+        "x": 0.22,
+        "y": 0,
+        "w": 0.5625,
+        "h": 1
+      }
+    },
+    {
+      "name": "Night.md",
+      "x": 332,
+      "y": 595,
+      "style": "swatch"
+    },
+    {
+      "name": "Fog.md",
+      "x": 484,
+      "y": 595,
+      "style": "swatch"
+    },
+    {
+      "name": "Lantern.md",
+      "x": 636,
+      "y": 595,
+      "style": "swatch"
+    },
+    {
+      "name": "Moss.md",
+      "x": 788,
+      "y": 595,
+      "style": "swatch"
+    },
+    {
+      "name": "Boots.md",
+      "x": 940,
+      "y": 595,
+      "style": "swatch"
+    },
+    {
+      "name": "What if.md",
+      "color": "#CDB8F0",
+      "tags": [
+        "To decide"
+      ],
+      "comment": "Then the day levels need another way to give hints."
+    },
+    {
+      "name": "First playable.md"
+    },
+    {
+      "name": "House at night.jpg",
+      "title": "Next level to draw",
+      "tags": [
+        "To review"
+      ]
+    },
+    {
+      "name": "Credits.md",
+      "x": 1116,
+      "y": 575,
+      "w": 300
+    }
+  ],
+  "columns": [
+    {
+      "id": "next",
+      "title": "This week",
+      "x": 1116,
+      "y": 0,
+      "w": 300,
+      "cards": [
+        "First playable.md",
+        "House at night.jpg",
+        "What if.md"
+      ]
+    }
+  ],
+  "lines": []
+}

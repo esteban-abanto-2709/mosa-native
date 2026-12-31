@@ -1,0 +1,129 @@
+{
+  "cards": [
+    {
+      "name": "Heroes.md",
+      "x": 0,
+      "y": 0,
+      "w": 400,
+      "style": "heading"
+    },
+    {
+      "name": "Coriander.jpg",
+      "crop": {
+        "x": 0,
+        "y": 0.02,
+        "w": 1,
+        "h": 0.7306
+      }
+    },
+    {
+      "name": "Shichimi.jpg",
+      "crop": {
+        "x": 0,
+        "y": 0.02,
+        "w": 1,
+        "h": 0.7176
+      }
+    },
+    {
+      "name": "Faces.jpg",
+      "x": 0,
+      "y": 622,
+      "w": 632,
+      "title": "Five faces to test in the first scene"
+    },
+    {
+      "name": "The rivals.jpg",
+      "x": 664,
+      "y": 622,
+      "w": 367,
+      "title": "The rivals: they want the lantern too"
+    },
+    {
+      "name": "Cat.md",
+      "x": 1056,
+      "y": 622,
+      "w": 244,
+      "color": "#F6A32B"
+    },
+    {
+      "name": "Faces note.md",
+      "x": 1056,
+      "y": 790,
+      "w": 244,
+      "tags": [
+        "To review"
+      ]
+    }
+  ],
+  "columns": [
+    {
+      "id": "pepper",
+      "title": "Pepper, the witch",
+      "x": 0,
+      "y": 60,
+      "w": 340,
+      "cards": [
+        "Pepper.jpg",
+        "Pepper profile.md"
+      ]
+    },
+    {
+      "id": "coriander",
+      "title": "Coriander, the inventor",
+      "x": 480,
+      "y": 60,
+      "w": 340,
+      "cards": [
+        "Coriander.jpg",
+        "Coriander profile.md"
+      ]
+    },
+    {
+      "id": "shichimi",
+      "title": "Shichimi, the quiet one",
+      "x": 960,
+      "y": 60,
+      "w": 340,
+      "cards": [
+        "Shichimi.jpg",
+        "Shichimi profile.md"
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "id": "friends",
+      "from": {
+        "column": "pepper",
+        "x": 1,
+        "y": 0.45
+      },
+      "to": {
+        "column": "coriander",
+        "x": 0,
+        "y": 0.45
+      },
+      "arrow": "both",
+      "label": "old friends",
+      "color": "#7FA650"
+    },
+    {
+      "id": "quarrel",
+      "from": {
+        "column": "coriander",
+        "x": 1,
+        "y": 0.45
+      },
+      "to": {
+        "column": "shichimi",
+        "x": 0,
+        "y": 0.45
+      },
+      "arrow": "end",
+      "label": "owes a favor",
+      "color": "#F6A32B",
+      "dashed": true
+    }
+  ]
+}
