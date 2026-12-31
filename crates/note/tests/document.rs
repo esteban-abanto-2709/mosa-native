@@ -160,3 +160,21 @@ fn escaped_symbols_keep_their_format() {
     assert!(strip.chars[..7].iter().all(|char| char.look.bold));
     assert!(!strip.chars[8].look.bold);
 }
+
+#[test]
+fn counts_the_words_that_are_read() {
+    for (source, words) in [
+        ("", 0),
+        ("\n\n---\n", 0),
+        ("# Scene 1\n\nA **dark** room.  \nRain", 6),
+        ("- [x] Buy milk\n- [ ] \n2. Call *her*", 4),
+        ("> [!NOTE]\n> Keep it\n\n> A quote", 4),
+        ("See [the board](../Story%20Board) & go", 5),
+        ("| Phase | Cost |\n| --- | :-: |\n| One | 8 |", 4),
+        ("```\nlet a\n```", 2),
+        ("A <mark style=\"background:#FFCE26\">big **dog**</mark>", 3),
+        ("2020 – 2021 well-known", 4),
+    ] {
+        assert_eq!(Document::new(source.into()).words(), words, "{source}");
+    }
+}

@@ -198,6 +198,11 @@ impl Document {
         &self.strips
     }
 
+    pub fn words(&self) -> usize {
+        let words = |strip: &Strip| strip.text().split_whitespace().count();
+        self.strips.iter().map(words).sum()
+    }
+
     pub fn table(&self, place: Place) -> &Table {
         &self.tables[place.table]
     }

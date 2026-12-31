@@ -70,6 +70,11 @@ pub fn create_heading(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     create_text(dir, "Heading", text, Some(HEADING_WIDTH), style, x, y)
 }
 
+pub fn create_document(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
+    let style = Some(Style::Document);
+    create_text(dir, "Document", String::new(), None, style, x, y)
+}
+
 pub fn create_swatch(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     let text = format!("{}\n", write_color(SWATCH).to_uppercase());
     create_text(dir, "Color", text, None, Some(Style::Swatch), x, y)
