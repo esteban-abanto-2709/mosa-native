@@ -1,0 +1,4 @@
+- [x] Stubborn
+- [x] Worried
+- [ ] Laughing
+- [ ] Half asleep
