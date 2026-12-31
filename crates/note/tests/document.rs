@@ -62,6 +62,68 @@ fn shows_lists() {
 }
 
 #[test]
+fn hides_the_marker_with_any_indentation() {
+    for (lead, deep) in [
+        ("  ", "    "),
+        ("    ", "        "),
+        ("\t", "\t\t"),
+        ("  \t", "\t  "),
+        ("   ", "\t   "),
+    ] {
+        for top in ["-", "1."] {
+            if top == "1." && lead == "  " {
+                continue;
+            }
+            for quote in ["", "> "] {
+                let quote = if lead.contains('\t') { "" } else { quote };
+                let source = [
+                    format!("{top} One"),
+                    format!("{lead}- Two"),
+                    format!("{deep}- Three"),
+                    format!("{lead}* Four"),
+                    format!("{lead}1. Five"),
+                    format!("{lead}- [ ] Six"),
+                    format!("{lead}- [x]\tSeven"),
+                    format!("{lead}-\tEight"),
+                    format!("{lead}- "),
+                ];
+                let source = source.map(|line| format!("{quote}{line}")).join("\n");
+                let top = if top == "-" { "•" } else { top };
+                let kind = if quote.is_empty() { "" } else { "quote:" };
+                let wanted = [
+                    format!(" {top} One"),
+                    "  • Two".into(),
+                    "   • Three".into(),
+                    "  • Four".into(),
+                    "  1. Five".into(),
+                    "  (false) Six".into(),
+                    "  (true) Seven".into(),
+                    "  • Eight".into(),
+                    "  • ".into(),
+                ];
+                assert_eq!(
+                    shown(&source),
+                    wanted.map(|line| format!("{kind}{line}")),
+                    "{source:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(shown("  - a\n  - b"), [" • a", " • b"]);
+    assert_eq!(shown("-\ta\n\n\tmore"), [" • a", " more"]);
+    assert_eq!(
+        shown("- a\n\n\t- b\n\n\t  more"),
+        [" • a", "  • b", "  more"]
+    );
+    assert_eq!(shown("-\t- a"), ["  • a"]);
+    assert_eq!(
+        shown(">\t- a\n>\t\t- b\n> \t- c"),
+        ["quote: • a", "quote:  • b", "quote: • c"]
+    );
+    assert_eq!(shown("- a\r\n\t- b\r\n"), [" • a\r", "  • b\r"]);
+}
+
+#[test]
 fn shows_blocks() {
     assert_eq!(
         shown(
@@ -168,6 +230,7 @@ fn counts_the_words_that_are_read() {
         ("\n\n---\n", 0),
         ("# Scene 1\n\nA **dark** room.  \nRain", 6),
         ("- [x] Buy milk\n- [ ] \n2. Call *her*", 4),
+        ("- One\n    - Two\n\t1. Three\n    - [ ] Four", 4),
         ("> [!NOTE]\n> Keep it\n\n> A quote", 4),
         ("See [the board](../Story%20Board) & go", 5),
         ("| Phase | Cost |\n| --- | :-: |\n| One | 8 |", 4),

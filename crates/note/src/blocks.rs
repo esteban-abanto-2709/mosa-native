@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use crate::document::{Document, Kind, Marker, Strip};
 use crate::edit::{Edit, Part, Pos, replaced};
+use crate::read::{blank, columns};
 use crate::write::compose;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,14 +53,9 @@ impl Strip {
         self.is_plain() && self.depth == 0 && self.chars.is_empty()
     }
 
-    fn spaces_before_marker(&self) -> usize {
+    fn marker_start(&self) -> usize {
         let item = self.item.as_ref();
-        item.map_or(0, |item| item.start.saturating_sub(self.lead))
-    }
-
-    fn marker_width(&self) -> usize {
-        let before = self.lead - self.line.start + self.spaces_before_marker();
-        self.indent.saturating_sub(before)
+        item.map_or(self.lead, |item| item.start.max(self.lead))
     }
 }
 
@@ -113,14 +109,40 @@ impl Edit {
     fn is_blank_line(&self, at: usize) -> bool {
         let source = &self.document.source;
         let line = source[at..].lines().next().unwrap_or_default();
-        line.trim_matches(|char| char == ' ' || char == '>')
-            .is_empty()
+        line.trim_matches([' ', '\t', '>']).is_empty()
+    }
+
+    pub(crate) fn has_tabs(&self, strip: &Strip) -> bool {
+        let start = strip.item.as_ref().map_or(strip.lead, |item| item.start);
+        let line = self.document.source[..start].rsplit('\n').next();
+        line.is_some_and(|line| line.contains('\t'))
+    }
+
+    fn move_lines(
+        &self,
+        lines: Vec<(Range<usize>, usize)>,
+        column: impl Fn(usize, usize) -> usize,
+    ) -> Vec<Part> {
+        let source = &self.document.source;
+        let lines = lines
+            .into_iter()
+            .filter(|(line, _)| !self.is_blank_line(line.start));
+        let parts = lines.filter_map(|(line, lead)| {
+            let text = &source[lead..line.end];
+            let spaces = &text[..text.len() - text.trim_start_matches([' ', '\t']).len()];
+            let from = columns(&source[line.start..lead], 0);
+            let old = columns(spaces, from);
+            let new = column(from, old);
+            let text = blank(from, new, spaces.contains('\t'));
+            (new != old).then_some((lead..lead + spaces.len(), text))
+        });
+        parts.collect()
     }
 
     fn settle_heading(&mut self, index: usize) {
         let strip = &self.document.strips[index];
         let source = &self.document.source;
-        let start = strip.lead + strip.spaces_before_marker();
+        let start = strip.marker_start();
         let is_marked = source[start..strip.content.start].contains('#');
         if strip.heading == 0 || is_marked {
             return;
@@ -190,14 +212,10 @@ impl Edit {
         }
         let left = compose(&strip.chars[..at]);
         let right = compose(&strip.chars[at..]);
-        let source = &self.document.source;
         let mut place = strip.content.clone();
         let separator = match self.marker_before(index) {
             Some(marker) => {
-                let item = strip.item.clone().unwrap_or_default();
-                let start = source[..item.start].rfind('\n').map_or(0, |at| at + 1);
-                let spaces = item.start - start - mark.len().min(item.start - start);
-                let spaces = " ".repeat(spaces);
+                let spaces = blank(mark.len(), strip.column, self.has_tabs(&strip));
                 format!("\n{mark}{spaces}{}", write_marker(next(marker)))
             }
             None => {
@@ -243,8 +261,9 @@ impl Edit {
         }
         let Pos { strip: index, at } = self.head;
         let strip = self.strip();
-        let inside = strip.indent.saturating_sub(strip.lead - strip.line.start);
-        let lead = format!("\n{}{}", strip.quote_mark(), " ".repeat(inside));
+        let mark = strip.quote_mark();
+        let inside = blank(mark.len(), strip.indent, self.has_tabs(strip));
+        let lead = format!("\n{mark}{inside}");
         let left = compose(&strip.chars[..at]);
         let right = compose(&strip.chars[at..]);
         let mut parts = self.rewrite_around(index..index + 1, index..index + 1);
@@ -409,16 +428,16 @@ impl Edit {
         let strip = self.document.strips[index].clone();
         let is_quoted = strip.quote.is_some();
         let text = marker.map(write_marker).unwrap_or_default();
-        let (spaces, old) = (strip.spaces_before_marker(), strip.marker_width());
         let is_item = strip.marker.is_some();
-        let kept = if marker.is_some() { spaces } else { 0 };
-        let new = marker.map_or(0, width);
-        let mut parts: Vec<Part> = Vec::new();
-        let start = if is_item {
-            strip.lead + kept
+        let lead = columns(&self.document.source[strip.line.start..strip.lead], 0);
+        let (start, column) = if is_item && marker.is_some() {
+            (strip.marker_start(), strip.column)
         } else {
-            strip.lead
+            (strip.lead, lead)
         };
+        let old = if is_item { strip.indent } else { lead };
+        let new = column + marker.map_or(0, width);
+        let mut parts: Vec<Part> = Vec::new();
         let mark = strip.quote_mark();
         let mut text = text;
         if marker.is_none() && index > 0 && strip.line.start > 0 {
@@ -434,20 +453,9 @@ impl Edit {
         } else {
             strip.block.clone()
         };
-        let lines = self.lines_in(inside.clone(), is_quoted);
-        for (line, lead) in lines
-            .into_iter()
-            .filter(|(line, _)| line.start > strip.line.start)
-        {
-            if self.is_blank_line(line.start) {
-                continue;
-            }
-            let text = &self.document.source[lead..line.end];
-            let has = text.len() - text.trim_start_matches(' ').len();
-            let old = if is_item { spaces + old } else { 0 };
-            let kept = if is_item { kept } else { 0 };
-            parts.push((lead..lead + has.min(old), " ".repeat(kept + new)));
-        }
+        let mut lines = self.lines_in(inside, is_quoted);
+        lines.retain(|(line, _)| line.start > strip.line.start);
+        parts.extend(self.move_lines(lines, |_, at| new + at.saturating_sub(old)));
         if marker.is_none() {
             let below = self.document.strips.get(index + 1);
             let is_joined = below.is_some_and(|below| {
@@ -568,18 +576,8 @@ impl Edit {
     fn shift_lines(&mut self, index: usize, by: isize) {
         let strip = &self.document.strips[index];
         let item = strip.item.clone().unwrap_or(strip.line.clone());
-        let lines = self.lines_in(item, strip.quote.is_some()).into_iter();
-        let lines = lines.filter(|(line, _)| !self.is_blank_line(line.start));
-        let parts = lines.map(|(line, lead)| {
-            let text = &self.document.source[lead..line.end];
-            let has = text.len() - text.trim_start_matches(' ').len();
-            if by > 0 {
-                (lead..lead, " ".repeat(by.unsigned_abs()))
-            } else {
-                (lead..lead + has.min(by.unsigned_abs()), String::new())
-            }
-        });
-        let parts = parts.collect();
+        let lines = self.lines_in(item, strip.quote.is_some());
+        let parts = self.move_lines(lines, |from, at| at.saturating_add_signed(by).max(from));
         self.replace(parts);
     }
 
@@ -592,8 +590,7 @@ impl Edit {
             .take_while(|other| other.depth >= strip.depth)
             .find(|other| other.depth == strip.depth && other.marker.is_some());
         let Some(above) = above else { return };
-        let by = above.spaces_before_marker() + above.marker_width();
-        let by = by.saturating_sub(strip.spaces_before_marker());
+        let by = above.indent.saturating_sub(strip.column);
         if let Some(Marker::Number(_)) = strip.marker {
             self.set_marker(index, Some(Marker::Number(1)));
         }
@@ -608,10 +605,7 @@ impl Edit {
             .rev()
             .find(|other| other.depth + 1 == strip.depth && other.marker.is_some());
         let Some(above) = above else { return };
-        let by = strip.spaces_before_marker()
-            - above
-                .spaces_before_marker()
-                .min(strip.spaces_before_marker());
+        let by = strip.column.saturating_sub(above.column);
         let marker = match (above.marker, strip.marker) {
             (Some(Marker::Task(_)), Some(Marker::Task(done))) => Marker::Task(done),
             (Some(marker), _) => next(marker),

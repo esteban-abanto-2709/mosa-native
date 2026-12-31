@@ -52,9 +52,32 @@ struct Node {
     children: Vec<Node>,
 }
 
+pub(crate) fn columns(text: &str, from: usize) -> usize {
+    text.chars().fold(from, |column, char| match char {
+        '\t' => column + 4 - column % 4,
+        _ => column + 1,
+    })
+}
+
+pub(crate) fn blank(from: usize, to: usize, has_tabs: bool) -> String {
+    let mut column = from;
+    let mut out = String::new();
+    while column < to {
+        let stop = columns("\t", column);
+        if has_tabs && stop <= to {
+            out.push('\t');
+            column = stop;
+        } else {
+            out.push(' ');
+            column += 1;
+        }
+    }
+    out
+}
+
 fn is_typed_dash(source: &str) -> bool {
     let last = source.trim_end().lines().last().unwrap_or_default();
-    let last = last.trim_start_matches(['>', ' ']);
+    let last = last.trim_start_matches(['>', ' ', '\t']);
     last.len() == 1
 }
 
@@ -62,9 +85,9 @@ fn empty_items(source: &str) -> Vec<usize> {
     let mut found = Vec::new();
     let mut start = 0;
     for line in source.split('\n') {
-        let mark = line.trim_start_matches(['>', ' ']);
+        let mark = line.trim_start_matches(['>', ' ', '\t']);
         let at = start + line.len() - mark.len();
-        let bare = mark.trim_end_matches(' ');
+        let bare = mark.trim_end_matches([' ', '\t']);
         let digits = bare.trim_start_matches(|char: char| char.is_ascii_digit());
         let is_mark = matches!(bare, "-" | "*" | "+")
             || digits.len() < bare.len() && matches!(digits, "." | ")");
@@ -72,10 +95,11 @@ fn empty_items(source: &str) -> Vec<usize> {
             .lines()
             .nth(1)
             .unwrap_or_default();
-        let text = next.trim_start_matches(['>', ' ']);
+        let text = next.trim_start_matches(['>', ' ', '\t']);
         let is_text =
             text.starts_with(|char: char| !"-*+".contains(char) && !char.is_ascii_digit());
-        let is_inside = next.len() - text.len() > line.len() - mark.len();
+        let lead = |line: &str, rest: &str| columns(&line[..line.len() - rest.len()], 0);
+        let is_inside = lead(next, text) > lead(line, mark);
         if is_mark && bare.len() < mark.len() && (is_inside || !is_text) {
             found.push(at + bare.len() + 1);
         }
@@ -194,6 +218,7 @@ pub struct Item {
     pub range: Range<usize>,
     pub first: usize,
     pub depth: usize,
+    pub column: usize,
     pub indent: usize,
     pub marker: Marker,
 }
@@ -440,20 +465,29 @@ impl Reader {
         depth: usize,
         top: &Range<usize>,
     ) {
-        let at = node.range.clone();
+        let mut at = node.range.clone();
+        let above = self.items.last().map_or(0, |item| item.first);
+        at.start = at.start.max(above).min(at.end);
+        let inside = &text[at.clone()];
+        let is_before = |char: char| char == '>' || char.is_whitespace();
+        at.start += inside.len() - inside.trim_start_matches(is_before).len();
         let end = line_end(text, at.start);
         let line = &text[at.start..end];
         let is_mark = |char: char| char.is_ascii_digit() || "-*+.)".contains(char);
         let digits = line.len() - line.trim_start_matches(|c: char| c.is_ascii_digit()).len();
         let mark = (digits + 1).min(line.find(|c| !is_mark(c)).unwrap_or(line.len()));
-        let gap = line[mark..].len() - line[mark..].trim_start_matches(' ').len();
+        let rest = &line[mark..];
+        let gap = rest.len() - rest.trim_start_matches([' ', '\t']).len();
         if gap == 0 && mark == line.len() {
             return;
         }
-        let gap = if gap > 4 { 1 } else { gap };
-        let mut first = at.start + mark + gap;
         let start = text[..at.start].rfind('\n').map_or(0, |end| end + 1);
-        let indent = first - start;
+        let column = columns(&text[start..at.start], 0);
+        let after = column + mark;
+        let is_wide = columns(&rest[..gap], after) > after + 4;
+        let gap = if is_wide { 1 } else { gap };
+        let indent = columns(&rest[..gap], after);
+        let mut first = at.start + mark + gap;
         let rest = text[first..end].trim_end();
         let is_empty_task = ["[ ]", "[x]", "[X]"].contains(&rest);
         let is_check = |node: &Node| match node.what {
@@ -479,6 +513,7 @@ impl Reader {
             range: at,
             first,
             depth: depth + 1,
+            column,
             indent,
             marker,
         });
