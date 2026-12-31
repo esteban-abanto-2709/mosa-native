@@ -139,6 +139,25 @@ impl Editor {
         self.moved(cx);
     }
 
+    pub fn reload(&mut self, text: &str, cx: &mut Context<Self>) {
+        let (anchor, head) = (self.edit.anchor(), self.edit.head());
+        self.edit = Edit::new(text.into());
+        let strips = self.edit.document().strips();
+        let near = |pos: Pos| {
+            let strip = pos.strip.min(strips.len().saturating_sub(1));
+            let end = strips.get(strip).map_or(0, |strip| strip.chars.len());
+            Pos::new(strip, pos.at.min(end))
+        };
+        let (anchor, head) = (near(anchor), near(head));
+        self.edit.move_to(anchor, false);
+        self.edit.move_to(head, true);
+        self.page = Arc::new(self.page.next(self.edit.document()));
+        self.composed = None;
+        self.goal = None;
+        self.pause = None;
+        cx.notify();
+    }
+
     pub fn go_to(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         self.page.refresh(self.print, window, cx);
         self.edit.move_to(self.page.hit(at), false);

@@ -163,3 +163,67 @@ fn a_link_in_a_document_opens_with_a_click(cx: &mut TestAppContext) {
     assert!(!has_sheet(&boards, cx));
     assert!(read(&dir, NAME).starts_with("See "));
 }
+
+fn sheet_text(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> String {
+    boards.read_with(cx, |boards, cx| match &boards.page {
+        Page::Board(canvas) => canvas.read(cx).sheet_text(cx).unwrap(),
+        Page::Problem(problem) => panic!("{problem}"),
+    })
+}
+
+#[gpui_kit::test]
+fn what_another_program_writes_shows_in_the_open_sheet(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("one two", cx);
+    enter(&boards, NAME, cx);
+    keys("secondary-end", cx);
+    write(&dir, NAME, "one");
+    look(&boards, cx);
+    wait(cx);
+    assert_eq!(sheet_text(&boards, cx), "one");
+    cx.simulate_input("!");
+    write(&dir, "Rain plan.md", "Other");
+    keys("escape", cx);
+    assert_eq!(read(&dir, NAME), "one!");
+}
+
+#[gpui_kit::test]
+fn what_is_being_typed_is_never_replaced(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("one", cx);
+    for (button, typed, stays) in [
+        ("keep-mine", "Mine ", "again Mine one"),
+        ("use-file", "Lost ", "again Theirs"),
+    ] {
+        enter(&boards, NAME, cx);
+        cx.simulate_input(typed);
+        write(&dir, NAME, "Theirs");
+        look(&boards, cx);
+        wait(cx);
+        assert!(sheet_text(&boards, cx).starts_with(typed));
+        assert_eq!(read(&dir, NAME), "Theirs");
+        click(button, cx);
+        wait(cx);
+        assert!(has_sheet(&boards, cx));
+        keys("secondary-home", cx);
+        cx.simulate_input("again ");
+        keys("escape", cx);
+        wait(cx);
+        assert_eq!(read(&dir, NAME), stays);
+    }
+}
+
+#[gpui_kit::test]
+fn a_document_deleted_by_another_program_closes_only_if_it_is_let_go(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("one", cx);
+    enter(&boards, NAME, cx);
+    fs::remove_file(dir.path().join(NAME)).unwrap();
+    look(&boards, cx);
+    wait(cx);
+    assert!(has_sheet(&boards, cx));
+    cx.simulate_input("still ");
+    wait(cx);
+    click("use-file", cx);
+    wait(cx);
+    assert!(!has_sheet(&boards, cx));
+    assert!(!dir.path().join(NAME).exists());
+    assert!(!names(&boards, cx).contains(&NAME.to_string()));
+}

@@ -211,6 +211,10 @@ impl Saver {
             || self.conflicts.contains_key(file)
     }
 
+    pub fn is_saved(&self, file: &File, text: &str) -> bool {
+        !self.is_busy_with(file) && self.notes.get(file).map(Note::text) == Some(text)
+    }
+
     pub fn latest_text(&self, file: &File) -> Option<&String> {
         let mut waiting = self.waiting.iter().rev();
         waiting

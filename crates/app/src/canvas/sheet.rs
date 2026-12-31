@@ -5,8 +5,9 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use super::Canvas;
+use super::{Canvas, Placed};
 use crate::editor::Editor;
+use crate::saver::File;
 use crate::side_panel::header_button;
 use crate::theme::SCRIM;
 use crate::toolbar::CardTools;
@@ -50,6 +51,45 @@ impl Canvas {
             text: Some(editing.editor.read(cx).tools()),
             ..CardTools::default()
         })
+    }
+
+    pub(super) fn sheet_of(&self, file: &File) -> Option<Entity<Editor>> {
+        let editing = self.editing.as_ref().filter(|it| it.is_sheet)?;
+        (self.file(editing.index) == *file).then(|| editing.editor.clone())
+    }
+
+    pub(super) fn follow_file(&self, cards: &[Placed], cx: &mut Context<Self>) {
+        let Some(editing) = self.editing.as_ref().filter(|it| it.is_sheet) else {
+            return;
+        };
+        let (file, name) = (self.file(editing.index), &self.cards[editing.index].name);
+        let shown = editing.editor.read(cx).text().to_string();
+        let is_other = |card: &Placed| card.name == *name && card.text != shown;
+        if !cards.iter().any(is_other) || !self.saver.read(cx).is_saved(&file, &shown) {
+            return;
+        }
+        let reading = cx.background_spawn({
+            let file = file.clone();
+            async move { board::read_note(&file.folder, &file.name) }
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(note) = reading.await else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                let Some(editor) = this.sheet_of(&file) else {
+                    return;
+                };
+                let is_same = editor.read(cx).text() == shown;
+                if is_same && this.saver.read(cx).is_saved(&file, &shown) {
+                    editor.update(cx, |editor, cx| editor.reload(note.text(), cx));
+                    this.write(&file, note.text());
+                    this.saver.update(cx, |saver, _| saver.opened(file, note));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     fn close_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -159,6 +199,10 @@ impl Canvas {
 
 #[cfg(test)]
 impl Canvas {
+    pub fn sheet_text(&self, cx: &App) -> Option<String> {
+        Some(self.editing.as_ref()?.editor.read(cx).text().into())
+    }
+
     pub fn sheet_caret(&self, cx: &App) -> Option<Bounds<Pixels>> {
         self.editing.as_ref()?.editor.read(cx).caret()
     }

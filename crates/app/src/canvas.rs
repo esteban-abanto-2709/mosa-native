@@ -1609,6 +1609,7 @@ impl Canvas {
         };
         self.is_behind = !held.is_empty() || self.holds_lines() || self.holds_columns();
         let mut cards = arrange(cards, &columns);
+        self.follow_file(&cards, cx);
         if held.is_empty() && self.shows(&mut cards, &columns) && self.lines == lines {
             return;
         }
@@ -2969,27 +2970,39 @@ impl Canvas {
     }
 
     fn keep_mine(&mut self, file: &File, window: &mut Window, cx: &mut Context<Self>) {
-        self.stop_editing(window, cx);
+        match self.sheet_of(file) {
+            Some(editor) => editor.update(cx, |editor, cx| editor.save(window, cx)),
+            None => self.stop_editing(window, cx),
+        }
         self.saver
             .update(cx, |saver, cx| saver.keep_mine(file, window, cx));
     }
 
     fn use_file(&mut self, file: File, window: &mut Window, cx: &mut Context<Self>) {
-        self.stop_editing(window, cx);
+        if self.sheet_of(&file).is_none() {
+            self.stop_editing(window, cx);
+        }
         let reading = cx.background_spawn(async move {
             let note = board::read_note(&file.folder, &file.name);
             (file, note)
         });
-        self.opening = Some(cx.spawn(async move |this, cx| {
+        self.opening = Some(cx.spawn_in(window, async move |this, cx| {
             let (file, note) = reading.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 match note {
                     Ok(note) => {
+                        if let Some(editor) = this.sheet_of(&file) {
+                            editor.update(cx, |editor, cx| editor.reload(note.text(), cx));
+                        }
                         this.write(&file, note.text());
                         this.saver
                             .update(cx, |saver, cx| saver.use_file(file, note, cx));
                     }
                     Err(error) if is_missing(&error) => {
+                        if this.sheet_of(&file).is_some() {
+                            this.editing = None;
+                            this.focus(window, cx);
+                        }
                         this.saver.update(cx, |saver, cx| saver.forget(&file, cx));
                     }
                     Err(error) => {
