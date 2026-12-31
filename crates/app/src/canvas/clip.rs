@@ -429,7 +429,7 @@ impl Canvas {
             if let Some(board) = board
                 && let Some(look) = index.and_then(|index| self.cards[index].look.as_mut())
             {
-                look.count = count_label(board).into();
+                look.count = count_label(board.boards, board.cards, 0).into();
             }
         }
     }

@@ -154,7 +154,10 @@ impl Canvas {
         let scaled = |length: f64| px((length * self.view.zoom) as f32);
         let (area, name) = (card.copies_area(), card.name.clone());
         let bottom = card.drawn_or_guessed_area().h - area.y - SIZE;
-        let ink = card.paper().map_or(cx.theme().foreground, |it| it.ink);
+        let ink = card
+            .paper()
+            .filter(|_| !card.is_compact())
+            .map_or(cx.theme().foreground, |it| it.ink);
         let is_open = self.showing_copies.as_ref() == Some(&card.name);
         Some(
             div()

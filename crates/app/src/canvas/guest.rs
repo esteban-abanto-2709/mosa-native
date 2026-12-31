@@ -7,7 +7,7 @@ use gpui_kit::*;
 
 use super::tray::DROP_OFFSET;
 use super::{
-    BOARD_TILE, Canvas, Placed, SAME_HEIGHT, TrashedCard, card_box, draw_board, draw_link,
+    BOARD_TILE, Canvas, Placed, SAME_HEIGHT, TrashedCard, card_box, draw_compact, draw_link,
     draw_picture,
 };
 use crate::boards::{DRAG_START, describe_left, is_missing};
@@ -228,9 +228,9 @@ impl Canvas {
             let file = card.picture_file(guest.file.clone());
             self.images.read(cx).picture(&file)
         };
-        let drawn = if let Some(look) = &card.look {
-            let name = card.text.clone().into_any_element();
-            draw_board(look, picture(), name, Vec::new(), zoom, cx)
+        let drawn = if card.is_compact() {
+            let name = card.title().to_string().into_any_element();
+            draw_compact(card, picture(), name, None, false, zoom, cx)
         } else if card.image.is_some() {
             let caption = draw_caption(card, zoom, cx);
             draw_picture(card, picture(), caption, false, zoom, cx)

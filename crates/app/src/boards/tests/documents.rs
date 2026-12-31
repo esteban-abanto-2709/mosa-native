@@ -327,3 +327,71 @@ fn sheet_title(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> String {
         Page::Problem(problem) => panic!("{problem}"),
     })
 }
+
+fn compact(
+    boards: &Entity<Boards>,
+    name: &str,
+    cx: &mut VisualTestContext,
+) -> Option<(String, String, f64, f64)> {
+    settle(cx);
+    boards.read_with(cx, |boards, cx| match &boards.page {
+        Page::Board(canvas) => canvas
+            .read(cx)
+            .compact(name)
+            .map(|(title, detail, w, h)| (title, detail.to_string(), w, h)),
+        Page::Problem(problem) => panic!("{problem}"),
+    })
+}
+
+#[gpui_kit::test]
+fn a_document_shows_only_its_name_and_its_words(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("- [ ] one [two](Menu)", cx);
+    let shown = |detail: &str, h| Some(("Welcome".to_string(), detail.to_string(), 144.0, h));
+    assert_eq!(compact(&boards, NAME, cx), shown("2 words", 124.0));
+    let at = grip(&boards, NAME, cx);
+    cx.simulate_click(at, Modifiers::none());
+    settle(cx);
+    assert_eq!(path(&boards, cx), "");
+    assert_eq!(read(&dir, NAME), "- [ ] one [two](Menu)");
+
+    enter(&boards, NAME, cx);
+    keys("secondary-a", cx);
+    cx.simulate_input("word");
+    keys("escape", cx);
+    assert_eq!(compact(&boards, NAME, cx), shown("1 word", 124.0));
+}
+
+#[gpui_kit::test]
+fn a_document_is_renamed_on_its_card(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("one", cx);
+    let corner = grip(&boards, NAME, cx);
+    for at in [point(px(62.), px(20.)), point(px(62.), px(84.))] {
+        cx.simulate_click(corner + at, Modifiers::none());
+        settle(cx);
+    }
+    cx.executor().advance_clock(Duration::from_secs(1));
+    settle(cx);
+    cx.simulate_input("The storm");
+    keys("enter", cx);
+    assert_eq!(read(&dir, "The storm.md"), "one");
+    assert!(layout(&dir).contains("The storm.md"));
+    keys("secondary-z", cx);
+    assert_eq!(read(&dir, NAME), "one");
+}
+
+#[gpui_kit::test]
+fn a_document_in_a_column_is_a_row(cx: &mut TestAppContext) {
+    let change = |home: &mut serde_json::Value| {
+        let cards = home["cards"].as_array_mut().unwrap();
+        let card = cards.iter_mut().find(|card| card["name"] == "Rain plan.md");
+        card.unwrap()["style"] = "document".into();
+    };
+    let (_dir, boards, cx) = convert::party(change, cx);
+    let (name, _, _, height) = compact(&boards, "Rain plan.md", cx).unwrap();
+    assert_eq!((name.as_str(), height), ("Rain plan", 92.0));
+    let count = boards.read_with(cx, |boards, cx| match &boards.page {
+        Page::Board(canvas) => canvas.read(cx).column_count("c"),
+        Page::Problem(problem) => panic!("{problem}"),
+    });
+    assert_eq!(count, "1 card, 1 document");
+}

@@ -42,11 +42,11 @@ impl Placed {
     pub(super) fn badge_area(&self) -> Area {
         let count = self.place.tags.len();
         let is_in_column = self.slot.is_some();
-        if self.look.is_some() {
+        if let Some(tile) = self.tile() {
             let left = if is_in_column {
                 24.0
             } else {
-                BOARD_WIDTH / 2.0 - 36.0
+                (BOARD_WIDTH - tile) / 2.0
             };
             let x = match is_in_column {
                 _ if self.is_shortcut() => left + BESIDE_ARROW,

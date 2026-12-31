@@ -423,6 +423,10 @@ impl Page {
         }
     }
 
+    pub fn words(&self) -> usize {
+        self.document.words()
+    }
+
     #[cfg(test)]
     pub fn shown(&self) -> Vec<String> {
         self.document.strips().iter().map(Strip::text).collect()

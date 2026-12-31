@@ -30,6 +30,12 @@ const NAME_WIDTH: Pixels = px(450.);
 const NAME_HEIGHT: Pixels = px(30.);
 const CARET: Pixels = px(4.);
 
+pub(super) fn new_name(file: &str, typed: &str) -> Option<String> {
+    let (name, typed) = (document_name(file), typed.trim());
+    let is_new = !typed.is_empty() && typed != name;
+    is_new.then(|| [typed, &file[name.len()..]].concat())
+}
+
 pub(super) struct Title {
     field: Entity<InputState>,
     sent: Option<String>,
@@ -134,11 +140,8 @@ impl Canvas {
     }
 
     pub(super) fn typed_title(&self, index: usize, title: &Title, cx: &App) -> Option<String> {
-        let name = self.file(index).name;
-        let typed = title.field.read(cx).value().trim().to_string();
-        let is_new = !typed.is_empty() && typed != document_name(&name);
-        let typed = typed + &name[document_name(&name).len()..];
-        (is_new && title.sent.as_ref() != Some(&typed)).then_some(typed)
+        let typed = new_name(&self.file(index).name, &title.field.read(cx).value())?;
+        (title.sent.as_ref() != Some(&typed)).then_some(typed)
     }
 
     fn show_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -46,8 +46,8 @@ fn beside(corner: Area, comment: Option<&String>) -> Area {
 
 impl Placed {
     pub(super) fn bubble_area(&self) -> Area {
-        if self.look.is_some() && self.slot.is_none() {
-            return bubble(BOARD_WIDTH / 2.0 - 36.0 - OUT, 4.0 - OUT);
+        if let Some(tile) = self.tile().filter(|_| self.slot.is_none()) {
+            return bubble((BOARD_WIDTH - tile) / 2.0 - OUT, 4.0 - OUT);
         }
         let above = if self.is_heading() { OVER_HEADING } else { OUT };
         bubble(-OUT, -above)
