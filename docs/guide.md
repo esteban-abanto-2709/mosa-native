@@ -3,6 +3,7 @@
 Everything Mosa Native does, and how it keeps your ideas in files. To get the app, see the
 [README](../README.md).
 
+- [Installing, updating and uninstalling](#installing-updating-and-uninstalling)
 - [How ideas are stored](#how-ideas-are-stored)
 - [Projects](#projects)
 - [Light, dark and zoom](#light-dark-and-zoom)
@@ -33,6 +34,19 @@ Everything Mosa Native does, and how it keeps your ideas in files. To get the ap
 - [Picture of a board](#picture-of-a-board)
 - [Working with an AI](#working-with-an-ai)
 - [Size, speed and memory](#size-speed-and-memory)
+
+## Installing, updating and uninstalling
+
+The [README](../README.md#get-started) explains how to install the app. It takes a few seconds, and after
+that **Mosa Native** is in the Start menu.
+
+To update, download the new installer and open it: it replaces the previous version. If the app is
+open, it asks you to close it first, so nothing you are writing is lost. To uninstall, use
+**Installed apps** in the Windows settings. Neither of them touches the folders with your ideas or the
+list of recent projects.
+
+It can be installed next to Mosa, the web version: each one has its own folder, data and icon. If you
+used the `.zip` of an earlier version, delete its folder. Your recent projects are kept.
 
 ## How ideas are stored
 
@@ -456,12 +470,12 @@ Compared with the desktop app of Mosa, the web version:
 | Installer                      | 11 MB       | 125 MB |
 | Installed                      | 45 MB       | 360 MB |
 | From launch to a visible board | 404 ms      | 929 ms |
-| Memory in use                  | 20 MB       | 184 MB |
-| Memory reserved                | 94 MB       | 387 MB |
+| Memory in use                  | 22 MB       | 184 MB |
+| Memory reserved                | 100 MB      | 387 MB |
 
-Mosa Native from the code of December 2026 and Mosa 0.3.0. Times and memory are the median of five
-runs of each app, taking turns, with the example board, on Windows 11 with an Intel Core i5-14600KF
-and 32 GB of memory.
+Mosa Native from the code of December 2026, with its memory measured again in 0.5.0, and Mosa 0.3.0.
+Times and memory are the median of five runs of each app with the Garden Party example, on Windows 11
+with an Intel Core i5-14600KF and 32 GB of memory.
 
 - **Mosa Native** is a release build that gets the folder when it starts. The time ends when
   the board is visible on the screen.
