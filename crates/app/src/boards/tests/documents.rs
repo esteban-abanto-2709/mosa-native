@@ -395,3 +395,68 @@ fn a_document_in_a_column_is_a_row(cx: &mut TestAppContext) {
     });
     assert_eq!(count, "1 card, 1 document");
 }
+
+#[gpui_kit::test]
+fn a_new_document_opens_ready_to_write(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    for (name, text) in [("Document.md", "Once"), ("Document 2.md", "Twice")] {
+        use_tool("More", cx);
+        use_tool("Document", cx);
+        settle(cx);
+        assert!(has_sheet(&boards, cx), "{name}");
+        cx.simulate_input(text);
+        keys("escape", cx);
+        assert_eq!(read(&dir, name), text);
+        assert_eq!(compact(&boards, name, cx).unwrap().1, "1 word");
+        keys("escape", cx);
+    }
+    keys("secondary-z", cx);
+    assert!(!dir.path().join("Document 2.md").exists());
+}
+
+#[gpui_kit::test]
+fn a_note_becomes_a_document_and_comes_back_the_same(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    let (before, text) = (layout(&dir), read(&dir, NAME));
+    select(&boards, &[NAME, "Guest list.md"], cx);
+    use_tool("More options", cx);
+    press("Convert to Document", cx);
+    let written = r#""style": "document""#;
+    assert_eq!(layout(&dir).matches(written).count(), 2);
+    assert!(compact(&boards, NAME, cx).is_some());
+    keys("secondary-z", cx);
+    assert_eq!(layout(&dir), before);
+    assert!(compact(&boards, NAME, cx).is_none());
+    keys("secondary-y", cx);
+    use_tool("More options", cx);
+    assert!(!has_tool("Convert to Heading", cx));
+    press("Convert to Note", cx);
+    assert_eq!((layout(&dir), read(&dir, NAME)), (before, text));
+}
+
+#[gpui_kit::test]
+fn a_copy_of_a_document_is_a_document_too(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    select(&boards, &[NAME], cx);
+    use_tool("More options", cx);
+    press("Create Synced Copy", cx);
+    settle(cx);
+    let copy = names(&boards, cx)
+        .into_iter()
+        .find(|it| it.ends_with(".synced"));
+    let copy = copy.unwrap();
+    select(&boards, &[NAME], cx);
+    use_tool("More options", cx);
+    press("Convert to Document", cx);
+    assert_eq!(compact(&boards, &copy, cx), compact(&boards, NAME, cx));
+    assert!(compact(&boards, &copy, cx).is_some());
+    enter(&boards, &copy, cx);
+    keys("secondary-a", cx);
+    cx.simulate_input("Shared");
+    keys("escape", cx);
+    assert_eq!(read(&dir, NAME), "# Shared\n");
+    assert_eq!(compact(&boards, NAME, cx).unwrap().1, "1 word");
+    look(&boards, cx);
+    wait(cx);
+    assert!(compact(&boards, &copy, cx).is_some());
+}

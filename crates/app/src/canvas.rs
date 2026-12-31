@@ -1090,19 +1090,19 @@ impl Canvas {
         let takes_color = colors.clone().next().is_some();
         let color = colors.next().flatten();
         let is_same = colors.all(|other| other == color);
-        let action = self.card_action();
+        let actions = self.card_actions();
         let look = first.and_then(|card| card.look.as_ref());
         let look = look.filter(|_| self.board_choice().is_some());
         let board_icon = look.map(|look| look.glyph.clone());
         let takes_tags = !self.chosen_tags().is_empty();
         let takes_comment = self.takes_comment();
-        (takes_color || action.is_some() || takes_tags || takes_comment).then(|| CardTools {
+        (takes_color || !actions.is_empty() || takes_tags || takes_comment).then(|| CardTools {
             text: None,
             line: None,
             locks: self.locks(),
             can_restack: self.can_restack(),
             takes_color,
-            action,
+            actions,
             can_sync: self.can_sync(),
             color: color.filter(|_| is_same),
             board_icon,
@@ -1209,29 +1209,39 @@ impl Canvas {
             .update(cx, |saver, cx| saver.run(work, done, window, cx));
     }
 
-    fn card_action(&self) -> Option<CardAction> {
+    fn card_actions(&self) -> Vec<CardAction> {
         if !self.selected_columns.is_empty() {
             let is_alone = self.selected_columns.len() == 1 && self.selected.is_empty();
-            return is_alone.then_some(CardAction::ConvertToBoard);
+            let action = is_alone.then_some(CardAction::ConvertToBoard);
+            return action.into_iter().collect();
         }
         let mut cards = self.selected_cards();
-        let first = cards.next()?;
+        let Some(first) = cards.next() else {
+            return Vec::new();
+        };
         if cards.next().is_none() && first.look.is_some() {
-            if first.is_board() {
-                return (first.text == first.name).then_some(CardAction::CreateShortcut);
-            }
-            return self.destination(first).map(|_| CardAction::FindOriginal);
+            let action = if first.is_board() {
+                (first.text == first.name).then_some(CardAction::CreateShortcut)
+            } else {
+                self.destination(first).map(|_| CardAction::FindOriginal)
+            };
+            return action.into_iter().collect();
         }
-        if self.selected_cards().all(Placed::is_heading) {
-            return Some(CardAction::ConvertToNote);
+        if self.selected_cards().all(Placed::is_heading)
+            || self.selected_cards().all(Placed::is_document)
+        {
+            return vec![CardAction::ConvertToNote];
         }
         let is_plain = |card: &Placed| card.is_note && card.style().is_none();
-        let are_plain = self.selected_cards().all(is_plain);
-        are_plain.then_some(CardAction::ConvertToHeading)
+        if self.selected_cards().all(is_plain) {
+            vec![CardAction::ConvertToHeading, CardAction::ConvertToDocument]
+        } else {
+            Vec::new()
+        }
     }
 
     pub fn act(&mut self, action: CardAction, window: &mut Window, cx: &mut Context<Self>) {
-        if action != CardAction::CreateSynced && self.card_action() != Some(action) {
+        if action != CardAction::CreateSynced && !self.card_actions().contains(&action) {
             return;
         }
         let style = match action {
@@ -1239,6 +1249,7 @@ impl Canvas {
             CardAction::CreateShortcut => return self.create_shortcut(window, cx),
             CardAction::CreateSynced => return self.create_synced(window, cx),
             CardAction::FindOriginal => return self.find_original(cx),
+            CardAction::ConvertToDocument => Some(Style::Document),
             CardAction::ConvertToHeading => Some(Style::Heading),
             CardAction::ConvertToNote => None,
         };
@@ -1446,6 +1457,7 @@ impl Canvas {
             Kind::Table => board::create_table(&folder, x, y),
             Kind::Board => board::create_board(&folder, x, y),
             Kind::Swatch => board::create_swatch(&folder, x, y),
+            Kind::Document => board::create_document(&folder, x, y),
             Kind::Heading => board::create_heading(&folder, x, y),
         };
         self.add_card(work, window, cx);
@@ -4372,7 +4384,7 @@ fn drop_offset(kind: Kind) -> (f64, f64) {
         Kind::Link => (FILE_DROP_OFFSET.0, LINK_DROP_TOP),
         Kind::Line => (LINE_HALF, LINE_HALF),
         Kind::Column => columns::DROP_OFFSET,
-        Kind::Board => BOARD_DROP_OFFSET,
+        Kind::Board | Kind::Document => BOARD_DROP_OFFSET,
         Kind::Swatch => SWATCH_DROP_OFFSET,
         Kind::Heading => HEADING_DROP_OFFSET,
     }
@@ -4415,6 +4427,7 @@ fn draft(kind: Kind) -> Card {
         Kind::Table => (note(board::TABLE), "Table.md", None),
         Kind::Board => (Content::Board(Board::default()), "Untitled", None),
         Kind::Swatch => (note("#A9CDF0"), "Color.md", Some(Style::Swatch)),
+        Kind::Document => (note(""), "Document.md", Some(Style::Document)),
         Kind::Heading => (note("Heading"), "Heading.md", Some(Style::Heading)),
     };
     Card {

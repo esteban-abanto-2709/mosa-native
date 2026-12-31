@@ -130,13 +130,16 @@ impl Canvas {
                 .item(PopupMenuItem::new("Send to Back").on_click(restack(false)))
                 .separator();
         }
-        if let Some(action) = self.card_action() {
+        let actions = self.card_actions();
+        let has_actions = !actions.is_empty();
+        for action in actions {
             let click = run(&this, move |this, window, cx| {
                 this.act(action, window, cx);
             });
-            menu = menu
-                .item(PopupMenuItem::new(action.label()).on_click(click))
-                .separator();
+            menu = menu.item(PopupMenuItem::new(action.label()).on_click(click));
+        }
+        if has_actions {
+            menu = menu.separator();
         }
         let label = if self.locks() == Some(true) {
             "Unlock Position"

@@ -42,6 +42,9 @@ const BACK_SWATCH: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox=
 const BACK_NAME: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path transform="translate(2 1) rotate(-3.2)" d="M0 16h18v6a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1z"/></svg>"##;
 const FRONT_SWATCH: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path transform="translate(12.2 8) rotate(4)" d="M0 1a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v15H0z"/></svg>"##;
 const FRONT_NAME: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path transform="translate(12.2 8) rotate(4)" d="M0 16h18v6a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1z"/></svg>"##;
+const PAGE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 32"><path d="M.85 0H17l9 9v22.15a.85.85 0 0 1-.85.85H.85A.85.85 0 0 1 0 31.15V.85A.85.85 0 0 1 .85 0z"/></svg>"##;
+const PAGE_FOLD: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 32"><path d="M17 0v8.15c0 .47.38.85.85.85H26z"/></svg>"##;
+const PAGE_MARKS: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 32"><path d="M5 18v-2h5.5v2h-.8l-.3-1h-.95v3.7l.8.3v.5h-3V21l.8-.3V17H6.1l-.3 1z"/><path d="M13.75 16.75h6.5M13.75 20.25h6.5M5.75 24.75h14.5" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>"##;
 const DASHES: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 24" fill="none" stroke="#000"><rect x=".5" y=".5" width="31" height="23" stroke-dasharray="2 1.5"/></svg>"##;
 const LETTER: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 24"><path d="M10 9.7V6h12v3.7h-1.2c-.3-1.5-.8-2.2-2-2.2h-1.2v8.2c0 .6.3.8 1.7.9V18h-6.6v-1.4c1.4-.1 1.7-.3 1.7-.9V7.5h-1.2c-1.2 0-1.7.7-2 2.2z"/></svg>"##;
 const MORE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 16"><circle cx="9" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="23" cy="8" r="2"/></svg>"##;
@@ -85,6 +88,7 @@ pub enum Kind {
     Board,
     Column,
     Swatch,
+    Document,
     Heading,
 }
 
@@ -98,7 +102,7 @@ impl Kind {
         Kind::Column,
         Kind::Table,
     ];
-    const MORE: [Kind; 2] = [Kind::Swatch, Kind::Heading];
+    const MORE: [Kind; 3] = [Kind::Swatch, Kind::Document, Kind::Heading];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -110,6 +114,7 @@ impl Kind {
             Kind::Board => "Board",
             Kind::Column => "Column",
             Kind::Swatch => "Color",
+            Kind::Document => "Document",
             Kind::Heading => "Heading",
         }
     }
@@ -125,6 +130,7 @@ pub struct Tool {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CardAction {
     ConvertToBoard,
+    ConvertToDocument,
     ConvertToHeading,
     ConvertToNote,
     CreateShortcut,
@@ -136,6 +142,7 @@ impl CardAction {
     pub fn label(self) -> &'static str {
         match self {
             CardAction::ConvertToBoard => "Convert to Board",
+            CardAction::ConvertToDocument => "Convert to Document",
             CardAction::ConvertToHeading => "Convert to Heading",
             CardAction::ConvertToNote => "Convert to Note",
             CardAction::CreateShortcut => "Create a Shortcut to This Board",
@@ -147,6 +154,7 @@ impl CardAction {
     fn icon(self) -> &'static str {
         match self {
             CardAction::ConvertToBoard => "icons/layout-dashboard.svg",
+            CardAction::ConvertToDocument => "icons/file-text.svg",
             CardAction::ConvertToHeading => "icons/heading.svg",
             CardAction::ConvertToNote => "icons/sticky-note.svg",
             CardAction::CreateShortcut => "icons/square-arrow-out-up-right.svg",
@@ -181,7 +189,7 @@ pub struct CardTools {
     pub locks: Option<bool>,
     pub can_restack: bool,
     pub takes_color: bool,
-    pub action: Option<CardAction>,
+    pub actions: Vec<CardAction>,
     pub can_sync: bool,
     pub color: Option<u32>,
     pub board_icon: Option<Glyph>,
@@ -485,13 +493,18 @@ pub fn card_menu(
     };
     let sync = tools.can_sync.then_some(CardAction::CreateSynced);
     let act = on_event.clone();
-    let actions = tools.action.into_iter().chain(sync).map(move |action| {
-        let on_event = act.clone();
-        let click = move |window: &mut Window, cx: &mut App| {
-            on_event(ToolEvent::Act(action), window, cx);
-        };
-        menu_item(action.label(), action.icon(), click, cx)
-    });
+    let actions = tools
+        .actions
+        .iter()
+        .copied()
+        .chain(sync)
+        .map(move |action| {
+            let on_event = act.clone();
+            let click = move |window: &mut Window, cx: &mut App| {
+                on_event(ToolEvent::Act(action), window, cx);
+            };
+            menu_item(action.label(), action.icon(), click, cx)
+        });
     let front = {
         let on_event = on_event.clone();
         move |window: &mut Window, cx: &mut App| on_event(ToolEvent::BringToFront, window, cx)
@@ -1172,6 +1185,7 @@ fn draw_tool(
             .into_any_element(),
         Kind::Column => column_icon(lift, rail).into_any_element(),
         Kind::Swatch => swatch_icon(lift, rail).into_any_element(),
+        Kind::Document => document_icon(lift, rail).into_any_element(),
         Kind::Heading => heading_icon(rail).into_any_element(),
     };
     let label = kind.label();
@@ -1320,6 +1334,22 @@ fn swatch_icon(lift: f32, rail: &Rail) -> impl IntoElement + use<> {
         .child(layer(BACK_NAME, rail.tool_paper))
         .child(layer(FRONT_SWATCH, rgb(TOOL_PINK).into()))
         .child(layer(FRONT_NAME, rail.tool_paper))
+}
+
+fn document_icon(lift: f32, rail: &Rail) -> impl IntoElement + use<> {
+    let layer = |data, color: Hsla| {
+        let layer = svg().data(data).absolute().inset_0().size_full();
+        layer.text_color(color)
+    };
+    let shade = rail.tool_shadow.blend(rail.tool_lift.opacity(lift));
+    div()
+        .relative()
+        .w(rail.px(26.))
+        .h(rail.px(32.))
+        .child(layer(PAGE, shade).top(rail.px(1.)))
+        .child(layer(PAGE, rail.tool_paper))
+        .child(layer(PAGE_FOLD, rail.tool_head))
+        .child(layer(PAGE_MARKS, rail.tool_mark))
 }
 
 fn heading_icon(rail: &Rail) -> impl IntoElement + use<> {
