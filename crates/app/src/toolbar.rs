@@ -43,6 +43,7 @@ const BACK_NAME: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0
 const FRONT_SWATCH: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path transform="translate(12.2 8) rotate(4)" d="M0 1a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v15H0z"/></svg>"##;
 const FRONT_NAME: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path transform="translate(12.2 8) rotate(4)" d="M0 16h18v6a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1z"/></svg>"##;
 const PAGE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 32"><path d="M.85 0H17l9 9v22.15a.85.85 0 0 1-.85.85H.85A.85.85 0 0 1 0 31.15V.85A.85.85 0 0 1 .85 0z"/></svg>"##;
+const PAGE_SHADE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 34 40"><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1"/></filter><path d="M.85 1H17l9 9v22.15a.85.85 0 0 1-.85.85H.85A.85.85 0 0 1 0 32.15V1.85A.85.85 0 0 1 .85 1z" filter="url(#soft)"/></svg>"##;
 const PAGE_FOLD: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 32"><path d="M17 0v8.15c0 .47.38.85.85.85H26z"/></svg>"##;
 const PAGE_MARKS: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 32"><path d="M5 18v-2h5.5v2h-.8l-.3-1h-.95v3.7l.8.3v.5h-3V21l.8-.3V17H6.1l-.3 1z"/><path d="M13.75 16.75h6.5M13.75 20.25h6.5M5.75 24.75h14.5" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>"##;
 const DASHES: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 24" fill="none" stroke="#000"><rect x=".5" y=".5" width="31" height="23" stroke-dasharray="2 1.5"/></svg>"##;
@@ -1346,7 +1347,13 @@ fn document_icon(lift: f32, rail: &Rail) -> impl IntoElement + use<> {
         .relative()
         .w(rail.px(26.))
         .h(rail.px(32.))
-        .child(layer(PAGE, shade).top(rail.px(1.)))
+        .child(
+            svg()
+                .data(PAGE_SHADE)
+                .absolute()
+                .inset(rail.px(-4.))
+                .text_color(shade),
+        )
         .child(layer(PAGE, rail.tool_paper))
         .child(layer(PAGE_FOLD, rail.tool_head))
         .child(layer(PAGE_MARKS, rail.tool_mark))
