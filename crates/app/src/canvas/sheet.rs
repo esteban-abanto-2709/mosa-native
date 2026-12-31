@@ -99,8 +99,8 @@ impl Canvas {
                 let Some(editor) = this.sheet_of(&file) else {
                     return;
                 };
-                let is_same = editor.read(cx).text() == shown;
-                if is_same && this.saver.read(cx).is_saved(&file, &shown) {
+                let is_untouched = editor.read(cx).text() == shown && note.text() != shown;
+                if is_untouched && this.saver.read(cx).is_saved(&file, &shown) {
                     editor.update(cx, |editor, cx| editor.reload(note.text(), cx));
                     this.write(&file, note.text());
                     this.saver.update(cx, |saver, _| saver.opened(file, note));

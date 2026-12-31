@@ -460,3 +460,17 @@ fn a_copy_of_a_document_is_a_document_too(cx: &mut TestAppContext) {
     wait(cx);
     assert!(compact(&boards, &copy, cx).is_some());
 }
+
+#[gpui_kit::test]
+fn looking_at_a_file_that_did_not_change_keeps_what_can_be_undone(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("\u{feff}one\r\ntwo\r\n", cx);
+    enter(&boards, NAME, cx);
+    cx.simulate_input("new ");
+    wait(cx);
+    look(&boards, cx);
+    wait(cx);
+    keys("secondary-z secondary-z secondary-z secondary-z", cx);
+    assert_eq!(sheet_text(&boards, cx), "one\ntwo\n");
+    keys("escape", cx);
+    assert_eq!(read(&dir, NAME), "\u{feff}one\r\ntwo\r\n");
+}
