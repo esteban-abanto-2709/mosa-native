@@ -47,6 +47,7 @@ pub struct Strip {
     pub(crate) content: Range<usize>,
     pub(crate) top: Range<usize>,
     pub(crate) item: Option<Range<usize>>,
+    pub(crate) column: usize,
     pub(crate) indent: usize,
     pub check: Option<usize>,
     pub(crate) segment: Range<usize>,
@@ -436,6 +437,7 @@ impl Builder<'_> {
         let spaces = text.len() - text.trim_start_matches([' ', '\t']).len();
         if let Some(item) = self.item_at(&at) {
             strip.depth = item.depth;
+            strip.column = item.column;
             strip.indent = item.indent;
             strip.item = Some(item.range.clone());
             if at.contains(&item.range.start) {

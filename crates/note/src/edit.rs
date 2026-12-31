@@ -5,6 +5,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::document::{Document, Kind, Marker, Strip};
 use crate::look::{Char, Link, Look, reads_the_same};
+use crate::read::blank;
 use crate::write::compose;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -551,7 +552,7 @@ impl Edit {
                 at.start = start;
                 lead = self.document.source[strip.lead..start].to_string();
             } else {
-                lead = " ".repeat(strip.indent.saturating_sub(strip.lead - strip.line.start));
+                lead = blank(mark.len(), strip.indent, self.has_tabs(strip));
             }
         }
         let gap = format!("\n{}\n{mark}{lead}", mark.trim_end());

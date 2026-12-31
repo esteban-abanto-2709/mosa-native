@@ -59,6 +59,22 @@ pub(crate) fn columns(text: &str, from: usize) -> usize {
     })
 }
 
+pub(crate) fn blank(from: usize, to: usize, has_tabs: bool) -> String {
+    let mut column = from;
+    let mut out = String::new();
+    while column < to {
+        let stop = columns("\t", column);
+        if has_tabs && stop <= to {
+            out.push('\t');
+            column = stop;
+        } else {
+            out.push(' ');
+            column += 1;
+        }
+    }
+    out
+}
+
 fn is_typed_dash(source: &str) -> bool {
     let last = source.trim_end().lines().last().unwrap_or_default();
     let last = last.trim_start_matches(['>', ' ', '\t']);
@@ -202,6 +218,7 @@ pub struct Item {
     pub range: Range<usize>,
     pub first: usize,
     pub depth: usize,
+    pub column: usize,
     pub indent: usize,
     pub marker: Marker,
 }
@@ -496,6 +513,7 @@ impl Reader {
             range: at,
             first,
             depth: depth + 1,
+            column,
             indent,
             marker,
         });
