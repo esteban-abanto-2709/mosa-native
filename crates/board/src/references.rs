@@ -66,7 +66,11 @@ pub(crate) fn read_shortcut(file: &Path) -> io::Result<Vec<String>> {
 }
 
 pub(crate) fn write_copy(file: &Path, target: &[String]) -> io::Result<()> {
-    write_file(file, format!("Note={}\n", target.join("/")).as_bytes())
+    write_file(file, pointer(target).as_bytes())
+}
+
+pub(crate) fn pointer(target: &[String]) -> String {
+    format!("Note={}\n", target.join("/"))
 }
 
 pub(crate) type Trip = (Vec<String>, Vec<String>);

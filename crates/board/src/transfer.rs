@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -7,7 +7,8 @@ use serde_json::{Map, Value, json};
 
 use crate::create::names_in;
 use crate::line::new_id;
-use crate::references::{follow, follow_copy};
+use crate::references::{find_copies, follow, follow_copy};
+use crate::synced::{free_copy, is_synced, note_of, noted, pointer, take_look};
 use crate::temporary_beside;
 use crate::trash::{ENDS, board_dir};
 use crate::{Error, Layout, Line, end_card, end_name, entry_name, normalized, replace, set};
@@ -59,15 +60,26 @@ pub fn copy_cards(root: &Path, parcel: &Parcel, to: &[String]) -> Result<Copied,
     parcel.check(&source, &target)?;
     let saved = Layout::read(&source)?;
     let mut layout = Layout::read(&target)?;
+    let shared = parcel.shared_notes(root);
     let mut made = Vec::new();
     let copied = parcel.cards.iter().try_for_each(|(name, _)| {
-        made.push(copy_one(&source.join(name), &target, name)?);
+        made.push(match shared.get(name) {
+            Some(note) => {
+                let free = free_copy(&target, note)?;
+                make_one(&target, &free, |to| fs::write(to, pointer(note)))?
+            }
+            None => copy_one(&source.join(name), &target, name)?,
+        });
         Ok::<_, Error>(())
     });
     let names = parcel.names(&made);
     let written = copied.and_then(|()| {
         for ((name, spot), new) in parcel.cards.iter().zip(&made) {
-            let entry = saved.card_entry(name).cloned();
+            let mut entry = saved.card_entry(name).cloned();
+            if let Some(Value::Object(entry)) = entry.as_mut().filter(|_| shared.contains_key(name))
+            {
+                take_look(entry);
+            }
             layout.receive(new, entry, *spot);
         }
         let lines = layout.bring_lines(parcel.lines_in(&saved, &names), &names);
@@ -79,6 +91,7 @@ pub fn copy_cards(root: &Path, parcel: &Parcel, to: &[String]) -> Result<Copied,
         }
     })?;
     let pairs = parcel.cards.iter().zip(&made);
+    let pairs = pairs.filter(|((name, _), _)| !shared.contains_key(name));
     let left =
         pairs.flat_map(|((name, _), new)| follow_copy(root, (at(&parcel.path, name), at(to, new))));
     Ok(Copied {
@@ -266,6 +279,22 @@ impl Parcel {
         Ok(())
     }
 
+    fn shared_notes(&self, root: &Path) -> HashMap<String, Vec<String>> {
+        let note = |(name, _): &(String, _)| {
+            let is_copy = is_synced(name);
+            let note = note_of(root, &self.path, name).filter(|_| !is_copy)?;
+            Some((name.clone(), note))
+        };
+        let mut notes: HashMap<_, _> = self.cards.iter().filter_map(note).collect();
+        if !notes.is_empty() {
+            let copies = find_copies(root).into_iter();
+            let targets = copies.filter_map(|copy| noted(root, &copy.target));
+            let targets: HashSet<_> = targets.collect();
+            notes.retain(|_, note| targets.contains(note));
+        }
+        notes
+    }
+
     pub(crate) fn names(&self, new: &[String]) -> Names {
         let old = self.cards.iter().map(|(name, _)| normalized(name));
         old.zip(new.iter().cloned()).collect()
@@ -384,8 +413,16 @@ pub(crate) fn join_ends(line: &mut Value, names: &Names) {
 }
 
 fn copy_one(from: &Path, dir: &Path, name: &str) -> Result<String, Error> {
+    make_one(dir, name, |to| copy_all(from, to))
+}
+
+fn make_one(
+    dir: &Path,
+    name: &str,
+    fill: impl FnOnce(&Path) -> io::Result<()>,
+) -> Result<String, Error> {
     let temporary = temporary_beside(&dir.join(name));
-    let copied = copy_all(from, &temporary).map_err(Error::from);
+    let copied = fill(&temporary).map_err(Error::from);
     copied
         .and_then(|()| put(&temporary, dir, name))
         .inspect_err(|_| {
@@ -439,6 +476,13 @@ fn put(from: &Path, dir: &Path, name: &str) -> Result<String, Error> {
     }
 }
 
+pub(crate) fn split_number(base: &str) -> Option<(&str, u32)> {
+    let (base, number) = base.rsplit_once(' ')?;
+    let is_number = number.bytes().all(|byte| byte.is_ascii_digit());
+    let number = number.parse().ok().filter(|_| is_number)?;
+    (!base.is_empty()).then_some((base, number))
+}
+
 fn next_name(dir: &Path, name: &str, is_dir: bool) -> io::Result<String> {
     let taken = names_in(dir)?;
     let name = normalized(name);
@@ -447,12 +491,7 @@ fn next_name(dir: &Path, name: &str, is_dir: bool) -> io::Result<String> {
     }
     let dot = if is_dir { None } else { name.rfind('.') };
     let (base, extension) = name.split_at(dot.unwrap_or(name.len()));
-    let numbered = base.rsplit_once(' ').and_then(|(base, number)| {
-        let is_number = number.bytes().all(|byte| byte.is_ascii_digit());
-        let number = number.parse::<u32>().ok().filter(|_| is_number)?;
-        (!base.is_empty()).then_some((base, number))
-    });
-    let (base, number) = numbered.unwrap_or((base, 1));
+    let (base, number) = split_number(base).unwrap_or((base, 1));
     let names = (u64::from(number) + 1..).map(|number| format!("{base} {number}{extension}"));
     let is_free = |name: &String| !taken.contains(&name.to_lowercase());
     Ok({ names }.find(is_free).unwrap_or_default())

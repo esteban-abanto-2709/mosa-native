@@ -18,8 +18,8 @@ use note::Format;
 
 use crate::board_picker::{BoardPicker, PickBoard};
 use crate::canvas::{
-    Canvas, Clip, Commented, Crumb, FindCard, FollowLink, OpenBoard, OpenImage, OpenSwatch,
-    OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
+    Canvas, Clip, Commented, CopyList, Crumb, FindCard, FollowLink, OpenBoard, OpenImage,
+    OpenSwatch, OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
 };
 use crate::colors::{ColorEvent, ColorPanel};
 use crate::comment_panel::CommentPanel;
@@ -105,6 +105,7 @@ type Shared<'a> = (
     &'a Entity<Images>,
     &'a Entity<TagList>,
     &'a Entity<Clip>,
+    &'a Entity<CopyList>,
 );
 
 pub struct Boards {
@@ -123,6 +124,7 @@ pub struct Boards {
     crumbs: Entity<Images>,
     tags: Entity<TagList>,
     clip: Entity<Clip>,
+    copies: Entity<CopyList>,
     tool: Option<Tool>,
     hovered: Option<Kind>,
     card_tools: CardTools,
@@ -174,7 +176,8 @@ impl Boards {
         cx.observe(&crumbs, |_, _, cx| cx.notify()).detach();
         let tags = cx.new(|_| TagList::new(root.clone()));
         let clip = cx.new(|_| Clip::default());
-        let shared = (&saver, &images, &tags, &clip);
+        let copies = cx.new(|_| CopyList::new(root.clone()));
+        let shared = (&saver, &images, &tags, &clip, &copies);
         let home = Self::canvas(root.clone(), root.clone(), contents, shared, window, cx);
         home.update(cx, |home, cx| home.focus(window, cx));
         Self {
@@ -193,6 +196,7 @@ impl Boards {
             crumbs,
             tags,
             clip,
+            copies,
             tool: None,
             hovered: None,
             card_tools: CardTools::default(),
@@ -215,16 +219,17 @@ impl Boards {
         root: PathBuf,
         folder: PathBuf,
         contents: Contents,
-        (saver, images, tags, clip): Shared,
+        (saver, images, tags, clip, copies): Shared,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<Canvas> {
         let (saver, images) = (saver.clone(), images.clone());
-        let (tags, clip) = (tags.clone(), clip.clone());
+        let (tags, clip, copies) = (tags.clone(), clip.clone(), copies.clone());
         let canvas = cx.new(|cx| {
             let mut canvas = Canvas::new(root, folder, contents, saver, images, window, cx);
             canvas.share_tags(tags, cx);
             canvas.share_clip(clip, cx);
+            canvas.share_copies(copies, cx);
             if !cfg!(test) {
                 canvas.look_up_links();
             }
@@ -273,6 +278,7 @@ impl Boards {
         cx.subscribe(&canvas, |this, _, event, cx| this.follow(event, cx))
             .detach();
         cx.subscribe_in(&canvas, window, |this, _, _: &Released, window, cx| {
+            this.read_copies(cx);
             this.look(PAUSE, window, cx);
         })
         .detach();
@@ -286,6 +292,7 @@ impl Boards {
         })
         .detach();
         cx.subscribe(&canvas, |this, _, TrashedCard(file), cx| {
+            this.read_copies(cx);
             this.visited.retain(|folder, _| !folder.starts_with(file));
             if let Some(trash) = &this.trash {
                 trash.update(cx, |trash, cx| trash.read(cx));
@@ -390,6 +397,9 @@ impl Boards {
                 canvas.update(cx, |canvas, _| canvas.forget());
             }
         }
+        if let Page::Board(canvas) = &page {
+            canvas.update(cx, |canvas, cx| canvas.catch_up(cx));
+        }
         self.path = path;
         self.way = way;
         self.page = page;
@@ -465,8 +475,12 @@ impl Boards {
         }
     }
 
-    fn shows_shortcuts(&self, cx: &App) -> bool {
-        matches!(&self.page, Page::Board(canvas) if canvas.read(cx).has_shortcuts())
+    fn shows_other_boards(&self, cx: &App) -> bool {
+        matches!(&self.page, Page::Board(canvas) if canvas.read(cx).shows_other_boards())
+    }
+
+    fn read_copies(&self, cx: &mut Context<Self>) {
+        self.copies.update(cx, |copies, cx| copies.read(cx));
     }
 
     pub fn watch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -481,17 +495,19 @@ impl Boards {
                 });
                 this.look(Duration::ZERO, window, cx);
                 this.tags.update(cx, |tags, cx| tags.read(cx));
+                this.read_copies(cx);
             });
             while let Ok(change) = changes.recv().await {
                 let _ = this.update_in(cx, |this, window, cx| {
                     this.tags.update(cx, |tags, cx| tags.read(cx));
+                    this.read_copies(cx);
                     if let Some(search) = &this.search {
                         search.update(cx, |search, cx| search.read(cx));
                     }
                     this.read_panel(cx);
                     if change == Change::Root {
                         this.watch(window, cx);
-                    } else if this.shows_shortcuts(cx)
+                    } else if this.shows_other_boards(cx)
                         || change.concerns(&this.visit(this.level(), cx).folder)
                     {
                         this.look(PAUSE, window, cx);
@@ -557,7 +573,13 @@ impl Boards {
             }
             (Ok(contents), None) => {
                 let root = self.root.clone();
-                let shared = (&self.saver, &self.images, &self.tags, &self.clip);
+                let shared = (
+                    &self.saver,
+                    &self.images,
+                    &self.tags,
+                    &self.clip,
+                    &self.copies,
+                );
                 let canvas = Self::canvas(root, folder.clone(), contents, shared, window, cx);
                 self.visited.insert(folder, canvas.clone());
                 self.look(PAUSE, window, cx);
@@ -1843,6 +1865,7 @@ mod tests {
     mod pan;
     mod screen_reader;
     mod shortcuts;
+    mod synced;
 
     use std::fs;
     use std::prelude::v1::test;

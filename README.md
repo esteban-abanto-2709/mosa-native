@@ -47,6 +47,7 @@ Ideas/
 ├── photo.jpg       an image
 ├── example.link    a web page
 ├── Crew.shortcut   another way into a board
+├── Rules.synced    a note shown here too
 └── StoryBoard/     another board
 ```
 
@@ -154,6 +155,8 @@ On a board:
 | Double click a board             | Opens it                                    |
 | Select a board, click the dots   | Creates a shortcut to it                    |
 | Select a shortcut, use the dots  | Finds the board it opens                    |
+| Select a note, click the dots    | Creates a synced copy of it                 |
+| Click the icon of a synced note  | Lists the other boards that show it         |
 | Double click an image            | Shows it large                              |
 | Double click a link              | Opens it in the browser                     |
 | Double click any other file      | Opens it in the program of the computer     |
@@ -229,7 +232,7 @@ The search looks in every board of the project: the names of boards and files, t
 captions, line labels, column titles, tags, and the title, description and address of links. Accents and
 capital letters do not matter: `pinata` finds `Piñata`. The up and down arrows choose a result, and
 `Enter` opens its board with the card selected and in view. If the card is in a collapsed column, the
-column expands, and undo collapses it again. A result that is a board opens that board, and a shortcut to a board is found by the name of that board. Results can be
+column expands, and undo collapses it again. A result that is a board opens that board, and a shortcut to a board is found by the name of that board. A note with synced copies is found once, where the original is. Results can be
 sorted by last viewed, last modified or relevance. Before you type, the search lists the last boards
 you viewed. That list is kept with the data of the app, not in the project. The trash is not searched.
 
@@ -280,6 +283,15 @@ original, and **Find Original Board** shows where that is. The path at the top s
 It is a `.shortcut` file with the path of the board from the folder of the project:
 `Board=Characters/Villains`. The app corrects that path when it renames or moves the board. If the board is
 deleted, the shortcut says "Board not found" until it is restored.
+
+A synced copy shows the same note in more than one place. **Create Synced Copy**, in the menu of a note,
+leaves one next to it, ready to be moved to any board. What is written in one shows in all of them, and they
+share the color, style, tags and size. The position, comment and lock are of each card. An icon in the bottom
+corner says how many there are, and lists the other boards that have one: choosing a board opens it with that
+card selected. Duplicating or pasting a note that has copies makes another one.
+It is a `.synced` file with the path of the note from the folder of the project: `Note=Characters/Ana.md`. The
+app corrects that path when it renames or moves the note or its board. If the note is deleted in the app, one
+of its copies keeps the text. If its file is not there, the card says "Note not found".
 
 A board has an icon and a color. The icon is one of the 1512 [Phosphor](https://phosphoricons.com)
 icons, which are part of the app, or up to four letters. **Search icons** finds them by name or by a

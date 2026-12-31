@@ -6,6 +6,7 @@ use gpui_kit::*;
 
 use super::Canvas;
 use crate::theme::palette;
+use crate::toolbar::CardAction;
 
 const WIDTH: Pixels = px(256.);
 const BOARDS_WIDTH: Pixels = px(224.);
@@ -91,6 +92,11 @@ impl Canvas {
                     with_keys("Duplicate", format!("{control} D"))
                         .on_click(run(&this, Self::duplicate)),
                 );
+            if self.can_sync() {
+                let label = CardAction::CreateSynced.label();
+                menu =
+                    menu.item(PopupMenuItem::new(label).on_click(run(&this, Self::create_synced)));
+            }
             let boards = self.boards_to_go();
             if !self.selected.is_empty() && !boards.is_empty() {
                 let (this, focus) = (this.clone(), self.focus.clone());

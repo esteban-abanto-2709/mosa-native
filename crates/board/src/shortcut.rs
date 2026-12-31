@@ -63,7 +63,7 @@ impl Original {
     }
 }
 
-fn real_path(root: &Path, written: &[String]) -> Option<Vec<String>> {
+pub(crate) fn real_path(root: &Path, written: &[String]) -> Option<Vec<String>> {
     let real = fs::canonicalize(board_dir(root, written)).ok()?;
     let inside = real.strip_prefix(fs::canonicalize(root).ok()?).ok()?;
     let names: Vec<_> = inside

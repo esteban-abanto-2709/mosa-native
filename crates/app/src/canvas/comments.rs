@@ -145,6 +145,9 @@ impl Canvas {
     }
 
     pub fn render_over_bubble(&self, cx: &Context<Self>) -> Option<Deferred> {
+        if self.showing_copies.is_some() {
+            return self.render_copy_list(cx);
+        }
         let commenting = self.commenting.as_ref().filter(|it| it.is_at_bubble);
         let (bubble, height, content) = match commenting {
             Some(commenting) => {

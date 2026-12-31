@@ -40,8 +40,8 @@ pub use convert::{Converted, Reverted, convert_column, revert_column};
 pub use cover::{Cover, CoverFile, change_cover, is_cover, load_cover, read_cover};
 pub use create::{
     Renamed, TABLE, TODO, clean_name, copy_file, create_board, create_heading, create_link,
-    create_note, create_shortcut, create_swatch, create_table, create_todo, keep_my_version,
-    name_board, rename_and_shift, rename_board, save_image,
+    create_note, create_shortcut, create_swatch, create_synced, create_table, create_todo,
+    keep_my_version, name_board, rename_and_shift, rename_board, save_image,
 };
 pub use edit::{Crop, Edit};
 pub use file::{File, is_audio};
@@ -54,6 +54,7 @@ use shortcut::is_shortcut;
 pub use shortcut::{Original, Shortcut};
 use style::read_color;
 pub use style::{Style, parse_color, write_color};
+pub use synced::{Copies, Source, change_board, list_copies};
 pub use tags::{
     RemovedTag, TAGS_FILE, Tag, Tags, clean_tag, find_tag, list_tags, next_tag_color, recolor_tag,
     remove_tag, rename_tag, restore_tag, tag_key,
@@ -89,6 +90,7 @@ pub enum Content {
     Note(String),
     Board(Board),
     Shortcut(Shortcut),
+    Synced(Option<Source>),
     Image(Image),
     Link(Link),
     File(File),
@@ -168,6 +170,20 @@ impl Place {
             comment: card.comment.clone(),
             is_locked: card.is_locked,
         }
+    }
+
+    pub fn wear(&mut self, other: &Self) {
+        self.width = other.width;
+        self.height = other.height;
+        self.color = other.color;
+        self.style = other.style;
+        self.tags.clone_from(&other.tags);
+    }
+
+    pub fn wears(&self, other: &Self) -> bool {
+        let mut dressed = self.clone();
+        dressed.wear(other);
+        dressed == *self
     }
 
     fn numbers(&self) -> [(&'static str, Option<f64>); 4] {
@@ -389,15 +405,7 @@ pub fn change(
         return Ok(());
     }
     let mut layout = Layout::read(dir)?;
-    for shift in shifts {
-        layout.shift(dir, shift)?;
-    }
-    if !columns.is_empty() {
-        layout.change_columns(&card_names(dir)?, columns)?;
-    }
-    for line in lines {
-        layout.change_line(dir, line)?;
-    }
+    layout.change(dir, shifts, columns, lines)?;
     layout.write(dir)
 }
 
@@ -454,7 +462,7 @@ fn is_card(name: &str) -> bool {
 }
 
 pub fn takes_tags(name: &str) -> bool {
-    !name.to_lowercase().ends_with(synced::EXTENSION)
+    !synced::is_synced(name)
 }
 
 fn card_names(dir: &Path) -> io::Result<Names> {
@@ -481,7 +489,7 @@ fn count_inside(dir: &Path) -> (usize, usize) {
 impl Card {
     pub(crate) fn read(root: &Path, path: &Path, name: String, entry: Option<&Value>) -> Self {
         let number = |key| entry.and_then(|entry| entry.get(key)?.as_f64());
-        Self {
+        let card = Self {
             content: read_content(root, path, &name, entry),
             position: number("x").zip(number("y")),
             width: number("w").filter(|w| *w > 0.0),
@@ -494,6 +502,11 @@ impl Card {
             comment: entry.and_then(|entry| read_text(entry, "comment")),
             is_locked: entry.is_some_and(|entry| is_on(entry, "locked")),
             name,
+        };
+        if synced::is_synced(&card.name) && path.is_file() {
+            synced::dress(root, path, card)
+        } else {
+            card
         }
     }
 }
@@ -608,6 +621,25 @@ impl Layout {
             root,
             ends_with_newline: bytes.ends_with(b"\n"),
         })
+    }
+
+    fn change(
+        &mut self,
+        dir: &Path,
+        shifts: &[Shift],
+        columns: &[ColumnChange],
+        lines: &[LineChange],
+    ) -> Result<(), Error> {
+        for shift in shifts {
+            self.shift(dir, shift)?;
+        }
+        if !columns.is_empty() {
+            self.change_columns(&card_names(dir)?, columns)?;
+        }
+        for line in lines {
+            self.change_line(dir, line)?;
+        }
+        Ok(())
     }
 
     fn cards(&self) -> &[Value] {
