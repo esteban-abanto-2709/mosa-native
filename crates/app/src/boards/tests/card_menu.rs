@@ -88,6 +88,7 @@ fn each_selection_shows_only_its_actions(cx: &mut TestAppContext) {
         "Bring to Front",
         "Send to Back",
         "Convert to Heading",
+        "Convert to Document",
         "Lock Position",
     ];
     assert_eq!(card, expected);

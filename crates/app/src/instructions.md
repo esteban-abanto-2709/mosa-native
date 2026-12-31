@@ -7,10 +7,9 @@ Mosa Native rewrites this file: do not edit it. The user's own rules go in `.cla
 
 ## If `mosa.md` is next to this file
 
-It belongs to Mosa, another app that opens the same folders and can show more than this one:
-documents. Its rules about files are valid too. When both files
-are here, create only what both apps show, which is what this file describes, and use the rest
-only if the user asks for it. Take pictures of the board as explained here.
+It belongs to Mosa, another app that opens the same folders. Its rules about files are valid too.
+When both files are here, create only what this file describes, and use the rest only if the user
+asks for it. Take pictures of the board as explained here.
 
 ## How to work with the user
 
@@ -23,7 +22,8 @@ The user thinks out loud. Turn it into cards on a board, not into a long answer 
 - **Respect what is there.** Read the board first and add in free space. Do not move, rewrite or
   delete existing cards unless they ask.
 - **Write the cards in the user's language**, with their words and names.
-- **One idea per note**, 40 words at most. A topic with a life of its own, or a board with more
+- **One idea per note**, 40 words at most. A long text to read and write in order, such as a scene,
+  a dialogue or a chapter, is a document. A topic with a life of its own, or a board with more
   than about 25 cards, asks for a board inside.
 - **Say little in the chat:** which board, what you added, and the next question.
 
@@ -32,6 +32,9 @@ The user thinks out loud. Turn it into cards on a board, not into a long answer 
 - **Board:** a folder. Its name is the name of the board. This folder is the first board, "Home".
 - **Note:** a `.md` file. The name of the file is not shown on the card, so the text must make
   sense without it.
+- **Document:** a `.md` file with a long text, marked with `"style": "document"` in `board.json`.
+  Its card shows only the name of the file and how many words it has, and a double click opens it in a
+  large sheet. The name of the file is its title: choose it well, and do not repeat it as a heading.
 - **Image:** a `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg` or `.gif` file. To add one, copy it into the
   folder of the board and leave the original where it was. If the name is taken, use `photo 2.png`.
 - **Link:** a `.link` file, a text with the address in a line: `URL=https://example.com/page`. Only
@@ -136,9 +139,11 @@ Each folder has its own, with the position of **its** cards:
   line. See "Comments" below.
 - `locked: true`: the user locked the card, of any kind. Do not move it or change its size. Its text and
   its look can still change. Never write or remove it, unless the user asks.
-- `style`, only for notes: `heading` or `swatch`. A `heading` is large text with no card behind it,
+- `style`, only for notes: `document`, `heading` or `swatch`. A `document` is a long text that opens in
+  its own sheet: use it when the text matters more than seeing it on the board. Its `color` paints
+  the icon, and it does not use `w` or `h`. Taking the style out makes it a normal note. A `heading` is large text with no card behind it,
   to name an area of the board. A `swatch` is a sample of a color: its `.md` file has only the hex
-  code, such as `#A9CDF0`. Neither uses `color` or `h`. Any other style shows as a normal note.
+  code, such as `#A9CDF0`. These two do not use `color` or `h`. Any other style shows as a normal note.
 - `icon`, only for boards: a name from Phosphor Icons (`sword`, `crown`, `map-trifold`, `book-open`)
   or up to four capital letters or digits: `text:REC`. Give every new board an icon and a color.
   A name that does not exist shows the default icon.
@@ -233,7 +238,7 @@ Work out the sizes before you write the positions:
   below.
 - **Heading:** 8 of height plus 36 for each line. With a width of 400 a line fits about 26 letters.
 - **Swatch:** 144 × 144, always.
-- **Board**, and a shortcut to one: 144 × 124, always.
+- **Board**, a shortcut to one, and a document: 144 × 124, always.
 - **Image:** `w × pixels high / pixels wide`, counting only the part that `crop` leaves and
   swapping both if `rotate` is 90 or 270. With a `title`, add 36 plus 20 for each line of
   `(w - 48) / 7.5` letters.
@@ -242,8 +247,8 @@ Work out the sizes before you write the positions:
 - **Audio:** `w` or 338 of width, 140 of height.
 - **Any other file:** `w` or 300 of width, 68 of height.
 - **Column:** 78 of height, plus the height of each card and 8 more for each one. Collapsed, 78; empty,
-  178. Inside, a note fits about 41 letters in a line with the default width, and a board is 92 of
-  height. A swatch and a heading keep their height.
+  178. Inside, a note fits about 41 letters in a line with the default width, and a board or a
+  document is 92 of height. A swatch and a heading keep their height.
 
 Then:
 

@@ -194,7 +194,7 @@ fn badge_at(corner: Spot, badge: Option<Area>, tip: Tip) -> Option<Badge> {
 impl Placed {
     fn face(&self) -> Area {
         let area = self.drawn_or_guessed_area();
-        if self.look.is_none() || self.slot.is_some() {
+        if !self.is_compact() || self.slot.is_some() {
             return area;
         }
         Area {
@@ -210,7 +210,7 @@ impl Placed {
         let badges = [self.tag_badge(), self.comment_bubble(), self.padlock()];
         let badges = badges.map(|badge| badge_at(self.spot, badge, tip));
         let Area { x, y, w, h } = area;
-        if self.look.is_none() || self.slot.is_some() {
+        if !self.is_compact() || self.slot.is_some() {
             let center = Spot {
                 x: x + w / 2.0,
                 y: y + h / 2.0,
@@ -1052,7 +1052,7 @@ impl Canvas {
         let (end, area) = self.aimed()?;
         let is_board = |name| {
             let index = self.index_of(name);
-            index.is_some_and(|index| self.cards[index].look.is_some())
+            index.is_some_and(|index| self.cards[index].is_compact())
         };
         let corner = self.view.to_screen(Spot {
             x: area.x,

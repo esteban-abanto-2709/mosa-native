@@ -1,9 +1,12 @@
+use std::mem;
 use std::ops::Range;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::base::input::{Copy, Cut, Escape, Paste, SelectAll};
 use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use note::{Block, Char, Edit, Format, Kind, Link, List, Pos, Strip};
@@ -16,6 +19,11 @@ const PAUSE: Duration = Duration::from_millis(500);
 const BLINK: Duration = Duration::from_millis(500);
 const SCROLL_MARGIN: Pixels = px(8.);
 const CONTEXT: &str = "Note";
+const DOCUMENT_WIDTH: Pixels = px(685.);
+const DOCUMENT_TOP: Pixels = px(36.);
+const DOCUMENT_BOTTOM: Pixels = px(80.);
+
+pub struct Follow(pub String);
 
 actions!(
     note,
@@ -130,6 +138,29 @@ impl Editor {
     pub fn select_all(&mut self, cx: &mut Context<Self>) {
         self.edit.select_all();
         self.moved(cx);
+    }
+
+    pub fn file_moved(&mut self, before: &Path, after: &Path) {
+        self.file.follow(before, after);
+    }
+
+    pub fn reload(&mut self, text: &str, cx: &mut Context<Self>) {
+        let (anchor, head) = (self.edit.anchor(), self.edit.head());
+        self.edit = Edit::new(text.into());
+        let strips = self.edit.document().strips();
+        let near = |pos: Pos| {
+            let strip = pos.strip.min(strips.len().saturating_sub(1));
+            let end = strips.get(strip).map_or(0, |strip| strip.chars.len());
+            Pos::new(strip, pos.at.min(end))
+        };
+        let (anchor, head) = (near(anchor), near(head));
+        self.edit.move_to(anchor, false);
+        self.edit.move_to(head, true);
+        self.page = Arc::new(self.page.next(self.edit.document()));
+        self.composed = None;
+        self.goal = None;
+        self.pause = None;
+        cx.notify();
     }
 
     pub fn go_to(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
@@ -449,11 +480,59 @@ impl Editor {
     }
 
     pub fn draw(this: &Entity<Self>, height: Option<f64>, zoom: f64, cx: &App) -> AnyElement {
+        let wheel = this.clone();
+        Self::draw_field(this, cx)
+            .when_some(height, |field, height| {
+                field
+                    .h(px((height * zoom) as f32))
+                    .overflow_hidden()
+                    .track_scroll(&this.read(cx).scroll)
+                    .on_scroll(move |event, window, cx| {
+                        wheel.update(cx, |this, cx| this.roll(event, window, cx));
+                    })
+            })
+            .child(Self::field(this, zoom, cx))
+            .into_any_element()
+    }
+
+    pub fn draw_sheet(this: &Entity<Self>, cx: &App) -> AnyElement {
+        let scroll = &this.read(cx).scroll;
+        let text = div()
+            .max_w(DOCUMENT_WIDTH)
+            .pt(DOCUMENT_TOP)
+            .pb(DOCUMENT_BOTTOM)
+            .child(Self::field(this, 1.0, cx));
+        div()
+            .relative()
+            .size_full()
+            .child(
+                Self::draw_field(this, cx)
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(scroll)
+                    .pr(px(16.))
+                    .child(text)
+                    .test_support(),
+            )
+            .vertical_scrollbar(scroll)
+            .into_any_element()
+    }
+
+    fn field(this: &Entity<Self>, zoom: f64, cx: &App) -> Field {
         let editor = this.read(cx);
-        let field = Field {
-            view: PageView::new(&editor.page, editor.print, zoom).for_editing(),
+        let view = PageView::new(&editor.page, editor.print, zoom);
+        Field {
+            view: if editor.print.is_document {
+                view
+            } else {
+                view.for_editing()
+            },
             editor: this.clone(),
-        };
+        }
+    }
+
+    fn draw_field(this: &Entity<Self>, cx: &App) -> Stateful<Div> {
+        let editor = this.read(cx);
         let on = |act: fn(&mut Self, &mut Window, &mut Context<Self>)| {
             let this = this.clone();
             move |window: &mut Window, cx: &mut App| {
@@ -479,7 +558,7 @@ impl Editor {
             }
         };
         let (bullets, numbers, tasks) = (list(List::Bullet), list(List::Number), list(List::Task));
-        let (keys, mouse, wheel) = (this.clone(), this.clone(), this.clone());
+        let (keys, mouse) = (this.clone(), this.clone());
         div()
             .id("note")
             .key_context(CONTEXT)
@@ -503,17 +582,16 @@ impl Editor {
                 window.prevent_default();
                 mouse.update(cx, |this, cx| this.press(event, window, cx));
             })
-            .when_some(height, |field, height| {
-                field
-                    .h(px((height * zoom) as f32))
-                    .overflow_hidden()
-                    .track_scroll(&editor.scroll)
-                    .on_scroll(move |event, window, cx| {
-                        wheel.update(cx, |this, cx| this.roll(event, window, cx));
-                    })
-            })
-            .child(field)
-            .into_any_element()
+    }
+
+    fn release(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let is_click = mem::take(&mut self.is_selecting) && self.edit.is_empty();
+        if is_click
+            && self.print.is_document
+            && let Some(link) = self.page.link_at(at)
+        {
+            cx.emit(Follow(link.url().into()));
+        }
     }
 
     fn marks(&self, window: &Window, cx: &App) -> Marks {
@@ -610,6 +688,8 @@ fn full_address(typed: &str) -> String {
 fn units(chars: &[Char]) -> usize {
     chars.iter().map(|char| char.shown.len_utf16()).sum()
 }
+
+impl EventEmitter<Follow> for Editor {}
 
 impl EntityInputHandler for Editor {
     fn text_for_range(
@@ -759,8 +839,8 @@ impl Element for Field {
         window.on_mouse_event(move |event: &MouseMoveEvent, _, _, cx| {
             dragged.update(cx, |editor, cx| editor.drag(event, cx));
         });
-        window.on_mouse_event(move |_: &MouseUpEvent, _, _, cx| {
-            released.update(cx, |editor, _| editor.is_selecting = false);
+        window.on_mouse_event(move |event: &MouseUpEvent, _, _, cx| {
+            released.update(cx, |editor, cx| editor.release(event.position, cx));
         });
         self.view
             .paint(id, inspector, bounds, state, boxes, window, cx);

@@ -19,7 +19,7 @@ use note::Format;
 use crate::board_picker::{BoardPicker, PickBoard};
 use crate::canvas::{
     Canvas, Clip, Commented, CopyList, Crumb, FindCard, FollowLink, OpenBoard, OpenImage,
-    OpenSwatch, OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
+    OpenSwatch, OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft, sheet,
 };
 use crate::colors::{ColorEvent, ColorPanel};
 use crate::comment_panel::CommentPanel;
@@ -1084,19 +1084,27 @@ impl Boards {
                 }
             }
         };
+        let has_sheet = matches!(&self.page, Page::Board(canvas) if canvas.read(cx).has_sheet());
+        let rail = if has_sheet {
+            sheet::rail_edges(window)
+        } else {
+            px(0.)..toolbar::WIDTH
+        };
         Some((
             menu,
             div()
                 .absolute()
                 .left(toolbar::WIDTH - px(5.))
                 .top_0()
-                .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                    if event.position.x > toolbar::WIDTH {
-                        this.open = None;
-                        this.stop_commenting(window, cx);
-                        cx.notify();
-                    }
-                }))
+                .on_mouse_down_out(
+                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                        if !rail.contains(&event.position.x) {
+                            this.open = None;
+                            this.stop_commenting(window, cx);
+                            cx.notify();
+                        }
+                    }),
+                )
                 .child(toolbar::popover(true, cx).child(content))
                 .into_any_element(),
         ))
@@ -1730,7 +1738,7 @@ fn describe(folder: &Path, error: &Error) -> SharedString {
 
 impl Render for Boards {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let (page, toolbar, draft) = match &self.page {
+        let (page, toolbar, draft, sheet) = match &self.page {
             Page::Board(canvas) => {
                 let this = cx.weak_entity();
                 let on_event = move |event, window: &mut Window, cx: &mut App| {
@@ -1738,7 +1746,10 @@ impl Render for Boards {
                 };
                 let draft = self.render_draft(canvas, cx);
                 let page = canvas.clone().into_any_element();
-                let cards = canvas.read(cx).card_tools(cx);
+                let behind = canvas.read(cx).card_tools(cx);
+                let written = canvas.read(cx).sheet_tools(cx);
+                let is_sheet = written.is_some();
+                let cards = written.or_else(|| behind.clone());
                 if let Some(cards) = &cards {
                     self.card_tools = cards.clone();
                 }
@@ -1773,21 +1784,38 @@ impl Render for Boards {
                 if !fits {
                     self.open = None;
                 }
+                let mut open = self.render_menu(window, cx);
+                let sheet = is_sheet.then(|| {
+                    let bar = Bar {
+                        top: sheet::ABOVE_RAIL,
+                        cards,
+                        last_cards: self.card_tools.clone(),
+                        hovered: None,
+                        open: open.take(),
+                        is_sheet: true,
+                    };
+                    let tools = toolbar::draw_sheet_tools(bar, on_event.clone(), window, cx);
+                    canvas.update(cx, |canvas, cx| {
+                        let sheet = canvas.render_sheet(tools, window, cx);
+                        sheet.map(IntoElement::into_any_element)
+                    })
+                });
                 let bar = Bar {
                     top: windows::TITLE_BAR + PATH_HEIGHT,
-                    cards,
+                    cards: behind,
                     last_cards: self.card_tools.clone(),
                     hovered: self.hovered,
-                    open: self.render_menu(window, cx),
+                    open,
+                    is_sheet: false,
                 };
                 let toolbar = toolbar::draw(bar, on_event, window, cx);
-                (page, Some(toolbar), draft)
+                (page, Some(toolbar), draft, sheet.flatten())
             }
             Page::Problem(problem) => {
                 let page = self.render_problem(problem.clone(), cx);
                 self.images
                     .update(cx, |images, cx| images.show(Vec::new(), false, cx));
-                (page.into_any_element(), None, None)
+                (page.into_any_element(), None, None, None)
             }
         };
         let guest = match &self.page {
@@ -1842,6 +1870,7 @@ impl Render for Boards {
             .children(self.render_swatch_panel(cx))
             .children(self.render_badge_menu(cx))
             .children(self.render_comment(cx))
+            .children(sheet)
             .children(self.viewer.clone().filter(|_| self.image_editor.is_none()))
             .children(self.image_editor.clone())
             .child(windows::title_bar(
@@ -1861,6 +1890,7 @@ mod tests {
     mod card_menu;
     mod clip;
     mod convert;
+    mod documents;
     mod guest;
     mod pan;
     mod screen_reader;

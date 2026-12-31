@@ -287,7 +287,7 @@ impl Canvas {
         for card in stays {
             let area = card.drawn_or_guessed_area();
             let is_aimed = self.drop_board.as_ref() == Some(&card.name);
-            let seen_top = if card.look.is_some() { area.y } else { top };
+            let seen_top = if card.is_compact() { area.y } else { top };
             if !column.is_collapsed && !is_aimed && seen_top + area.h / 2.0 >= cursor.y {
                 break;
             }
@@ -657,13 +657,21 @@ impl Canvas {
 
     fn count(&self, column: &Column) -> String {
         let cards = column.cards.iter().filter_map(|name| self.index_of(name));
-        let (boards, cards): (Vec<_>, Vec<_>) =
-            cards.partition(|index| self.cards[*index].look.is_some());
-        count_label(&board::Board {
-            boards: boards.len(),
-            cards: cards.len(),
-            ..Default::default()
-        })
+        let (mut boards, mut plain, mut documents) = (0, 0, 0);
+        for card in cards.map(|index| &self.cards[index]) {
+            match &card.look {
+                Some(_) => boards += 1,
+                None if card.is_document() => documents += 1,
+                None => plain += 1,
+            }
+        }
+        count_label(boards, plain, documents)
+    }
+
+    #[cfg(test)]
+    pub fn column_count(&self, id: &str) -> String {
+        let column = self.columns.iter().find(|column| column.id == id);
+        self.count(column.unwrap())
     }
 
     pub(super) fn render_column(&self, index: usize, cx: &Context<Self>) -> Option<AnyElement> {

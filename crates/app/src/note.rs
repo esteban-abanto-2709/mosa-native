@@ -13,6 +13,7 @@ pub use self::caret::Marks;
 use crate::theme::{HEADING_FONT, Paper, palette};
 
 pub const TEXT_SIZE: f64 = 14.0;
+const DOCUMENT_SIZE: f64 = 16.0;
 pub const LINE_HEIGHT: f64 = 20.0;
 pub const HEADING_SIZE: (f64, f64) = (28.0, 36.0);
 const CODE_SIZE: f64 = 13.0;
@@ -23,6 +24,8 @@ const CHECKBOX: f64 = 16.0;
 const GAP: f64 = 8.0;
 const ITEM_GAP: f64 = 10.0;
 const RULE_GAP: f64 = 16.0;
+const DOCUMENT_GAP: f64 = 12.0;
+const DOCUMENT_RULE_GAPS: (f64, f64) = (22.0, 19.0);
 const CELL: f64 = 8.0;
 const CODE_PADDING: (f64, f64) = (10.0, 8.0);
 const QUOTE_EDGE: f64 = 3.0;
@@ -36,12 +39,21 @@ const HAIR: Pixels = px(1.);
 pub struct Print {
     pub paper: Option<Paper>,
     pub is_heading: bool,
+    pub is_document: bool,
 }
 
 impl Print {
+    pub const DOCUMENT: Self = Self {
+        paper: None,
+        is_heading: false,
+        is_document: true,
+    };
+
     pub fn size(self) -> (f64, f64) {
         if self.is_heading {
             HEADING_SIZE
+        } else if self.is_document {
+            (DOCUMENT_SIZE, LINE_HEIGHT)
         } else {
             (TEXT_SIZE, LINE_HEIGHT)
         }
@@ -50,10 +62,12 @@ impl Print {
     fn strip_size(self, strip: &Strip) -> (f64, f64) {
         match strip.heading {
             _ if self.is_heading => HEADING_SIZE,
+            1 if self.is_document => (24.0, 29.0),
+            2 if self.is_document => (18.0, 29.0),
             1 => (20.0, 28.0),
             2 => (15.0, 25.0),
             _ if strip.kind == Kind::Code => (CODE_SIZE, LINE_HEIGHT),
-            _ => (TEXT_SIZE, LINE_HEIGHT),
+            _ => self.size(),
         }
     }
 }
@@ -136,6 +150,7 @@ pub struct Setting {
     width: Pixels,
     zoom: f64,
     is_heading: bool,
+    text_size: f64,
     inks: Inks,
     font: Font,
 }
@@ -177,10 +192,16 @@ pub struct Page {
     sheet: Mutex<Sheet>,
 }
 
-fn gap(above: &Strip, below: &Strip) -> f64 {
+fn gap(above: &Strip, below: &Strip, print: Print) -> f64 {
     let is_row = |strip: &Strip| strip.cell().map(|place| place.table);
     if above.block == below.block || is_row(above).is_some() && is_row(above) == is_row(below) {
         0.0
+    } else if print.is_document {
+        match (above.kind, below.kind) {
+            (_, Kind::Rule) => DOCUMENT_RULE_GAPS.0,
+            (Kind::Rule, _) => DOCUMENT_RULE_GAPS.1,
+            _ => DOCUMENT_GAP,
+        }
     } else if above.kind == Kind::Rule || below.kind == Kind::Rule {
         RULE_GAP
     } else if above.depth > 0 && below.depth > 0 {
@@ -402,6 +423,10 @@ impl Page {
         }
     }
 
+    pub fn words(&self) -> usize {
+        self.document.words()
+    }
+
     #[cfg(test)]
     pub fn shown(&self) -> Vec<String> {
         self.document.strips().iter().map(Strip::text).collect()
@@ -445,7 +470,10 @@ impl Page {
 
     pub fn guessed_height(&self, print: Print, letters: impl Fn(f64) -> f64) -> f64 {
         let strips = self.document.strips();
-        let gaps: f64 = strips.windows(2).map(|pair| gap(&pair[0], &pair[1])).sum();
+        let gaps: f64 = strips
+            .windows(2)
+            .map(|pair| gap(&pair[0], &pair[1], print))
+            .sum();
         let heights = strips.iter().map(|strip| {
             let (text_size, row) = print.strip_size(strip);
             let count = strip.chars.len() as f64;
@@ -540,7 +568,7 @@ impl Page {
             let (quote_left, quote_right, quote_top_padding) = quote_padding(strip);
             let col = strip.cell().map_or(0, |place| place.col);
             if col == 0 {
-                y += scaled(above.map_or(0.0, |above| gap(above, strip)));
+                y += scaled(above.map_or(0.0, |above| gap(above, strip, print)));
                 if is_quoted && above.is_none_or(|above| above.quote != strip.quote) {
                     quote_top = y;
                     y += scaled(quote_top_padding);
@@ -631,6 +659,7 @@ impl Page {
         };
         let brush = Brush {
             zoom: setting.zoom,
+            text_size: setting.text_size,
             inks: setting.inks,
         };
         let origin = sheet.origin;
@@ -681,6 +710,7 @@ impl Page {
 
 struct Brush {
     zoom: f64,
+    text_size: f64,
     inks: Inks,
 }
 
@@ -787,7 +817,7 @@ impl Brush {
             underline: None,
             strikethrough: None,
         };
-        let size = self.scaled(TEXT_SIZE);
+        let size = self.scaled(self.text_size);
         let line = window
             .text_system()
             .shape_line(text.into(), size, &[run], None);
@@ -855,6 +885,11 @@ impl Element for PageView {
             width: px(0.),
             zoom: self.zoom,
             is_heading: self.print.is_heading,
+            text_size: if self.print.is_document {
+                DOCUMENT_SIZE
+            } else {
+                TEXT_SIZE
+            },
             inks: Inks::new(self.print.paper, cx),
             font: window.text_style().font(),
         };

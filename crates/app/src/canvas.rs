@@ -13,6 +13,7 @@ mod link_form;
 mod pan;
 mod player;
 mod previews;
+pub mod sheet;
 mod tags;
 mod tray;
 
@@ -50,10 +51,11 @@ use self::link_form::LinkForm;
 use self::pan::{Pan, keep_presses};
 use self::player::{Players, Slider};
 use self::previews::Previews;
+use self::sheet::{Title, document_name, new_name};
 use self::tray::Tray;
 use crate::boards::HOME;
 use crate::boards::{describe_left, is_missing};
-use crate::editor::{Editor, copied_note};
+use crate::editor::{Editor, Follow, copied_note};
 use crate::format_bar::TextEdit;
 use crate::geometry::{Area, FIT, FRAME, Spot, View, reading_order};
 use crate::grid::{Grid, snap_spot};
@@ -71,6 +73,8 @@ const CARD_WIDTH: f64 = 300.0;
 const BOARD_WIDTH: f64 = 144.0;
 const BOARD_HEIGHT: f64 = 124.0;
 const BOARD_TILE: f64 = 72.0;
+const PAGE_WIDTH: f64 = 56.0;
+const PAGE_MARGIN: f64 = 8.0;
 const ROW_HEIGHT: f64 = 92.0;
 const ROW_TILE: f64 = 60.0;
 const BOARD_NAME_SIZE: f64 = 15.0;
@@ -106,6 +110,11 @@ const GRIP: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12
 const ARROW: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10M7 17 17 7"/></svg>"##;
 const LINE_HALF: f64 = 60.0;
 const LINE_DRAFT: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><path d="M0 120 114 6" stroke="#000" stroke-width="2"/><path d="M120 0 116 11 109 4z"/></svg>"##;
+const PAGE_SHADOW: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 72 88"><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter><path d="M0 1h40l16 16v56H0z" filter="url(#soft)"/></svg>"##;
+const PAGE_SHEET: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 72 88"><path d="M0 0h40l16 16v56H0z"/></svg>"##;
+const PAGE_EDGE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 72 88"><path d="M0 0h40l16 16v56H0z" fill="none" stroke="#000" stroke-width="2"/></svg>"##;
+const PAGE_FOLD: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 72 88"><path d="M40 0v16h16z"/></svg>"##;
+const PAGE_MARKS: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 72 88"><path d="M13 33v-3h12v3M19 30v13M16.5 43h5M31 32h12M31 40h12M13 51h30" fill="none" stroke="#000" stroke-width="2.4"/></svg>"##;
 const SHORTCUT_OFFSET: (f64, f64) = (60.0, 50.0);
 const SYNCED_OFFSET: f64 = 20.0;
 const SAME_HEIGHT: f64 = 0.01;
@@ -157,7 +166,7 @@ enum Leads {
 impl BoardLook {
     fn new(board: Board, color: Option<u32>, leads: Leads) -> Self {
         Self {
-            count: count_label(&board).into(),
+            count: count_label(board.boards, board.cards, 0).into(),
             glyph: Glyph::new(board.icon.as_deref()),
             color: color.unwrap_or(theme::BOARD),
             cover: board.cover,
@@ -302,7 +311,7 @@ impl Placed {
 
     fn fit(&mut self) {
         if let Some(slot) = self.slot {
-            let height = self.look.is_some().then_some(ROW_HEIGHT);
+            let height = self.is_compact().then_some(ROW_HEIGHT);
             (self.width, self.height) = (slot.width, height);
             return;
         }
@@ -313,7 +322,7 @@ impl Placed {
         };
         let own_width = self.place.width.unwrap_or(usual_width);
         (self.width, self.height) = match self.style() {
-            _ if self.look.is_some() => (BOARD_WIDTH, Some(BOARD_HEIGHT)),
+            _ if self.is_compact() => (BOARD_WIDTH, Some(BOARD_HEIGHT)),
             Some(Style::Swatch) => (SWATCH_WIDTH, None),
             Some(Style::Heading) => (own_width, None),
             _ => (
@@ -361,6 +370,38 @@ impl Placed {
         self.style() == Some(Style::Swatch)
     }
 
+    fn is_document(&self) -> bool {
+        self.style() == Some(Style::Document)
+    }
+
+    fn tile(&self) -> Option<f64> {
+        let page = self.is_document().then_some(PAGE_WIDTH);
+        page.or(self.look.as_ref().map(|_| BOARD_TILE))
+    }
+
+    fn is_compact(&self) -> bool {
+        self.tile().is_some()
+    }
+
+    fn shows_text(&self) -> bool {
+        self.is_note && !self.is_swatch() && !self.is_document()
+    }
+
+    fn title(&self) -> &str {
+        if self.is_document() {
+            let source = self.source.as_ref();
+            return document_name(source.map_or(&self.name, |it| &it.name));
+        }
+        &self.text
+    }
+
+    fn detail(&self) -> SharedString {
+        if let Some(look) = &self.look {
+            return look.count.clone();
+        }
+        plural(self.page.words(), "word").into()
+    }
+
     fn is_board(&self) -> bool {
         { self.look.as_ref() }.is_some_and(|look| look.leads == Leads::Inside)
     }
@@ -386,6 +427,7 @@ impl Placed {
         Print {
             paper: self.paper(),
             is_heading: self.is_heading(),
+            is_document: false,
         }
     }
 
@@ -463,16 +505,19 @@ impl Placed {
     }
 }
 
-pub fn count_label(board: &Board) -> String {
-    let count = |count: usize, noun: &str| {
-        let plural = if count == 1 { "" } else { "s" };
-        format!("{count} {noun}{plural}")
-    };
-    match (board.boards, board.cards) {
-        (0, cards) => count(cards, "card"),
-        (boards, 0) => count(boards, "board"),
-        (boards, cards) => format!("{}, {}", count(boards, "board"), count(cards, "card")),
+fn plural(count: usize, noun: &str) -> String {
+    let end = if count == 1 { "" } else { "s" };
+    format!("{count} {noun}{end}")
+}
+
+pub fn count_label(boards: usize, cards: usize, documents: usize) -> String {
+    let counts = [(boards, "board"), (cards, "card"), (documents, "document")];
+    let counts = counts.into_iter().filter(|(count, _)| *count > 0);
+    let counts: Vec<_> = counts.map(|(count, noun)| plural(count, noun)).collect();
+    if counts.is_empty() {
+        return plural(0, "card");
     }
+    counts.join(", ")
 }
 
 pub struct OpenBoard {
@@ -628,7 +673,9 @@ struct Editing {
     editor: Entity<Editor>,
     moves: usize,
     may_grow: bool,
+    title: Option<Title>,
     _moves: Subscription,
+    _follows: Subscription,
 }
 
 struct Naming {
@@ -1027,7 +1074,7 @@ impl Canvas {
     }
 
     pub fn card_tools(&self, cx: &App) -> Option<CardTools> {
-        if let Some(editing) = &self.editing {
+        if let Some(editing) = self.editing.as_ref().filter(|it| it.title.is_none()) {
             return Some(CardTools {
                 text: Some(editing.editor.read(cx).tools()),
                 ..CardTools::default()
@@ -1043,19 +1090,19 @@ impl Canvas {
         let takes_color = colors.clone().next().is_some();
         let color = colors.next().flatten();
         let is_same = colors.all(|other| other == color);
-        let action = self.card_action();
+        let actions = self.card_actions();
         let look = first.and_then(|card| card.look.as_ref());
         let look = look.filter(|_| self.board_choice().is_some());
         let board_icon = look.map(|look| look.glyph.clone());
         let takes_tags = !self.chosen_tags().is_empty();
         let takes_comment = self.takes_comment();
-        (takes_color || action.is_some() || takes_tags || takes_comment).then(|| CardTools {
+        (takes_color || !actions.is_empty() || takes_tags || takes_comment).then(|| CardTools {
             text: None,
             line: None,
             locks: self.locks(),
             can_restack: self.can_restack(),
             takes_color,
-            action,
+            actions,
             can_sync: self.can_sync(),
             color: color.filter(|_| is_same),
             board_icon,
@@ -1162,29 +1209,39 @@ impl Canvas {
             .update(cx, |saver, cx| saver.run(work, done, window, cx));
     }
 
-    fn card_action(&self) -> Option<CardAction> {
+    fn card_actions(&self) -> Vec<CardAction> {
         if !self.selected_columns.is_empty() {
             let is_alone = self.selected_columns.len() == 1 && self.selected.is_empty();
-            return is_alone.then_some(CardAction::ConvertToBoard);
+            let action = is_alone.then_some(CardAction::ConvertToBoard);
+            return action.into_iter().collect();
         }
         let mut cards = self.selected_cards();
-        let first = cards.next()?;
+        let Some(first) = cards.next() else {
+            return Vec::new();
+        };
         if cards.next().is_none() && first.look.is_some() {
-            if first.is_board() {
-                return (first.text == first.name).then_some(CardAction::CreateShortcut);
-            }
-            return self.destination(first).map(|_| CardAction::FindOriginal);
+            let action = if first.is_board() {
+                (first.text == first.name).then_some(CardAction::CreateShortcut)
+            } else {
+                self.destination(first).map(|_| CardAction::FindOriginal)
+            };
+            return action.into_iter().collect();
         }
-        if self.selected_cards().all(Placed::is_heading) {
-            return Some(CardAction::ConvertToNote);
+        if self.selected_cards().all(Placed::is_heading)
+            || self.selected_cards().all(Placed::is_document)
+        {
+            return vec![CardAction::ConvertToNote];
         }
         let is_plain = |card: &Placed| card.is_note && card.style().is_none();
-        let are_plain = self.selected_cards().all(is_plain);
-        are_plain.then_some(CardAction::ConvertToHeading)
+        if self.selected_cards().all(is_plain) {
+            vec![CardAction::ConvertToHeading, CardAction::ConvertToDocument]
+        } else {
+            Vec::new()
+        }
     }
 
     pub fn act(&mut self, action: CardAction, window: &mut Window, cx: &mut Context<Self>) {
-        if action != CardAction::CreateSynced && self.card_action() != Some(action) {
+        if action != CardAction::CreateSynced && !self.card_actions().contains(&action) {
             return;
         }
         let style = match action {
@@ -1192,6 +1249,7 @@ impl Canvas {
             CardAction::CreateShortcut => return self.create_shortcut(window, cx),
             CardAction::CreateSynced => return self.create_synced(window, cx),
             CardAction::FindOriginal => return self.find_original(cx),
+            CardAction::ConvertToDocument => Some(Style::Document),
             CardAction::ConvertToHeading => Some(Style::Heading),
             CardAction::ConvertToNote => None,
         };
@@ -1399,6 +1457,7 @@ impl Canvas {
             Kind::Table => board::create_table(&folder, x, y),
             Kind::Board => board::create_board(&folder, x, y),
             Kind::Swatch => board::create_swatch(&folder, x, y),
+            Kind::Document => board::create_document(&folder, x, y),
             Kind::Heading => board::create_heading(&folder, x, y),
         };
         self.add_card(work, window, cx);
@@ -1605,6 +1664,7 @@ impl Canvas {
         };
         self.is_behind = !held.is_empty() || self.holds_lines() || self.holds_columns();
         let mut cards = arrange(cards, &columns);
+        self.follow_file(&cards, cx);
         if held.is_empty() && self.shows(&mut cards, &columns) && self.lines == lines {
             return;
         }
@@ -1826,7 +1886,7 @@ impl Canvas {
         }
         self.stop_editing(window, cx);
         self.focus.focus(window, cx);
-        let task = Some(&self.cards[index]).filter(|card| card.is_note && !card.is_swatch());
+        let task = Some(&self.cards[index]).filter(|card| card.shows_text());
         if !adds_to_selection(event)
             && let Some(at) = task.and_then(|card| card.page.task_at(event.position))
         {
@@ -1848,7 +1908,10 @@ impl Canvas {
         }
         let is_only = self.selected.len() == 1 && self.selected_columns.is_empty();
         let is_board = self.cards[index].is_board();
-        self.may_name = event.click_count == 1 && was_selected && is_only && is_board;
+        self.may_name = event.click_count == 1
+            && was_selected
+            && is_only
+            && (is_board || self.cards[index].is_document());
         if !was_selected || event.click_count == 2 {
             self.select_only(index);
         }
@@ -1912,7 +1975,7 @@ impl Canvas {
     }
 
     fn start_naming(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let name = self.cards[index].text.clone();
+        let name = self.cards[index].title().to_string();
         let field = cx.new(|cx| {
             let mut field = InputState::new(window, cx);
             field.set_value(name, window, cx);
@@ -2010,6 +2073,13 @@ impl Canvas {
         self.notice = None;
         match step {
             Step::Move(changes) => self.put_back(changes, Some(way), window, cx),
+            Step::Rename { from, to, .. } if self.is_own_note(&from) => {
+                let folder = self.folder.clone();
+                self.send_title(File { folder, name: from }, to, Some(way), window, cx);
+            }
+            Step::RenameElsewhere { file, to } => {
+                self.send_title(file, to, Some(way), window, cx);
+            }
             Step::Rename { from, to, look } => {
                 let dress = look.map_or(Dress::Keep, Dress::Shift);
                 self.send_name(from, to, dress, Some(way), window, cx);
@@ -2581,7 +2651,12 @@ impl Canvas {
         let typed = typed.trim().to_string();
         let from = self.cards[index].name.clone();
         let is_first = self.unnamed.take_if(|name| *name == from).is_some();
-        if is_first {
+        if self.cards[index].is_document() {
+            let file = self.file(index);
+            if let Some(typed) = new_name(&file.name, &typed) {
+                self.send_title(file, typed, None, window, cx);
+            }
+        } else if is_first {
             let typed = if typed.is_empty() {
                 from.clone()
             } else {
@@ -2697,21 +2772,27 @@ impl Canvas {
             }
         };
         if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
-            card.name = name.clone();
             card.text = name.clone();
         }
         if name != from {
-            let ends = self.lines.iter_mut().flat_map(board::Line::ends_mut);
-            ends.for_each(|end| end.rename(from, &name));
-            let columns = self.columns.iter_mut();
-            columns.for_each(|column| column.rename(from, &name));
-            if self.selected.remove(from) {
-                self.selected.insert(name.clone());
-            }
+            self.swap_name(from, &name);
             self.file_moved(self.folder.join(from), self.folder.join(&name), true, cx);
         }
         cx.notify();
         name
+    }
+
+    fn swap_name(&mut self, from: &str, to: &str) {
+        if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
+            card.name = to.into();
+        }
+        let ends = self.lines.iter_mut().flat_map(board::Line::ends_mut);
+        ends.for_each(|end| end.rename(from, to));
+        let columns = self.columns.iter_mut();
+        columns.for_each(|column| column.rename(from, to));
+        if self.selected.remove(from) {
+            self.selected.insert(to.into());
+        }
     }
 
     fn file_moved(
@@ -2846,8 +2927,14 @@ impl Canvas {
     ) {
         let card = &self.cards[index];
         let (file, saver) = (self.file(index), self.saver.clone());
-        let editor = cx.new(|cx| Editor::new(file, &card.text, card.print(), saver, window, cx));
-        if at.is_none() && !editor.read(cx).page().is_only_a_table() {
+        let is_sheet = card.is_document();
+        let print = if is_sheet {
+            Print::DOCUMENT
+        } else {
+            card.print()
+        };
+        let editor = cx.new(|cx| Editor::new(file, &card.text, print, saver, window, cx));
+        if at.is_none() && !is_sheet && !editor.read(cx).page().is_only_a_table() {
             editor.update(cx, |editor, cx| editor.select_all(cx));
         }
         let moves = cx.observe_in(&editor, window, |this, editor, window, cx| {
@@ -2856,8 +2943,10 @@ impl Canvas {
                 && editing.moves != moves
             {
                 editing.moves = moves;
-                let index = editing.index;
-                this.show_typed(index, editor.read(cx).text());
+                if editing.title.is_none() {
+                    let index = editing.index;
+                    this.show_typed(index, editor.read(cx).text());
+                }
                 cx.notify();
                 Self::after_layout(window, cx, |this, window, cx| {
                     if this.grow_note(window, cx) {
@@ -2868,16 +2957,25 @@ impl Canvas {
                 });
             }
         });
+        let follows = cx.subscribe(&editor, |this, _, Follow(url), cx| {
+            if let Some(index) = this.editing.as_ref().map(|it| it.index) {
+                this.follow(index, url, cx);
+            }
+        });
         self.editing = Some(Editing {
             index,
             editor,
             moves: 0,
             may_grow: false,
+            title: is_sheet.then(|| self.title(index, window, cx)),
             _moves: moves,
+            _follows: follows,
         });
         Self::after_layout(window, cx, move |this, window, cx| {
             let fits = !this.is_cut(cx);
-            if let Some(editing) = &mut this.editing {
+            if let Some(editing) = &mut this.editing
+                && editing.title.is_none()
+            {
                 editing.may_grow = fits;
                 if let Some(at) = at {
                     let editor = editing.editor.clone();
@@ -2937,38 +3035,59 @@ impl Canvas {
         self.showing_copies = None;
         self.stop_labeling(window, cx);
         self.stop_titling(window, cx);
-        if let Some(Editing { index, editor, .. }) = self.editing.take() {
+        if let Some(Editing {
+            index,
+            editor,
+            title,
+            ..
+        }) = self.editing.take()
+        {
             editor.update(cx, |editor, cx| editor.save(window, cx));
             let text = editor.read(cx).text().to_string();
             self.write(&self.file(index), &text);
             self.focus.focus(window, cx);
+            if let Some(typed) = title.and_then(|title| self.typed_title(index, &title, cx)) {
+                self.send_title(self.file(index), typed, None, window, cx);
+            }
         }
         self.release(cx);
         cx.notify();
     }
 
     fn keep_mine(&mut self, file: &File, window: &mut Window, cx: &mut Context<Self>) {
-        self.stop_editing(window, cx);
+        match self.sheet_of(file) {
+            Some(editor) => editor.update(cx, |editor, cx| editor.save(window, cx)),
+            None => self.stop_editing(window, cx),
+        }
         self.saver
             .update(cx, |saver, cx| saver.keep_mine(file, window, cx));
     }
 
     fn use_file(&mut self, file: File, window: &mut Window, cx: &mut Context<Self>) {
-        self.stop_editing(window, cx);
+        if self.sheet_of(&file).is_none() {
+            self.stop_editing(window, cx);
+        }
         let reading = cx.background_spawn(async move {
             let note = board::read_note(&file.folder, &file.name);
             (file, note)
         });
-        self.opening = Some(cx.spawn(async move |this, cx| {
+        self.opening = Some(cx.spawn_in(window, async move |this, cx| {
             let (file, note) = reading.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 match note {
                     Ok(note) => {
+                        if let Some(editor) = this.sheet_of(&file) {
+                            editor.update(cx, |editor, cx| editor.reload(note.text(), cx));
+                        }
                         this.write(&file, note.text());
                         this.saver
                             .update(cx, |saver, cx| saver.use_file(file, note, cx));
                     }
                     Err(error) if is_missing(&error) => {
+                        if this.sheet_of(&file).is_some() {
+                            this.editing = None;
+                            this.focus(window, cx);
+                        }
                         this.saver.update(cx, |saver, cx| saver.forget(&file, cx));
                     }
                     Err(error) => {
@@ -3039,6 +3158,10 @@ impl Canvas {
 
     fn show_caret(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let caret = match (&self.editing, &self.captioning) {
+            (Some(editing), _) if editing.title.is_some() => {
+                let editor = editing.editor.clone();
+                return editor.update(cx, |editor, cx| editor.show_caret(window, cx));
+            }
             (Some(editing), _) => {
                 let is_fixed = self.cards[editing.index].height.is_some();
                 editing.editor.clone().update(cx, |editor, cx| {
@@ -3451,7 +3574,7 @@ impl Canvas {
             return None;
         };
         let card = self.cards.get(index).filter(|_| !drag.adds)?;
-        let card = Some(card).filter(|card| card.is_note && !card.is_swatch())?;
+        let card = Some(card).filter(|card| card.shows_text())?;
         Some((index, card.page.link_at(at)?))
     }
 
@@ -3528,7 +3651,7 @@ impl Canvas {
         let editor = self
             .editing
             .as_ref()
-            .filter(|editing| editing.index == index)
+            .filter(|editing| editing.index == index && editing.title.is_none())
             .map(|editing| &editing.editor);
         let is_selected = self.selected.contains(&card.name) && editor.is_none();
         let ring = BoxShadow::new(px(0.), px(0.), palette(cx).text).spread_radius(SELECTION_WIDTH);
@@ -3539,21 +3662,26 @@ impl Canvas {
             Vec::new()
         };
         let zoom = self.view.zoom;
-        let has_shadow = card.look.is_none() && card.image.is_none() && !card.is_heading();
+        let has_shadow = !card.is_compact() && card.image.is_none() && !card.is_heading();
         let cut_ring = (is_selected && is_cut_out && has_shadow)
             .then(|| selection_ring(cx).rounded(px((4.0 * zoom) as f32)));
         let drawn = match &card.look {
-            Some(look) => {
+            _ if card.is_compact() => {
                 let file = card.picture_file(self.folder.join(&card.name));
                 let picture = self.picture(&file, cx);
                 let name = self.render_name(index, cx);
-                if card.slot.is_some() {
-                    draw_row(look, picture, name, card.width, shadow, zoom, cx)
-                } else {
-                    draw_board(look, picture, name, shadow, zoom, cx)
-                }
+                let row = card.slot.map(|_| card.width);
+                draw_compact(
+                    card,
+                    picture,
+                    name,
+                    row,
+                    is_selected && !is_cut_out,
+                    zoom,
+                    cx,
+                )
             }
-            None if card.image.is_some() => {
+            _ if card.image.is_some() => {
                 let picture = self.images.read(cx).picture(&self.folder.join(&card.name));
                 draw_picture(
                     card,
@@ -3564,11 +3692,11 @@ impl Canvas {
                     cx,
                 )
             }
-            None if card.is_heading() => {
+            _ if card.is_heading() => {
                 let ring = is_selected.then(|| selection_ring(cx));
                 card_box(card, editor, zoom, cx).relative().children(ring)
             }
-            None => match &card.link {
+            _ => match &card.link {
                 _ if let Some(file) = &card.file
                     && self.is_player(card) =>
                 {
@@ -3601,7 +3729,7 @@ impl Canvas {
             cx.listener(move |this, event, window, cx| this.press(&name, event, window, cx))
         };
         let padlock = self.render_padlock(card.padlock(), cx);
-        let is_fixed = card.look.is_some() || card.is_swatch() || card.slot.is_some();
+        let is_fixed = card.is_compact() || card.is_swatch() || card.slot.is_some();
         let is_fixed = is_fixed || card.is_lost || card.place.is_locked;
         let sides = (!is_fixed).then(|| self.render_sides(index, cx));
         let aim = (self.drop_board.as_ref() == Some(&card.name)).then(|| {
@@ -3754,7 +3882,7 @@ impl Canvas {
         }
         let Some(naming) = naming else {
             return name
-                .child(self.cards[index].text.clone())
+                .child(self.cards[index].title().to_string())
                 .on_click(cx.listener(move |this, event, window, cx| {
                     this.click_name(card.clone(), event, window, cx);
                 }))
@@ -3764,7 +3892,11 @@ impl Canvas {
         let edge = BoxShadow::new(px(0.), px(0.), paper).spread_radius(scaled(3.0));
         let field = Input::new(&naming.field)
             .id("board-name")
-            .aria_label("Board name")
+            .aria_label(if self.cards[index].is_document() {
+                "Document name"
+            } else {
+                "Board name"
+            })
             .appearance(false)
             .p_0()
             .text_center()
@@ -4053,14 +4185,81 @@ fn draw_icon(
     div().relative().flex_none().child(tile).child(arrow)
 }
 
-fn draw_board(
-    look: &BoardLook,
+fn draw_page(card: &Placed, height: f64, is_selected: bool, zoom: f64, cx: &App) -> Div {
+    let scale = height / BOARD_TILE * zoom;
+    let scaled = |length: f64| px((length * scale) as f32);
+    let colors = palette(cx);
+    let paper = card.paper();
+    let sheet = if cx.theme().is_dark() {
+        colors.button_edge
+    } else {
+        colors.page
+    };
+    let layer = |drawing: &'static [u8], color: Hsla| {
+        svg()
+            .data(drawing)
+            .absolute()
+            .left(scaled(-PAGE_MARGIN))
+            .top(scaled(-PAGE_MARGIN))
+            .w(scaled(PAGE_WIDTH + 2.0 * PAGE_MARGIN))
+            .h(scaled(BOARD_TILE + 2.0 * PAGE_MARGIN))
+            .text_color(color)
+    };
+    let ink = paper.as_ref().map_or(colors.text, |paper| paper.ink);
+    div()
+        .relative()
+        .flex_none()
+        .w(scaled(PAGE_WIDTH))
+        .h(scaled(BOARD_TILE))
+        .child(layer(PAGE_SHADOW, colors.shade.opacity(0.2)))
+        .child(layer(PAGE_SHEET, paper.map_or(sheet, |paper| paper.color)))
+        .child(layer(PAGE_FOLD, colors.shade.opacity(0.12)))
+        .child(layer(PAGE_MARKS, ink))
+        .children(is_selected.then(|| layer(PAGE_EDGE, colors.text)))
+}
+
+fn draw_compact(
+    card: &Placed,
     picture: Picture,
     name: AnyElement,
-    shadow: Vec<BoxShadow>,
+    row: Option<f64>,
+    is_selected: bool,
     zoom: f64,
     cx: &App,
 ) -> Div {
+    let scaled = |length: f64| px((length * zoom) as f32);
+    let (side, radius) = match row {
+        Some(_) => (ROW_TILE, 13.0),
+        None => (BOARD_TILE, 14.0),
+    };
+    let icon = match &card.look {
+        Some(look) => {
+            let ring =
+                BoxShadow::new(px(0.), px(0.), palette(cx).text).spread_radius(SELECTION_WIDTH);
+            let shadow = is_selected.then_some(ring).into_iter().collect();
+            draw_icon(
+                look,
+                picture,
+                (scaled(side), scaled(radius)),
+                shadow,
+                zoom,
+                cx,
+            )
+        }
+        None => div()
+            .flex()
+            .flex_none()
+            .justify_center()
+            .w(scaled(side))
+            .child(draw_page(card, side, is_selected, zoom, cx)),
+    };
+    match row {
+        Some(width) => draw_row(icon, name, card.detail(), width, zoom, cx),
+        None => draw_board(icon, name, card.detail(), zoom, cx),
+    }
+}
+
+fn draw_board(icon: Div, name: AnyElement, detail: SharedString, zoom: f64, cx: &App) -> Div {
     let scaled = |length: f64| px((length * zoom) as f32);
     div()
         .flex()
@@ -4069,14 +4268,7 @@ fn draw_board(
         .gap(scaled(8.0))
         .w(scaled(BOARD_WIDTH))
         .p(scaled(4.0))
-        .child(draw_icon(
-            look,
-            picture,
-            (scaled(BOARD_TILE), scaled(14.0)),
-            shadow,
-            zoom,
-            cx,
-        ))
+        .child(icon)
         .child(
             div()
                 .flex()
@@ -4099,22 +4291,20 @@ fn draw_board(
                         .text_size(scaled(12.0))
                         .line_height(scaled(16.0))
                         .text_color(palette(cx).subtle)
-                        .child(look.count.clone()),
+                        .child(detail),
                 ),
         )
 }
 
 fn draw_row(
-    look: &BoardLook,
-    picture: Picture,
+    icon: Div,
     name: AnyElement,
+    detail: SharedString,
     width: f64,
-    shadow: Vec<BoxShadow>,
     zoom: f64,
     cx: &App,
 ) -> Div {
     let scaled = |length: f64| px((length * zoom) as f32);
-    let tile = (scaled(ROW_TILE), scaled(13.0));
     div()
         .flex()
         .gap(scaled(15.0))
@@ -4124,7 +4314,7 @@ fn draw_row(
         .pr(scaled(16.0))
         .pl(scaled(24.0))
         .bg(palette(cx).tint)
-        .child(draw_icon(look, picture, tile, shadow, zoom, cx))
+        .child(icon)
         .child(
             div()
                 .flex_1()
@@ -4143,7 +4333,7 @@ fn draw_row(
                         .text_size(scaled(12.0))
                         .line_height(scaled(16.0))
                         .text_color(palette(cx).subtle)
-                        .child(look.count.clone()),
+                        .child(detail),
                 ),
         )
 }
@@ -4181,11 +4371,11 @@ fn draw_still(card: &Placed, picture: Picture, width: f64, cx: &App) -> Div {
         let caption = draw_caption(card, 1.0, cx);
         return draw_picture(card, picture, caption, false, 1.0, cx);
     }
-    let Some(look) = &card.look else {
+    if !card.is_compact() {
         return card_box(card, None, 1.0, cx);
-    };
-    let name = card.text.clone().into_any_element();
-    draw_row(look, picture, name, width, Vec::new(), 1.0, cx)
+    }
+    let name = card.title().to_string().into_any_element();
+    draw_compact(card, picture, name, Some(width), false, 1.0, cx)
 }
 
 fn drop_offset(kind: Kind) -> (f64, f64) {
@@ -4194,7 +4384,7 @@ fn drop_offset(kind: Kind) -> (f64, f64) {
         Kind::Link => (FILE_DROP_OFFSET.0, LINK_DROP_TOP),
         Kind::Line => (LINE_HALF, LINE_HALF),
         Kind::Column => columns::DROP_OFFSET,
-        Kind::Board => BOARD_DROP_OFFSET,
+        Kind::Board | Kind::Document => BOARD_DROP_OFFSET,
         Kind::Swatch => SWATCH_DROP_OFFSET,
         Kind::Heading => HEADING_DROP_OFFSET,
     }
@@ -4219,13 +4409,12 @@ pub fn draw_draft(kind: Kind, zoom: f64, cx: &App) -> Div {
         return drawn.absolute().left(scaled(-left)).top(scaled(-top));
     }
     let card = Placed::new(draft(kind));
-    let drawn = match &card.look {
-        Some(look) => {
-            let name = card.text.clone().into_any_element();
-            draw_board(look, Picture::Loading, name, Vec::new(), zoom, cx)
-        }
-        None if card.is_heading() => card_box(&card, None, zoom, cx),
-        None => card_box(&card, None, zoom, cx).shadow(shadow),
+    let drawn = if card.is_compact() {
+        let name = card.title().to_string().into_any_element();
+        draw_compact(&card, Picture::Loading, name, None, false, zoom, cx)
+    } else {
+        let is_flat = card.is_heading();
+        card_box(&card, None, zoom, cx).when(!is_flat, |drawn| drawn.shadow(shadow))
     };
     drawn.absolute().left(scaled(-left)).top(scaled(-top))
 }
@@ -4238,6 +4427,7 @@ fn draft(kind: Kind) -> Card {
         Kind::Table => (note(board::TABLE), "Table.md", None),
         Kind::Board => (Content::Board(Board::default()), "Untitled", None),
         Kind::Swatch => (note("#A9CDF0"), "Color.md", Some(Style::Swatch)),
+        Kind::Document => (note(""), "Document.md", Some(Style::Document)),
         Kind::Heading => (note("Heading"), "Heading.md", Some(Style::Heading)),
     };
     Card {
@@ -4333,7 +4523,8 @@ impl Render for Canvas {
         self.images
             .update(cx, |images, cx| images.show(wants, plays, cx));
         let (this, listening) = (cx.entity(), cx.entity());
-        let edited = self.editing.as_ref().map(|editing| editing.index);
+        let edited = self.editing.as_ref().filter(|it| it.title.is_none());
+        let edited = edited.map(|editing| editing.index);
         let edited = edited.filter(|index| !self.cards[*index].is_hidden());
         let is_drawn = |layer: &Layer| match layer {
             Layer::Card(index) => Some(*index) != edited && self.is_in_view(*index),
@@ -4401,7 +4592,7 @@ impl Render for Canvas {
             .children(self.render_link_form(cx))
             .children(self.render_tray_hint(cx))
             .children(self.render_tray_button(cx))
-            .child(self.render_messages(cx));
+            .children((!self.has_sheet()).then(|| self.render_messages(cx)));
         div()
             .size_full()
             .relative()
@@ -4418,6 +4609,14 @@ impl Canvas {
     pub fn chosen(&self) -> [Vec<String>; 3] {
         [&self.selected, &self.selected_columns, &self.selected_lines]
             .map(|chosen| chosen.iter().cloned().collect())
+    }
+
+    pub fn compact(&self, name: &str) -> Option<(String, SharedString, f64, f64)> {
+        let card = &self.cards[self.index_of(name)?];
+        let area = card.drawn_or_guessed_area();
+        let words = (card.title().to_string(), card.detail());
+        card.is_compact()
+            .then_some((words.0, words.1, area.w, area.h))
     }
 
     pub fn is_editing_note(&self) -> bool {
