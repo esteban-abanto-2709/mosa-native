@@ -88,6 +88,7 @@ gpui_kit::assets::icon_assets!(
         TableRowsSplit,
         Tag,
         Trash,
+        X,
     ]
 );
 

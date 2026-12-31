@@ -13,6 +13,7 @@ mod link_form;
 mod pan;
 mod player;
 mod previews;
+pub mod sheet;
 mod tags;
 mod tray;
 
@@ -53,7 +54,7 @@ use self::previews::Previews;
 use self::tray::Tray;
 use crate::boards::HOME;
 use crate::boards::{describe_left, is_missing};
-use crate::editor::{Editor, copied_note};
+use crate::editor::{Editor, Follow, copied_note};
 use crate::format_bar::TextEdit;
 use crate::geometry::{Area, FIT, FRAME, Spot, View, reading_order};
 use crate::grid::{Grid, snap_spot};
@@ -386,6 +387,7 @@ impl Placed {
         Print {
             paper: self.paper(),
             is_heading: self.is_heading(),
+            is_document: false,
         }
     }
 
@@ -628,7 +630,9 @@ struct Editing {
     editor: Entity<Editor>,
     moves: usize,
     may_grow: bool,
+    is_sheet: bool,
     _moves: Subscription,
+    _follows: Subscription,
 }
 
 struct Naming {
@@ -1027,7 +1031,7 @@ impl Canvas {
     }
 
     pub fn card_tools(&self, cx: &App) -> Option<CardTools> {
-        if let Some(editing) = &self.editing {
+        if let Some(editing) = self.editing.as_ref().filter(|it| !it.is_sheet) {
             return Some(CardTools {
                 text: Some(editing.editor.read(cx).tools()),
                 ..CardTools::default()
@@ -2846,8 +2850,14 @@ impl Canvas {
     ) {
         let card = &self.cards[index];
         let (file, saver) = (self.file(index), self.saver.clone());
-        let editor = cx.new(|cx| Editor::new(file, &card.text, card.print(), saver, window, cx));
-        if at.is_none() && !editor.read(cx).page().is_only_a_table() {
+        let is_sheet = card.style() == Some(Style::Document);
+        let print = if is_sheet {
+            Print::DOCUMENT
+        } else {
+            card.print()
+        };
+        let editor = cx.new(|cx| Editor::new(file, &card.text, print, saver, window, cx));
+        if at.is_none() && !is_sheet && !editor.read(cx).page().is_only_a_table() {
             editor.update(cx, |editor, cx| editor.select_all(cx));
         }
         let moves = cx.observe_in(&editor, window, |this, editor, window, cx| {
@@ -2856,8 +2866,10 @@ impl Canvas {
                 && editing.moves != moves
             {
                 editing.moves = moves;
-                let index = editing.index;
-                this.show_typed(index, editor.read(cx).text());
+                if !editing.is_sheet {
+                    let index = editing.index;
+                    this.show_typed(index, editor.read(cx).text());
+                }
                 cx.notify();
                 Self::after_layout(window, cx, |this, window, cx| {
                     if this.grow_note(window, cx) {
@@ -2868,16 +2880,25 @@ impl Canvas {
                 });
             }
         });
+        let follows = cx.subscribe(&editor, |this, _, Follow(url), cx| {
+            if let Some(index) = this.editing.as_ref().map(|it| it.index) {
+                this.follow(index, url, cx);
+            }
+        });
         self.editing = Some(Editing {
             index,
             editor,
             moves: 0,
             may_grow: false,
+            is_sheet,
             _moves: moves,
+            _follows: follows,
         });
         Self::after_layout(window, cx, move |this, window, cx| {
             let fits = !this.is_cut(cx);
-            if let Some(editing) = &mut this.editing {
+            if let Some(editing) = &mut this.editing
+                && !editing.is_sheet
+            {
                 editing.may_grow = fits;
                 if let Some(at) = at {
                     let editor = editing.editor.clone();
@@ -3039,6 +3060,10 @@ impl Canvas {
 
     fn show_caret(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let caret = match (&self.editing, &self.captioning) {
+            (Some(editing), _) if editing.is_sheet => {
+                let editor = editing.editor.clone();
+                return editor.update(cx, |editor, cx| editor.show_caret(window, cx));
+            }
             (Some(editing), _) => {
                 let is_fixed = self.cards[editing.index].height.is_some();
                 editing.editor.clone().update(cx, |editor, cx| {
@@ -3528,7 +3553,7 @@ impl Canvas {
         let editor = self
             .editing
             .as_ref()
-            .filter(|editing| editing.index == index)
+            .filter(|editing| editing.index == index && !editing.is_sheet)
             .map(|editing| &editing.editor);
         let is_selected = self.selected.contains(&card.name) && editor.is_none();
         let ring = BoxShadow::new(px(0.), px(0.), palette(cx).text).spread_radius(SELECTION_WIDTH);
@@ -4333,7 +4358,8 @@ impl Render for Canvas {
         self.images
             .update(cx, |images, cx| images.show(wants, plays, cx));
         let (this, listening) = (cx.entity(), cx.entity());
-        let edited = self.editing.as_ref().map(|editing| editing.index);
+        let edited = self.editing.as_ref().filter(|it| !it.is_sheet);
+        let edited = edited.map(|editing| editing.index);
         let edited = edited.filter(|index| !self.cards[*index].is_hidden());
         let is_drawn = |layer: &Layer| match layer {
             Layer::Card(index) => Some(*index) != edited && self.is_in_view(*index),
@@ -4401,7 +4427,7 @@ impl Render for Canvas {
             .children(self.render_link_form(cx))
             .children(self.render_tray_hint(cx))
             .children(self.render_tray_button(cx))
-            .child(self.render_messages(cx));
+            .children((!self.has_sheet()).then(|| self.render_messages(cx)));
         div()
             .size_full()
             .relative()

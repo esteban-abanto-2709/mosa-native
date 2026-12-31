@@ -1,0 +1,165 @@
+use std::prelude::v1::test;
+
+use super::*;
+
+const NAME: &str = "Welcome.md";
+
+fn write(dir: &TempDir, name: &str, text: &str) {
+    fs::write(dir.path().join(name), text).unwrap();
+}
+
+fn read(dir: &TempDir, name: &str) -> String {
+    fs::read_to_string(dir.path().join(name)).unwrap()
+}
+
+fn mark(dir: &TempDir) {
+    let layout = read(dir, "board.json");
+    let name = r#""name": "Welcome.md","#;
+    let marked = format!("{name}\n      \"style\": \"document\",");
+    write(dir, "board.json", &layout.replace(name, &marked));
+}
+
+fn project<'a>(
+    text: &str,
+    cx: &'a mut TestAppContext,
+) -> (TempDir, Entity<Boards>, &'a mut VisualTestContext) {
+    let (dir, boards, cx) = open(cx);
+    mark(&dir);
+    write(&dir, NAME, text);
+    look(&boards, cx);
+    wait(cx);
+    (dir, boards, cx)
+}
+
+fn has_sheet(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, cx| window.render_frame(cx));
+    boards.read_with(cx, |boards, cx| match &boards.page {
+        Page::Board(canvas) => canvas.read(cx).has_sheet(),
+        Page::Problem(problem) => panic!("{problem}"),
+    })
+}
+
+fn next_frames(cx: &mut VisualTestContext) {
+    for _ in 0..3 {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.simulate_next_frame(cx);
+        });
+    }
+}
+
+fn bounds(id: &'static str, cx: &mut VisualTestContext) -> Bounds<Pixels> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.find(id).bounds()
+    })
+}
+
+#[gpui_kit::test]
+fn a_document_is_written_in_its_sheet_and_every_way_out_saves_it(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("end", cx);
+    for (at, way) in ["close-sheet", "escape", "outside"].into_iter().enumerate() {
+        enter(&boards, NAME, cx);
+        assert!(has_sheet(&boards, cx), "{way}");
+        cx.simulate_input(&format!("{at} "));
+        match way {
+            "escape" => keys("escape", cx),
+            "outside" => cx.simulate_click(point(px(4.), px(300.)), Modifiers::none()),
+            _ => click(way, cx),
+        }
+        settle(cx);
+        assert!(!has_sheet(&boards, cx), "{way}");
+    }
+    assert_eq!(read(&dir, NAME), "2 1 0 end");
+
+    enter(&boards, NAME, cx);
+    cx.simulate_input("3 ");
+    keys("secondary-k", cx);
+    assert!(!has_sheet(&boards, cx) && is_searching(&boards, cx));
+    keys("escape", cx);
+    assert_eq!(read(&dir, NAME), "3 2 1 0 end");
+
+    enter(&boards, NAME, cx);
+    cx.simulate_input("4 ");
+    assert!(!cx.simulate_close());
+    cx.run_until_parked();
+    assert_eq!(read(&dir, NAME), "4 3 2 1 0 end");
+}
+
+#[gpui_kit::test]
+fn selecting_past_the_edge_of_the_sheet_keeps_it_open(cx: &mut TestAppContext) {
+    let (_dir, boards, cx) = project("one two three", cx);
+    enter(&boards, NAME, cx);
+    let sheet = bounds("sheet", cx);
+    let text = bounds("note", cx);
+    let outside = point(sheet.left() - px(10.), text.top() + px(45.));
+    let inside = point(text.left() + px(60.), text.top() + px(45.));
+    let none = Modifiers::none();
+    for (from, to) in [(inside, outside), (outside, inside)] {
+        cx.simulate_mouse_down(from, MouseButton::Left, none);
+        cx.simulate_mouse_move(to, MouseButton::Left, none);
+        cx.simulate_mouse_up(to, MouseButton::Left, none);
+        settle(cx);
+        assert!(has_sheet(&boards, cx));
+    }
+}
+
+#[gpui_kit::test]
+fn the_tools_of_the_sheet_change_its_text(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("one", cx);
+    enter(&boards, NAME, cx);
+    let sheet = bounds("sheet", cx);
+    let bold = tool("Bold", cx);
+    assert!(sheet.contains(&bold), "{bold:?}");
+    keys("secondary-a", cx);
+    use_tool("Bold", cx);
+    use_tool("Text style", cx);
+    use_tool("Text style", cx);
+    assert!(boards.read_with(cx, |boards, _| boards.open.is_none()));
+    use_tool("Text style", cx);
+    keys("escape", cx);
+    assert!(has_sheet(&boards, cx));
+    use_tool("Text style", cx);
+    press("Large heading", cx);
+    keys("escape", cx);
+    assert!(!has_sheet(&boards, cx));
+    assert_eq!(read(&dir, NAME), "# **one**");
+}
+
+#[gpui_kit::test]
+fn a_long_document_scrolls_to_what_is_written(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project(&"A line of a long scene.\n\n".repeat(200), cx);
+    enter(&boards, NAME, cx);
+    let caret = |boards: &Entity<Boards>, cx: &mut VisualTestContext| {
+        wait(cx);
+        next_frames(cx);
+        let sheet = bounds("note", cx);
+        let caret = boards.read_with(cx, |boards, cx| match &boards.page {
+            Page::Board(canvas) => canvas.read(cx).sheet_caret(cx).unwrap(),
+            Page::Problem(problem) => panic!("{problem}"),
+        });
+        (sheet, caret)
+    };
+    let (sheet, start) = caret(&boards, cx);
+    assert!(sheet.contains(&start.center()));
+    keys("secondary-end", cx);
+    cx.simulate_input("The end");
+    let (sheet, end) = caret(&boards, cx);
+    assert!(sheet.contains(&end.center()), "{sheet:?} {end:?}");
+    keys("escape", cx);
+    assert!(read(&dir, NAME).contains("The end"));
+}
+
+#[gpui_kit::test]
+fn a_link_in_a_document_opens_with_a_click(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("[The menu of the night](Menu)", cx);
+    enter(&boards, NAME, cx);
+    cx.simulate_input("See ");
+    let text = bounds("note", cx);
+    let at = point(text.left() + px(80.), text.top() + px(45.));
+    cx.simulate_click(at, Modifiers::none());
+    settle(cx);
+    assert_eq!(path(&boards, cx), "Menu");
+    assert!(!has_sheet(&boards, cx));
+    assert!(read(&dir, NAME).starts_with("See "));
+}

@@ -213,6 +213,7 @@ pub struct Bar {
     pub last_cards: CardTools,
     pub hovered: Option<Kind>,
     pub open: Option<(Menu, AnyElement)>,
+    pub is_sheet: bool,
 }
 
 impl Bar {
@@ -237,6 +238,9 @@ impl Bar {
             .text
             .as_ref()
             .map_or((0, 0), |text| (if text.is_in_table { 6 } else { 2 }, 7));
+        if self.is_sheet {
+            return (text, rich, 1, 26.0);
+        }
         (1 + named + line + text, rich, 1, 25.0)
     }
 
@@ -339,6 +343,7 @@ impl Fit {
 
 struct Rail {
     fit: Fit,
+    is_sheet: bool,
     palette: Palette,
 }
 
@@ -365,6 +370,7 @@ pub fn draw(
     let room = window.viewport_size().height - bar.top;
     let rail = Rail {
         fit: Fit::new(room, &bar),
+        is_sheet: false,
         palette: palette(cx),
     };
     let slide = Transition::new(SLIDE_TIME).easing(SLIDE_EASING);
@@ -407,6 +413,22 @@ pub fn draw(
         )
 }
 
+pub fn draw_sheet_tools(
+    mut bar: Bar,
+    on_event: impl Fn(ToolEvent, &mut Window, &mut App) + Clone + 'static,
+    window: &Window,
+    cx: &App,
+) -> Option<Div> {
+    let text = bar.cards.as_ref()?.text.clone()?;
+    let rail = Rail {
+        fit: Fit::new(window.viewport_size().height - bar.top, &bar),
+        is_sheet: true,
+        palette: palette(cx),
+    };
+    let tools = format_tools(&text, &mut bar, &rail, on_event);
+    Some(div().pt(px(28.)).children(tools))
+}
+
 fn more_button(
     label: &'static str,
     is_on: bool,
@@ -424,15 +446,23 @@ fn more_button(
         .on_click(move |_, window, cx| on_click(window, cx))
         .child(
             div().flex().justify_center().child(
-                div()
+                paint_tile(div(), is_open || is_on, rail)
                     .w(rail.px(32.))
                     .h(rail.px(16.))
                     .rounded(px(4.))
-                    .bg(tile_color(is_open || is_on, rail))
                     .child(svg().data(MORE).size_full().text_color(rail.text)),
             ),
         );
     div().relative().child(more).children(popover)
+}
+
+fn paint_tile(tile: Div, is_open: bool, rail: &Rail) -> Div {
+    if !rail.is_sheet || is_open {
+        return tile.bg(tile_color(is_open, rail));
+    }
+    let edge = div().absolute().inset_0().rounded(px(4.));
+    tile.relative()
+        .child(edge.border_1().border_color(rail.tool_rule))
 }
 
 fn tile_color(is_open: bool, rail: &Rail) -> Hsla {
@@ -677,6 +707,7 @@ pub fn create_menu(
 ) -> AnyElement {
     let rail = Rail {
         fit: Fit::Full,
+        is_sheet: false,
         palette: palette(cx),
     };
     let tools = kinds(Kind::MORE, hovered, &rail, on_event, window, cx);
@@ -872,10 +903,9 @@ fn menu_tool(
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Div {
     let is_open = popover.is_some();
-    let icon = div()
+    let icon = paint_tile(div(), is_open, rail)
         .size(rail.px(32.))
         .rounded(px(4.))
-        .bg(tile_color(is_open, rail))
         .child(drawing);
     let button = button(label, rail)
         .test_support()
@@ -1084,13 +1114,12 @@ fn format_tools(
                     .flex_col()
                     .items_center()
                     .child(
-                        div()
+                        paint_tile(div(), false, rail)
                             .flex()
                             .items_center()
                             .justify_center()
                             .size(rail.px(32.))
                             .rounded(px(4.))
-                            .bg(rail.tool_tile)
                             .child(icon),
                     )
                     .child(name(label, rail)),
