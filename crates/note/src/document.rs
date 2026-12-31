@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use crate::look::{Char, Link, Look};
-use crate::read::{Item, Leaf, LeafKind, Reader, Show};
+use crate::read::{Item, Leaf, LeafKind, Reader, Show, columns};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Marker {
@@ -433,7 +433,7 @@ impl Builder<'_> {
             }
         }
         let mut from = line.lead;
-        let spaces = text.len() - text.trim_start().len();
+        let spaces = text.len() - text.trim_start_matches([' ', '\t']).len();
         if let Some(item) = self.item_at(&at) {
             strip.depth = item.depth;
             strip.indent = item.indent;
@@ -446,7 +446,9 @@ impl Builder<'_> {
                     strip.check = check.map(|check| item.range.start + check + 1);
                 }
             } else {
-                from += spaces.min(item.indent.saturating_sub(line.lead - at.start));
+                let is_before =
+                    |end: &usize| columns(&source[at.start..line.lead + end], 0) < item.indent;
+                from += (0..spaces).take_while(is_before).count();
             }
         }
         if let Some(first) = heading
