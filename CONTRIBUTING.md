@@ -52,7 +52,7 @@ Only one copy of the app runs at a time. To try a change in the code, close the 
 | `docs`         | The guide, how to publish a version, and images   |
 | `scripts`      | What the release needs besides Cargo              |
 | `installer`    | The installer for Windows                         |
-| `examples`     | A small board to try the app and to run the tests |
+| `examples`     | Two projects to try the app. The tests use one    |
 | `target`       | What Cargo builds. It is created on its own       |
 
 ## Take an issue
