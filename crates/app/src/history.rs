@@ -6,6 +6,7 @@ use board::{
 };
 
 use crate::geometry::Spot;
+use crate::saver::File;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Way {
@@ -166,6 +167,10 @@ pub enum Step {
         to: String,
         look: Option<Box<Shift>>,
     },
+    RenameElsewhere {
+        file: File,
+        to: String,
+    },
     Swatch(Dyed),
     Cover(Vec<Covered>),
     Tag(TagChange),
@@ -249,7 +254,7 @@ impl History {
                 Step::Revert(converted) => converted.rename(from, to),
                 Step::Return(dropped) => follow(&mut dropped.name),
                 Step::Land(landing) => follow(&mut landing.name),
-                Step::Tag(_) | Step::Convert { .. } => {}
+                Step::Tag(_) | Step::Convert { .. } | Step::RenameElsewhere { .. } => {}
                 Step::Rename {
                     from: name,
                     to: old,

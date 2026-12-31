@@ -1,5 +1,6 @@
 use std::mem;
 use std::ops::Range;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -137,6 +138,10 @@ impl Editor {
     pub fn select_all(&mut self, cx: &mut Context<Self>) {
         self.edit.select_all();
         self.moved(cx);
+    }
+
+    pub fn file_moved(&mut self, before: &Path, after: &Path) {
+        self.file.follow(before, after);
     }
 
     pub fn reload(&mut self, text: &str, cx: &mut Context<Self>) {

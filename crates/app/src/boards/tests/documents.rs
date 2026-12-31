@@ -227,3 +227,103 @@ fn a_document_deleted_by_another_program_closes_only_if_it_is_let_go(cx: &mut Te
     assert!(!dir.path().join(NAME).exists());
     assert!(!names(&boards, cx).contains(&NAME.to_string()));
 }
+
+fn retitle(typed: &str, key: &str, cx: &mut VisualTestContext) {
+    let field = bounds("sheet", cx);
+    cx.simulate_click(
+        point(field.center().x, field.top() + px(28.)),
+        Modifiers::none(),
+    );
+    keys("secondary-a", cx);
+    cx.simulate_input(typed);
+    if !key.is_empty() {
+        keys(key, cx);
+        next_frames(cx);
+        settle(cx);
+    }
+}
+
+#[gpui_kit::test]
+fn a_document_is_renamed_in_its_header_and_comes_back(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("one", cx);
+    write(&dir, "Menu/Welcome.synced", "Note=Welcome.md\n");
+    let before = layout(&dir);
+    enter(&boards, NAME, cx);
+    cx.simulate_input("first ");
+    retitle("The storm", "enter", cx);
+    cx.simulate_input("then ");
+    keys("escape", cx);
+    assert!(!has_sheet(&boards, cx));
+    assert_eq!(read(&dir, "The storm.md"), "first then one");
+    assert!(!dir.path().join(NAME).exists());
+    assert_eq!(layout(&dir), before.replace(NAME, "The storm.md"));
+    assert_eq!(read(&dir, "Menu/Welcome.synced"), "Note=The storm.md\n");
+
+    keys("secondary-z", cx);
+    assert_eq!(layout(&dir), before);
+    assert_eq!(read(&dir, NAME), "first then one");
+    keys("secondary-y", cx);
+    assert!(dir.path().join("The storm.md").exists());
+    assert_eq!(notice(&boards, cx), None);
+}
+
+#[gpui_kit::test]
+fn a_name_that_cannot_be_used_leaves_the_document_as_it_was(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("one", cx);
+    for typed in ["Rain plan", "a/b", ".hidden"] {
+        enter(&boards, NAME, cx);
+        retitle(typed, "enter", cx);
+        let told = notice(&boards, cx).unwrap_or_default();
+        assert!(told.contains(typed), "{typed}: {told}");
+        assert_eq!(sheet_title(&boards, cx), "Welcome");
+        cx.simulate_input("x");
+        keys("escape", cx);
+        assert!(!has_sheet(&boards, cx));
+    }
+    enter(&boards, NAME, cx);
+    retitle("Nothing", "escape", cx);
+    assert!(has_sheet(&boards, cx));
+    assert_eq!(sheet_title(&boards, cx), "Welcome");
+    retitle("", "enter", cx);
+    assert_eq!(sheet_title(&boards, cx), "Welcome");
+    cx.update(|window, _| window.activate_window());
+    next_frames(cx);
+    retitle("Left", "", cx);
+    next_frames(cx);
+    let text = bounds("note", cx);
+    cx.simulate_click(text.center(), Modifiers::none());
+    next_frames(cx);
+    settle(cx);
+    assert!(dir.path().join("Left.md").exists());
+    retitle("Kept", "", cx);
+    click("close-sheet", cx);
+    settle(cx);
+    assert_eq!(read(&dir, "Kept.md"), "xxxone");
+}
+
+#[gpui_kit::test]
+fn renaming_a_copy_renames_its_document(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = project("one", cx);
+    write(&dir, "Menu/Copy.synced", "Note=Welcome.md\n");
+    let cards = r#"{"cards":[{"name":"Copy.synced","x":200,"y":200}]}"#;
+    write(&dir, "Menu/board.json", cards);
+    enter(&boards, "Menu", cx);
+    enter(&boards, "Copy.synced", cx);
+    assert_eq!(sheet_title(&boards, cx), "Welcome");
+    retitle("The storm", "enter", cx);
+    cx.simulate_input("new ");
+    keys("escape", cx);
+    assert_eq!(read(&dir, "The storm.md"), "new one");
+    assert_eq!(read(&dir, "Menu/Copy.synced"), "Note=The storm.md\n");
+    keys("secondary-z", cx);
+    assert_eq!(read(&dir, NAME), "new one");
+    enter(&boards, "Copy.synced", cx);
+    assert_eq!(sheet_title(&boards, cx), "Welcome");
+}
+
+fn sheet_title(boards: &Entity<Boards>, cx: &mut VisualTestContext) -> String {
+    boards.read_with(cx, |boards, cx| match &boards.page {
+        Page::Board(canvas) => canvas.read(cx).sheet_title(cx).unwrap(),
+        Page::Problem(problem) => panic!("{problem}"),
+    })
+}

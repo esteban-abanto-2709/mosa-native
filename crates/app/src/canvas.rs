@@ -51,6 +51,7 @@ use self::link_form::LinkForm;
 use self::pan::{Pan, keep_presses};
 use self::player::{Players, Slider};
 use self::previews::Previews;
+use self::sheet::Title;
 use self::tray::Tray;
 use crate::boards::HOME;
 use crate::boards::{describe_left, is_missing};
@@ -630,7 +631,7 @@ struct Editing {
     editor: Entity<Editor>,
     moves: usize,
     may_grow: bool,
-    is_sheet: bool,
+    title: Option<Title>,
     _moves: Subscription,
     _follows: Subscription,
 }
@@ -1031,7 +1032,7 @@ impl Canvas {
     }
 
     pub fn card_tools(&self, cx: &App) -> Option<CardTools> {
-        if let Some(editing) = self.editing.as_ref().filter(|it| !it.is_sheet) {
+        if let Some(editing) = self.editing.as_ref().filter(|it| it.title.is_none()) {
             return Some(CardTools {
                 text: Some(editing.editor.read(cx).tools()),
                 ..CardTools::default()
@@ -2015,6 +2016,13 @@ impl Canvas {
         self.notice = None;
         match step {
             Step::Move(changes) => self.put_back(changes, Some(way), window, cx),
+            Step::Rename { from, to, .. } if self.is_own_note(&from) => {
+                let folder = self.folder.clone();
+                self.send_title(File { folder, name: from }, to, Some(way), window, cx);
+            }
+            Step::RenameElsewhere { file, to } => {
+                self.send_title(file, to, Some(way), window, cx);
+            }
             Step::Rename { from, to, look } => {
                 let dress = look.map_or(Dress::Keep, Dress::Shift);
                 self.send_name(from, to, dress, Some(way), window, cx);
@@ -2702,21 +2710,27 @@ impl Canvas {
             }
         };
         if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
-            card.name = name.clone();
             card.text = name.clone();
         }
         if name != from {
-            let ends = self.lines.iter_mut().flat_map(board::Line::ends_mut);
-            ends.for_each(|end| end.rename(from, &name));
-            let columns = self.columns.iter_mut();
-            columns.for_each(|column| column.rename(from, &name));
-            if self.selected.remove(from) {
-                self.selected.insert(name.clone());
-            }
+            self.swap_name(from, &name);
             self.file_moved(self.folder.join(from), self.folder.join(&name), true, cx);
         }
         cx.notify();
         name
+    }
+
+    fn swap_name(&mut self, from: &str, to: &str) {
+        if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
+            card.name = to.into();
+        }
+        let ends = self.lines.iter_mut().flat_map(board::Line::ends_mut);
+        ends.for_each(|end| end.rename(from, to));
+        let columns = self.columns.iter_mut();
+        columns.for_each(|column| column.rename(from, to));
+        if self.selected.remove(from) {
+            self.selected.insert(to.into());
+        }
     }
 
     fn file_moved(
@@ -2867,7 +2881,7 @@ impl Canvas {
                 && editing.moves != moves
             {
                 editing.moves = moves;
-                if !editing.is_sheet {
+                if editing.title.is_none() {
                     let index = editing.index;
                     this.show_typed(index, editor.read(cx).text());
                 }
@@ -2891,14 +2905,14 @@ impl Canvas {
             editor,
             moves: 0,
             may_grow: false,
-            is_sheet,
+            title: is_sheet.then(|| self.title(index, window, cx)),
             _moves: moves,
             _follows: follows,
         });
         Self::after_layout(window, cx, move |this, window, cx| {
             let fits = !this.is_cut(cx);
             if let Some(editing) = &mut this.editing
-                && !editing.is_sheet
+                && editing.title.is_none()
             {
                 editing.may_grow = fits;
                 if let Some(at) = at {
@@ -2959,11 +2973,20 @@ impl Canvas {
         self.showing_copies = None;
         self.stop_labeling(window, cx);
         self.stop_titling(window, cx);
-        if let Some(Editing { index, editor, .. }) = self.editing.take() {
+        if let Some(Editing {
+            index,
+            editor,
+            title,
+            ..
+        }) = self.editing.take()
+        {
             editor.update(cx, |editor, cx| editor.save(window, cx));
             let text = editor.read(cx).text().to_string();
             self.write(&self.file(index), &text);
             self.focus.focus(window, cx);
+            if let Some(typed) = title.and_then(|title| self.typed_title(index, &title, cx)) {
+                self.send_title(self.file(index), typed, None, window, cx);
+            }
         }
         self.release(cx);
         cx.notify();
@@ -3073,7 +3096,7 @@ impl Canvas {
 
     fn show_caret(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let caret = match (&self.editing, &self.captioning) {
-            (Some(editing), _) if editing.is_sheet => {
+            (Some(editing), _) if editing.title.is_some() => {
                 let editor = editing.editor.clone();
                 return editor.update(cx, |editor, cx| editor.show_caret(window, cx));
             }
@@ -3566,7 +3589,7 @@ impl Canvas {
         let editor = self
             .editing
             .as_ref()
-            .filter(|editing| editing.index == index && !editing.is_sheet)
+            .filter(|editing| editing.index == index && editing.title.is_none())
             .map(|editing| &editing.editor);
         let is_selected = self.selected.contains(&card.name) && editor.is_none();
         let ring = BoxShadow::new(px(0.), px(0.), palette(cx).text).spread_radius(SELECTION_WIDTH);
@@ -4371,7 +4394,7 @@ impl Render for Canvas {
         self.images
             .update(cx, |images, cx| images.show(wants, plays, cx));
         let (this, listening) = (cx.entity(), cx.entity());
-        let edited = self.editing.as_ref().filter(|it| !it.is_sheet);
+        let edited = self.editing.as_ref().filter(|it| it.title.is_none());
         let edited = edited.map(|editing| editing.index);
         let edited = edited.filter(|index| !self.cards[*index].is_hidden());
         let is_drawn = |layer: &Layer| match layer {

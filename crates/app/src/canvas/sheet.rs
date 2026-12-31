@@ -1,12 +1,17 @@
 use std::ops::Range;
 
 use gpui_kit::base::input::Escape;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use super::{Canvas, Placed};
+use board::{Error, Renamed};
+
+use super::{Canvas, Placed, Released};
+use crate::boards::describe_left;
 use crate::editor::Editor;
+use crate::history::{Step, Way};
 use crate::saver::File;
 use crate::side_panel::header_button;
 use crate::theme::SCRIM;
@@ -22,6 +27,14 @@ const RAIL_SIDE: Pixels = px(16.);
 pub const RAIL: Pixels = px(72.);
 pub const ABOVE_RAIL: Pixels = px(134.);
 const NAME_WIDTH: Pixels = px(450.);
+const NAME_HEIGHT: Pixels = px(30.);
+const CARET: Pixels = px(4.);
+
+pub(super) struct Title {
+    field: Entity<InputState>,
+    sent: Option<String>,
+    _events: Subscription,
+}
 
 pub fn document_name(file: &str) -> &str {
     let end = file.len().saturating_sub(3);
@@ -42,11 +55,11 @@ pub fn rail_edges(window: &Window) -> Range<Pixels> {
 
 impl Canvas {
     pub fn has_sheet(&self) -> bool {
-        self.editing.as_ref().is_some_and(|it| it.is_sheet)
+        self.editing.as_ref().is_some_and(|it| it.title.is_some())
     }
 
     pub fn sheet_tools(&self, cx: &App) -> Option<CardTools> {
-        let editing = self.editing.as_ref().filter(|it| it.is_sheet)?;
+        let editing = self.editing.as_ref().filter(|it| it.title.is_some())?;
         Some(CardTools {
             text: Some(editing.editor.read(cx).tools()),
             ..CardTools::default()
@@ -54,12 +67,12 @@ impl Canvas {
     }
 
     pub(super) fn sheet_of(&self, file: &File) -> Option<Entity<Editor>> {
-        let editing = self.editing.as_ref().filter(|it| it.is_sheet)?;
+        let editing = self.editing.as_ref().filter(|it| it.title.is_some())?;
         (self.file(editing.index) == *file).then(|| editing.editor.clone())
     }
 
     pub(super) fn follow_file(&self, cards: &[Placed], cx: &mut Context<Self>) {
-        let Some(editing) = self.editing.as_ref().filter(|it| it.is_sheet) else {
+        let Some(editing) = self.editing.as_ref().filter(|it| it.title.is_some()) else {
             return;
         };
         let (file, name) = (self.file(editing.index), &self.cards[editing.index].name);
@@ -92,9 +105,203 @@ impl Canvas {
         .detach();
     }
 
+    pub(super) fn is_own_note(&self, name: &str) -> bool {
+        let mut cards = self.cards.iter();
+        cards.any(|card| card.name == name && card.is_note && card.source.is_none())
+    }
+
+    pub(super) fn title(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) -> Title {
+        let name = document_name(&self.file(index).name).to_string();
+        let field = cx.new(|cx| {
+            let mut field = InputState::new(window, cx);
+            field.set_value(name, window, cx);
+            field
+        });
+        let events = cx.subscribe_in(&field, window, |this, _, event, window, cx| match event {
+            InputEvent::PressEnter { .. } => {
+                this.rename_sheet(window, cx);
+                this.focus_text(window, cx);
+            }
+            InputEvent::Blur => this.rename_sheet(window, cx),
+            InputEvent::Change => cx.notify(),
+            InputEvent::Focus => {}
+        });
+        Title {
+            field,
+            sent: None,
+            _events: events,
+        }
+    }
+
+    pub(super) fn typed_title(&self, index: usize, title: &Title, cx: &App) -> Option<String> {
+        let name = self.file(index).name;
+        let typed = title.field.read(cx).value().trim().to_string();
+        let is_new = !typed.is_empty() && typed != document_name(&name);
+        let typed = typed + &name[document_name(&name).len()..];
+        (is_new && title.sent.as_ref() != Some(&typed)).then_some(typed)
+    }
+
+    fn show_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(index) = self.editing.as_ref().map(|it| it.index) else {
+            return;
+        };
+        let name = document_name(&self.file(index).name).to_string();
+        if let Some(title) = self.editing.as_mut().and_then(|it| it.title.as_mut()) {
+            title.sent = None;
+            title
+                .field
+                .update(cx, |field, cx| field.set_value(name, window, cx));
+        }
+    }
+
+    fn rename_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(editing) = &self.editing else {
+            return;
+        };
+        let (index, editor) = (editing.index, editing.editor.clone());
+        let Some(title) = editing.title.as_ref().filter(|it| it.sent.is_none()) else {
+            return;
+        };
+        let Some(typed) = self.typed_title(index, title, cx) else {
+            return self.show_title(window, cx);
+        };
+        self.notice = None;
+        if let Some(title) = self.editing.as_mut().and_then(|it| it.title.as_mut()) {
+            title.sent = Some(typed.clone());
+        }
+        editor.update(cx, |editor, cx| editor.save(window, cx));
+        self.send_title(self.file(index), typed, None, window, cx);
+    }
+
+    pub(super) fn send_title(
+        &mut self,
+        file: File,
+        typed: String,
+        way: Option<Way>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (root, path) = (self.root.clone(), self.path_of_board(&file.folder));
+        let (this, to) = (cx.weak_entity(), typed.clone());
+        let name = file.name.clone();
+        let work = move || board::rename_board(&root, &path, &name, &to);
+        let done = move |renamed: Result<Renamed, Error>, window: &mut Window, cx: &mut App| {
+            let _ = this.update(cx, |this, cx| {
+                let step = match renamed {
+                    Ok(Renamed { name, left }) => {
+                        if let Some(problem) = describe_left(&left) {
+                            this.warn(problem, cx);
+                        }
+                        this.retitled(&file, &name, &typed, way, cx)
+                    }
+                    Err(error) => {
+                        let typed = document_name(&typed);
+                        this.warn(format!("Couldn't rename to \"{typed}\": {error}"), cx);
+                        None
+                    }
+                };
+                this.show_title(window, cx);
+                this.finish(way, step, window, cx);
+            });
+        };
+        self.history.start();
+        self.saver
+            .update(cx, |saver, cx| saver.run(work, done, window, cx));
+    }
+
+    fn retitled(
+        &mut self,
+        file: &File,
+        name: &str,
+        typed: &str,
+        way: Option<Way>,
+        cx: &mut Context<Self>,
+    ) -> Option<Step> {
+        if name == file.name {
+            return None;
+        }
+        let is_here = file.folder == self.folder;
+        if is_here {
+            self.swap_name(&file.name, name);
+        }
+        let (before, after) = (file.folder.join(&file.name), file.folder.join(name));
+        if let Some(editing) = &self.editing {
+            let editor = editing.editor.clone();
+            editor.update(cx, |editor, _| editor.file_moved(&before, &after));
+        }
+        self.file_moved(before, after, false, cx);
+        cx.emit(Released);
+        if !is_here {
+            return Some(Step::RenameElsewhere {
+                file: File {
+                    folder: file.folder.clone(),
+                    name: name.into(),
+                },
+                to: file.name.clone(),
+            });
+        }
+        if let Some(way) = way.filter(|_| name != typed) {
+            self.history.renamed(way, &self.path(), typed, name);
+        }
+        Some(Step::Rename {
+            from: name.into(),
+            to: file.name.clone(),
+            look: None,
+        })
+    }
+
     fn close_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.stop_editing(window, cx);
         self.focus(window, cx);
+    }
+
+    fn render_title(
+        &self,
+        field: &Entity<InputState>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let is_focused = field.focus_handle(cx).is_focused(window);
+        let input = Input::new(field)
+            .id("document-name")
+            .aria_label("Document name")
+            .appearance(false)
+            .p_0()
+            .text_center()
+            .text_size(px(15.))
+            .line_height(NAME_HEIGHT);
+        let ring = BoxShadow::new(px(0.), px(0.), cx.theme().input).spread_radius(px(1.));
+        div()
+            .relative()
+            .h(NAME_HEIGHT)
+            .min_w(NAME_HEIGHT)
+            .max_w(NAME_WIDTH)
+            .px(px(4.))
+            .rounded(px(2.))
+            .text_size(px(15.))
+            .line_height(NAME_HEIGHT)
+            .font_weight(FontWeight::SEMIBOLD)
+            .when(is_focused, |title| title.shadow(vec![ring]))
+            .on_action(cx.listener(|this, _: &Escape, window, cx| {
+                cx.stop_propagation();
+                this.show_title(window, cx);
+                this.focus_text(window, cx);
+            }))
+            .child(
+                div()
+                    .invisible()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .pr(CARET)
+                    .child(field.read(cx).value()),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .px(px(4.))
+                    .child(Styled::h(input, NAME_HEIGHT)),
+            )
     }
 
     pub fn render_sheet(
@@ -103,9 +310,9 @@ impl Canvas {
         window: &Window,
         cx: &Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
-        let editing = self.editing.as_ref().filter(|it| it.is_sheet)?;
-        let file = self.file(editing.index);
-        let name = SharedString::from(document_name(&file.name).to_string());
+        let editing = self.editing.as_ref()?;
+        let title = &editing.title.as_ref()?.field;
+        let name = SharedString::from(document_name(&self.file(editing.index).name).to_string());
         let scrim = div()
             .id("behind-sheet")
             .test_support()
@@ -133,15 +340,7 @@ impl Canvas {
             .justify_center()
             .border_b_1()
             .border_color(cx.theme().border)
-            .child(
-                div()
-                    .max_w(NAME_WIDTH)
-                    .truncate()
-                    .text_size(px(15.))
-                    .line_height(px(30.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(name.clone()),
-            )
+            .child(self.render_title(title, window, cx))
             .child(close);
         let sheet = div()
             .id("sheet")
@@ -199,6 +398,11 @@ impl Canvas {
 
 #[cfg(test)]
 impl Canvas {
+    pub fn sheet_title(&self, cx: &App) -> Option<String> {
+        let title = self.editing.as_ref()?.title.as_ref()?;
+        Some(title.field.read(cx).value().to_string())
+    }
+
     pub fn sheet_text(&self, cx: &App) -> Option<String> {
         Some(self.editing.as_ref()?.editor.read(cx).text().into())
     }
