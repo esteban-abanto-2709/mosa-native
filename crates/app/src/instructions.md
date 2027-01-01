@@ -52,6 +52,9 @@ The user thinks out loud. Turn it into cards on a board, not into a long answer 
 - **Audio:** a `.mp3`, `.wav`, `.ogg`, `.m4a` or `.flac` file. It plays in its card.
 - Any other file, such as a PDF or a video, is a card with its icon, name and size. A double click
   opens it in the program of the computer.
+- **`.mosa`:** a folder that only the project folder has. It holds what belongs to the whole project: the list
+  of tags, the trash and the saved images of the links. Never rename, move or delete it, and never create
+  one in another folder: the app would take that folder for another project.
 - Not shown: names that start with `.`, `board.json`, `CLAUDE.md` and `CLAUDE.local.md`. Any other
   file you leave here becomes a card, so keep your working files out of this folder.
 - Names can have spaces and accents, but not `\ / : * ? " < > |`.
@@ -220,9 +223,9 @@ They mark cards to find them later in any board, such as the state of an idea. A
 several. On the card only their number shows, and the user reads them by pointing at it or in the
 Tags panel.
 
-- **Use the ones that exist before you make a new one.** `.tags.json`, in this folder, lists them
+- **Use the ones that exist before you make a new one.** `.mosa/tags.json` lists them
   with their colors. To make a new one, write it in a card: the app adds it to that list with a
-  color. You never need to edit `.tags.json`.
+  color. You never need to edit that file.
 - One to three words, in the user's language. Accents and capital letters do not make two tags
   different: `to review` and `To review` are the same. Write it as it is in the list.
 - To find what is pending, look for the tag in the `board.json` of every board.
@@ -316,13 +319,13 @@ and deleting the old one.
 - **Anything else**, such as a note, an image or a board without an `id`: correct it yourself. Change the name
   everywhere in `board.json`: `cards`, `lines` and `columns`, where it can be in `cards` and in `above`. When
   you move a card to another board, take its entry in `cards` to that board's `board.json` with a new
-  position. Then look in every board and in `.trash` for links, `Board=` and `Note=` lines that lead to it, and
+  position. Then look in every board and in `.mosa/trash` for links, `Board=` and `Note=` lines that lead to it, and
   correct them. If you move a note, correct also the links inside it.
 
 **Deleting**, only if the user asks: never delete for good. To delete a column, take it out of
 `columns` and delete its cards too, or give them a position if they stay. For a file or folder, move it to
-`.trash/<id>/` in the project folder, with a new `id`, and take it out of `board.json`. Then add an
-entry to the list in `.trash/index.json` (create it with `[]` if it is not there), so the user can
+`.mosa/trash/<id>/` in the project folder, with a new `id`, and take it out of `board.json`. Then add an
+entry to the list in `.mosa/trash/index.json` (create it with `[]` if it is not there), so the user can
 restore it from the app:
 
 ```json

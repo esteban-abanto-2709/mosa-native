@@ -73,10 +73,10 @@ mod tests {
         assert!(cards.iter().all(|card| card.position.is_some()));
 
         let id = "1767000000000-a1b2c3d4";
-        let holder = home.join(".trash").join(id);
+        let holder = home.join(".mosa/trash").join(id);
         fs::create_dir_all(&holder).unwrap();
         fs::write(holder.join("The old lighthouse.md"), "Text").unwrap();
-        fs::write(home.join(".trash/index.json"), format!("[{deleted}]")).unwrap();
+        fs::write(home.join(".mosa/trash/index.json"), format!("[{deleted}]")).unwrap();
         assert!(board::read_trash(home).unwrap()[0].deleted_at.is_some());
         board::restore(home, id).unwrap();
         let card = &board::read(&home.join("characters")).unwrap()[0];

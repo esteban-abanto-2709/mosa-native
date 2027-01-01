@@ -5039,7 +5039,7 @@ mod tests {
         keys("secondary-z", cx);
         assert!(!dir.path().join("Note 3.md").exists());
         assert!(dir.path().join("Note 2.md").exists());
-        let trashed = std::fs::read_dir(dir.path().join(".trash")).unwrap();
+        let trashed = std::fs::read_dir(dir.path().join(".mosa/trash")).unwrap();
         let mut texts = trashed
             .filter_map(|it| std::fs::read_to_string(it.unwrap().path().join("Note 3.md")).ok());
         assert!(texts.any(|text| text == "x **bold**\n\n- one"));

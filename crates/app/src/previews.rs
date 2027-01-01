@@ -14,7 +14,6 @@ use ureq::ResponseExt;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 use url::Url;
 
-const FOLDER: &str = ".previews";
 const WAIT: Duration = Duration::from_secs(8);
 const AGENT: &str = "Mozilla/5.0 (compatible; Mosa)";
 const PAGE_LIMIT: u64 = 2 << 20;
@@ -34,11 +33,11 @@ fn key(address: &str) -> String {
 }
 
 fn saved(root: &Path, address: &str) -> PathBuf {
-    root.join(FOLDER).join(key(address) + ".jpg")
+    root.join(board::PREVIEWS).join(key(address) + ".jpg")
 }
 
 fn nothing(root: &Path, address: &str) -> PathBuf {
-    root.join(FOLDER).join(key(address) + ".none")
+    root.join(board::PREVIEWS).join(key(address) + ".none")
 }
 
 pub fn picture_file(root: &Path, link: &Link) -> Option<PathBuf> {
@@ -371,6 +370,6 @@ mod tests {
         let (file, link) = link_to(dir.path(), "http://127.0.0.1:1/".into());
         assert_eq!(complete(dir.path(), &file, &link), link);
         assert!(!is_complete(dir.path(), &link));
-        assert!(!dir.path().join(FOLDER).exists());
+        assert!(!dir.path().join(board::PREVIEWS).exists());
     }
 }

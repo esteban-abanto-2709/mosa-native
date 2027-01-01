@@ -9,6 +9,7 @@ mod image;
 mod layers;
 mod line;
 mod link;
+mod project;
 mod references;
 pub mod search;
 mod shortcut;
@@ -52,6 +53,7 @@ pub use image::{Image, Stamp, is_image, read as read_image};
 pub use layers::{Layers, Restack, restack};
 pub use line::{Arrow, Bend, End, Line, LineChange, Weight};
 pub use link::{Link, fill_link, is_link, web_address};
+pub use project::{PREVIEWS, find_project, prepare_project};
 pub use references::{board_link, linked_board};
 use shortcut::is_shortcut;
 pub use shortcut::{Original, Shortcut};
@@ -288,7 +290,7 @@ impl fmt::Display for Error {
             Error::Io(error) => write!(f, "{error}"),
             Error::Damaged(reason) => write!(f, "{LAYOUT_FILE} is damaged: {reason}"),
             Error::DamagedTrash(reason) => write!(f, "the trash index is damaged: {reason}"),
-            Error::DamagedTags(reason) => write!(f, ".tags.json is damaged: {reason}"),
+            Error::DamagedTags(reason) => write!(f, "{TAGS_FILE} is damaged: {reason}"),
             Error::Unreadable(boards) => write!(
                 f,
                 "nothing was changed, because the board.json of {} can't be read",

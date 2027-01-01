@@ -1,0 +1,12 @@
+{
+  "tags": [
+    {
+      "name": "To decide",
+      "color": "#8074ee"
+    },
+    {
+      "name": "To review",
+      "color": "#fa1e88"
+    }
+  ]
+}

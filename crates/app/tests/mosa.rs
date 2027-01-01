@@ -77,3 +77,29 @@ fn version_matches_the_app_package() {
         concat!("mosa ", env!("CARGO_PKG_VERSION"))
     );
 }
+
+#[test]
+fn a_picture_of_a_board_finds_its_project() {
+    let folder = tempfile::tempdir().unwrap();
+    let project = folder.path().join("Trip");
+    std::fs::create_dir_all(project.join("Menu")).unwrap();
+    std::fs::create_dir(project.join("Cast")).unwrap();
+    std::fs::create_dir(project.join(".mosa")).unwrap();
+    std::fs::write(project.join("Cast/Ana.md"), "Ana\n\nAna\n\nAna").unwrap();
+    std::fs::write(project.join("Menu/Ana.synced"), "Note=Cast/Ana.md").unwrap();
+    let layout = r#"{ "cards": [{ "name": "Ana.synced", "x": 0, "y": 0 }] }"#;
+    std::fs::write(project.join("Menu/board.json"), layout).unwrap();
+    let take = |project: &std::path::Path, board: &str, image: &std::path::Path| {
+        let (project, image) = (project.to_str().unwrap(), image.to_str().unwrap());
+        mosa(&["picture", project, image, "--board", board])
+    };
+    let images = ["whole.png", "board.png"].map(|name| folder.path().join(name));
+    assert!(take(&project, "Menu", &images[0]).status.success());
+    assert!(take(&project.join("Menu"), "", &images[1]).status.success());
+    let [whole, board] = images.map(|image| image::open(image).unwrap().into_rgba8());
+    assert!(whole == board);
+    let inside = take(&project.join("Menu"), "", &project.join("Cast/a.png"));
+    assert_eq!(inside.status.code(), Some(1));
+    let names = |dir: &std::path::Path| std::fs::read_dir(dir).unwrap().count();
+    assert_eq!((names(&project), names(&project.join(".mosa"))), (3, 0));
+}

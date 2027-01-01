@@ -99,6 +99,25 @@ On the start screen:
 Taking a project off the list never touches its files. Several projects can be open at once, each
 in its own window. Choosing one that is already open shows its window.
 
+### The folder of a project
+
+The folder of a project has a `.mosa` folder, in the same way that a Git repository has `.git`. It holds what
+belongs to the whole project: the trash, the list of tags with their colors and the saved images of the
+links. Keep it with the project when you copy it or put it in Git.
+
+- **Opening a board of a project** opens the whole project at that board, with its tags and its trash. If the
+  project is already open, its window goes to that board.
+- **Opening a folder that is not in a project** makes a new project of it.
+- **Creating a project** always makes a new one, also inside another project.
+- **To make a project of a board that is inside another project**, create an empty `.mosa` folder in it.
+
+A project made with an earlier version, with `.trash`, `.tags.json` and `.previews`, changes to `.mosa` by itself
+when it is opened. Earlier versions, and Mosa, the web version, do not read `.mosa`: they show an empty trash and
+give the tags other colors. What they leave in the old places joins the project the next time it is opened here.
+
+If you opened a board on its own with an earlier version, its trash and its tags join those of its project.
+When a tag is in both, it keeps the color of the project.
+
 Only one copy of the app runs at a time. Starting it again shows the start screen of the one that is
 already open or, with a folder, opens that folder there.
 
@@ -272,7 +291,7 @@ The Tags panel, at the top, lists every tag of the project with its number of ca
 its cards in all the boards, and a click takes you to the card. The dots next to a tag, in the menu of the
 toolbar, rename it, change its color or delete it. That reaches every board and the trash, and undo
 brings it back. If the `board.json` of a board can't be read, nothing is changed and the app says which one.
-Accents and capital letters do not make two tags different. Names and colors are kept in `.tags.json`, in the
+Accents and capital letters do not make two tags different. Names and colors are kept in `.mosa/tags.json`, in the
 folder of the project, and a tag that another program writes in a `board.json` joins the list by itself.
 
 ## Comments
@@ -289,7 +308,7 @@ The trash, at the bottom left, lists what was deleted. **Restore** returns a car
 position, or to Home if that board no longer exists. To use a card somewhere else, drag it from the
 trash to the open board: it stays where you drop it, even if it came from another board. Dropping it
 outside the board, or pressing `Escape`, leaves it in the trash. **Delete forever** and **Empty trash**
-ask first. Deleted cards are kept in the `.trash` folder of the project.
+ask first. Deleted cards are kept in the `.mosa/trash` folder of the project.
 
 ## Right click menu
 
@@ -428,7 +447,7 @@ program, such as `.exe`, `.bat` or `.lnk`, asks before it opens.
 A link is a `.link` file with the format of a Windows shortcut: `URL=`, and optionally `Title=`, `Image=`
 and `Description=`. Only `http` and `https` addresses open. The app looks up the title, image and
 description of a page once, when its card is first seen, and writes them in the file. It keeps a small copy
-of the image in the `.previews` folder of the project, so the card looks the same offline. This is the only
+of the image in the `.mosa/previews` folder of the project, so the card looks the same offline. This is the only
 time the app uses the network. With no internet, the link shows its address, and the app tries again the
 next time the project is opened. For YouTube and Vimeo, it asks the site for the title and image of the video.
 

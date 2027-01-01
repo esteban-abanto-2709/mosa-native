@@ -211,7 +211,13 @@ impl Start {
             return;
         }
         let (parent, name) = (self.parent.clone(), self.name.read(cx).value());
-        let creating = cx.background_spawn(async move { create_folder(&parent, &name) });
+        let creating = cx.background_spawn(async move {
+            let folder = create_folder(&parent, &name)?;
+            match board::prepare_project(&folder) {
+                Ok(()) => Ok(folder),
+                Err(_) => Err("The project can't be created in that location."),
+            }
+        });
         self.creating = Some(cx.spawn_in(window, async move |this, cx| {
             let created = creating.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -627,7 +633,7 @@ mod tests {
             let folder = dir.path().join(name);
             fs::create_dir(&folder).unwrap();
             fs::write(folder.join("Note.md"), "text").unwrap();
-            recent::add(&file, &folder).unwrap();
+            recent::add(&file, &folder, None).unwrap();
         }
         (dir, file)
     }
@@ -786,6 +792,22 @@ mod tests {
         let folder = dir.path().join("Story two");
         assert!(board::read(&folder).unwrap().is_empty());
         assert_eq!(recent::read(&file).unwrap()[0], folder);
+    }
+
+    #[gpui_kit::test]
+    fn a_project_created_inside_another_one_is_its_own(cx: &mut TestAppContext) {
+        let (dir, file) = prepare();
+        fs::create_dir(dir.path().join(".mosa")).unwrap();
+        let (_, cx) = start(&file, cx);
+        click("new", cx);
+        click("pick-parent", cx);
+        let parent = dir.path().to_path_buf();
+        cx.simulate_path_prompt_response(|_| Some(vec![parent]));
+        settle(cx);
+        write("New", cx);
+        press("enter", cx);
+        assert!(is_open(cx));
+        assert_eq!(recent::read(&file).unwrap()[0], dir.path().join("New"));
     }
 
     #[gpui_kit::test]

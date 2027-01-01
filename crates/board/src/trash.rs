@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::create::free_name;
 use crate::edit::number;
+use crate::project::move_inside;
 use crate::references::{entries_at, follow, follow_since, inside};
 use crate::synced::{hand_over, reclaim, take_look};
 use crate::title::{free_folder, keep_title, read_title, read_titles};
@@ -15,7 +16,8 @@ use crate::{
     Card, Error, Layout, end_name, entry_name, normalized, rename_ends, replace, set, write_file,
 };
 
-pub(crate) const TRASH: &str = ".trash";
+pub(crate) const TRASH: &str = ".mosa/trash";
+pub(crate) const OLD_TRASH: &str = ".trash";
 const INDEX: &str = "index.json";
 const STEP: f64 = 120.0;
 pub(crate) const ENDS: [&str; 2] = ["from", "to"];
@@ -120,7 +122,11 @@ pub(crate) fn is_plain(name: &str) -> bool {
 }
 
 pub(crate) fn read_index(root: &Path) -> Result<Vec<Value>, Error> {
-    let bytes = match fs::read(root.join(TRASH).join(INDEX)) {
+    read_list(&root.join(TRASH))
+}
+
+fn read_list(trash: &Path) -> Result<Vec<Value>, Error> {
+    let bytes = match fs::read(trash.join(INDEX)) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error.into()),
@@ -136,6 +142,32 @@ pub(crate) fn write_index(root: &Path, entries: &[Value]) -> Result<(), Error> {
     let mut bytes = serde_json::to_vec_pretty(entries).map_err(io::Error::from)?;
     bytes.push(b'\n');
     Ok(write_file(&root.join(TRASH).join(INDEX), &bytes)?)
+}
+
+pub(crate) fn take_trash(root: &Path, board: &[String]) -> Result<(), Error> {
+    let (old, new) = (board_dir(root, board).join(OLD_TRASH), root.join(TRASH));
+    if !old.is_dir() {
+        return Ok(());
+    }
+    if !new.exists() && board.is_empty() {
+        return Ok(replace(&old, &new)?);
+    }
+    fs::create_dir_all(&new)?;
+    let mut entries = read_index(root)?;
+    for mut value in read_list(&old)? {
+        let Some(entry) = Entry::new(&value) else {
+            continue;
+        };
+        if old.join(&entry.id).exists() && !entries.iter().any(|it| has_id(it, &entry.id)) {
+            value["path"] = [board, &entry.path].concat().into();
+            entries.push(value);
+        }
+    }
+    write_index(root, &entries)?;
+    move_inside(&old, &new)?;
+    let _ = fs::remove_file(old.join(INDEX));
+    let _ = fs::remove_dir(old);
+    Ok(())
 }
 
 pub(crate) fn read_entries(root: &Path) -> Vec<Entry> {
