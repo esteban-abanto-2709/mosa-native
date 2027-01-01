@@ -190,6 +190,17 @@ impl Saver {
         }
     }
 
+    pub fn try_conflicts_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.conflicts.is_empty() {
+            return;
+        }
+        self.changes += 1;
+        let conflicts = mem::take(&mut self.conflicts);
+        self.latest().texts.extend(conflicts);
+        self.start(window, cx);
+        cx.notify();
+    }
+
     pub fn use_file(&mut self, file: File, note: Note, cx: &mut Context<Self>) {
         self.changes += 1;
         self.conflicts.remove(&file);

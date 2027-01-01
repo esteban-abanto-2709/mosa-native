@@ -1816,6 +1816,31 @@ impl Canvas {
         self.titles = board::read_titles(&self.root, &self.path());
     }
 
+    pub fn board_moved(&mut self, before: &Path, after: &Path, cx: &mut Context<Self>) {
+        if let Some(editing) = &self.editing {
+            let editor = editing.editor.clone();
+            editor.update(cx, |editor, _| editor.file_moved(before, after));
+        }
+        self.follow_sources(before, after);
+        if before.parent() != Some(&*self.folder) {
+            return;
+        }
+        let (from, to) = (file_name(before), file_name(after));
+        if after.parent() == before.parent() {
+            self.swap_name(&from, &to);
+            if let Some(unnamed) = self.unnamed.as_mut().filter(|name| **name == from) {
+                unnamed.clone_from(&to);
+            }
+            let path = self.path();
+            for way in [Way::Undo, Way::Redo] {
+                self.history.renamed(way, &path, &from, &to);
+            }
+        } else {
+            self.lift(vec![from], &[]);
+        }
+        cx.notify();
+    }
+
     fn path(&self) -> Vec<String> {
         self.path_of_board(&self.folder)
     }

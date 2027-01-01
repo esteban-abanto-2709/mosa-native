@@ -31,7 +31,7 @@ struct Held {
 }
 
 impl Clip {
-    pub(super) fn forget(&mut self, gone: &Path, cx: &mut Context<Self>) {
+    pub fn forget(&mut self, gone: &Path, cx: &mut Context<Self>) {
         let is_gone = |held: &mut Held| {
             let mut cards = held.taken.cards.iter();
             held.folder.starts_with(gone) || cards.any(|(name, _)| held.folder.join(name) == gone)

@@ -70,8 +70,9 @@ pub(crate) fn read_pointer(file: &Path) -> io::Result<(Vec<String>, Option<Strin
 }
 
 pub(crate) fn write_pointer(file: &Path, target: &[String], id: &str) -> io::Result<()> {
-    let old = fs::read(file)?;
-    let old = String::from_utf8_lossy(&old);
+    let Ok(old) = String::from_utf8(fs::read(file)?) else {
+        return Ok(());
+    };
     let text = ID_LINE.replace_all(&old, "");
     let text = BOARD.replace(&text, |_: &Captures| {
         board_pointer(target, Some(id)).trim_end().to_string()

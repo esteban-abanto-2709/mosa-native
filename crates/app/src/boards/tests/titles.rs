@@ -97,3 +97,65 @@ fn a_title_comes_back_even_if_its_folder_was_taken(cx: &mut TestAppContext) {
     keys("secondary-y", cx);
     assert!(dir.path().join("food/Drinks.md").exists());
 }
+
+fn has(dir: &TempDir, file: &str, text: &str) -> bool {
+    let read = fs::read_to_string(dir.path().join(file));
+    read.is_ok_and(|read| read.contains(text))
+}
+
+fn watch(boards: &Entity<Boards>, dir: &TempDir, cx: &mut VisualTestContext) {
+    cx.executor().allow_parking();
+    boards.update_in(cx, |boards, window, cx| boards.watch(window, cx));
+    until("the boards have an ID", cx, |_| {
+        has(dir, "Menu/board.json", "\"id\"") && board::is_settled(dir.path())
+    });
+}
+
+#[gpui_kit::test]
+fn the_open_board_follows_its_folder(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    watch(&boards, &dir, cx);
+    enter(&boards, "Menu", cx);
+    drag(&boards, "Drinks.md", (30., 10.), cx);
+    settle(cx);
+    let drinks = spot(&boards, "Drinks.md", cx);
+    enter(&boards, "Drinks.md", cx);
+    cx.simulate_input("cold ");
+    settle(cx);
+
+    fs::rename(dir.path().join("Menu"), dir.path().join("Food")).unwrap();
+    until("the board follows", cx, |cx| {
+        assert_eq!(problem(&boards, cx), None);
+        path(&boards, cx) == "Food"
+    });
+    cx.simulate_input("fresh ");
+    keys("escape", cx);
+    until("the text is saved", cx, |_| {
+        has(&dir, "Food/Drinks.md", "cold fresh ")
+    });
+    assert!(!dir.path().join("Menu").exists());
+    assert_eq!(spot(&boards, "Drinks.md", cx), drinks);
+    boards.read_with(cx, |boards, _| {
+        assert_eq!(boards.viewed[0], ["Food"]);
+        assert!(!boards.viewed.contains(&vec!["Menu".to_string()]));
+    });
+}
+
+#[gpui_kit::test]
+fn a_board_renamed_outside_keeps_its_place_and_can_be_undone(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    watch(&boards, &dir, cx);
+    let start = spot(&boards, "Menu", cx);
+    drag(&boards, "Menu", (30., 0.), cx);
+    settle(cx);
+    fs::rename(dir.path().join("Menu"), dir.path().join("Food")).unwrap();
+    until("the board follows", cx, |cx| {
+        names(&boards, cx).contains(&"Food".into()) && has(&dir, "board.json", "\"Food\"")
+    });
+    until("nothing is left to do", cx, |cx| {
+        !names(&boards, cx).contains(&"Menu".into()) && board::is_settled(dir.path())
+    });
+    assert_eq!(spot(&boards, "Food", cx), (start.0 + 30., start.1));
+    keys("secondary-z", cx);
+    assert_eq!(spot(&boards, "Food", cx), start);
+}
