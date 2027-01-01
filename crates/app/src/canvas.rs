@@ -10,6 +10,7 @@ mod guest;
 mod layers;
 mod lines;
 mod link_form;
+mod marking;
 mod pan;
 mod player;
 mod previews;
@@ -48,6 +49,7 @@ use self::guest::Guest;
 pub use self::guest::Untrashed;
 use self::lines::{Labeling, LineDrag, Target};
 use self::link_form::LinkForm;
+pub use self::marking::Marked;
 use self::pan::{Pan, keep_presses};
 use self::player::{Players, Slider};
 use self::previews::Previews;
@@ -641,6 +643,7 @@ enum Action {
     Line(LineDrag),
     ResizeColumn(Column),
     Slide(String, Slider),
+    Mark,
     Resize {
         index: usize,
         side: Side,
@@ -720,6 +723,8 @@ pub struct Canvas {
     labeling: Option<Labeling>,
     view: View,
     grid: Option<Grid>,
+    is_clear: bool,
+    is_marking: bool,
     bounds: Bounds<Pixels>,
     drag: Option<Drag>,
     pan: Option<Pan>,
@@ -800,6 +805,8 @@ impl Canvas {
             labeling: None,
             view,
             grid: Some(Grid::default()),
+            is_clear: false,
+            is_marking: false,
             bounds: Bounds::default(),
             drag: None,
             pan: None,
@@ -834,6 +841,7 @@ impl Canvas {
     }
 
     pub fn leave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_marking(None, cx);
         self.waits_for_new = false;
         self.menu = None;
         self.drop_drag(window, cx);
@@ -852,6 +860,7 @@ impl Canvas {
     }
 
     pub fn finish_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_marking(None, cx);
         self.menu = None;
         self.drop_drag(window, cx);
         self.stop_editing(window, cx);
@@ -979,6 +988,10 @@ impl Canvas {
 
     pub fn hide_grid(&mut self) {
         self.grid = None;
+    }
+
+    pub fn hide_background(&mut self) {
+        self.is_clear = true;
     }
 
     pub fn look_from(&mut self, view: View, cx: &mut Context<Self>) {
@@ -1746,6 +1759,7 @@ impl Canvas {
             Some(
                 Action::Line(_)
                 | Action::ResizeColumn(_)
+                | Action::Mark
                 | Action::Select { .. }
                 | Action::Slide(..),
             )
@@ -1782,6 +1796,7 @@ impl Canvas {
             Some(
                 Action::Line(_)
                 | Action::ResizeColumn(_)
+                | Action::Mark
                 | Action::Select { .. }
                 | Action::Slide(..),
             )
@@ -2066,6 +2081,12 @@ impl Canvas {
     fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Keystroke { modifiers, key, .. } = &event.keystroke;
         if self.is_occupied() || self.menu.is_some() {
+            return;
+        }
+        if self.is_marking {
+            if key == "escape" {
+                self.stop_marking(None, cx);
+            }
             return;
         }
         let secondary = Modifiers::secondary_key(cx);
@@ -3448,6 +3469,7 @@ impl Canvas {
                     card.height = resized(*drawn_height, by, MIN_HEIGHT).or(*height);
                 }
             }
+            Action::Mark => {}
             Action::Select {
                 before,
                 columns_before,
@@ -3514,6 +3536,13 @@ impl Canvas {
                     let fixed = new_height.map(|height| Height::Fixed(height as i64));
                     self.resize(index, new_width, fixed, window, cx);
                 }
+                return;
+            }
+            Action::Mark => {
+                let end = self.view.to_canvas(self.on_canvas(drag.cursor));
+                let area = Area::between(drag.from, end);
+                let is_marked = drag.is_moving && area.w > 0.0 && area.h > 0.0;
+                self.stop_marking(is_marked.then_some(area), cx);
                 return;
             }
             Action::Select { .. } => return,
@@ -3944,9 +3973,9 @@ impl Canvas {
 
     fn render_box(&self, cx: &App) -> Option<impl IntoElement + use<>> {
         let drag = self.drag.as_ref()?;
-        let Action::Select { .. } = drag.action else {
+        if !matches!(drag.action, Action::Select { .. } | Action::Mark) {
             return None;
-        };
+        }
         let Area { x, y, w, h } =
             Area::between(self.view.to_screen(drag.from), self.on_canvas(drag.cursor));
         let colors = palette(cx);
@@ -4652,7 +4681,7 @@ impl Render for Canvas {
             .size_full()
             .relative()
             .overflow_hidden()
-            .bg(cx.theme().muted)
+            .when(!self.is_clear, |board| board.bg(cx.theme().muted))
             .text_color(cx.theme().foreground)
             .on_scroll(cx.listener(Self::scroll))
             .track_focus(&self.focus)
@@ -4691,10 +4720,11 @@ impl Render for Canvas {
                 Layer::Column(index) => self.render_column(index, cx),
             }))
             .child(self.render_lines(cx))
-            .children(self.render_box(cx))
             .children(self.render_link_form(cx))
             .children(self.render_tray_hint(cx))
             .children(self.render_tray_button(cx))
+            .children(self.render_marking(cx))
+            .children(self.render_box(cx))
             .children((!self.has_sheet()).then(|| self.render_messages(cx)));
         div()
             .size_full()

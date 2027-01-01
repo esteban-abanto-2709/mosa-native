@@ -31,6 +31,7 @@ Everything Mosa Native does, and how it keeps your ideas in files. To get the ap
 - [Links to web pages](#links-to-web-pages)
 - [Audio](#audio)
 - [Markdown in notes](#markdown-in-notes)
+- [Exporting an image](#exporting-an-image)
 - [Picture of a board](#picture-of-a-board)
 - [Working with an AI](#working-with-an-ai)
 - [Size, speed and memory](#size-speed-and-memory)
@@ -461,6 +462,23 @@ OGG with Opus, shows as any other file.
 
 Notes show headings, bold, italic, strikethrough, links, lists, tasks, tables, text color, highlight,
 quotes, callouts, code and dividers. Any other Markdown stays as plain text.
+
+## Exporting an image
+
+**Export**, next to **View**, makes an image of the open board. **Save as PNG** asks where to save it, and
+**Copy image** leaves it ready to paste in another program.
+
+- **The whole board** has every card, column and line, also what does not fit on the screen.
+- **A part of the board:** drag a rectangle over it, and the image has exactly what is inside. `Escape`, or a
+  click without dragging, cancels.
+- **Transparent background** leaves out the color of the board. Text outside a card keeps its color, so white
+  text may not be seen on a white page. Some programs lose the transparency when they paste: save a PNG for them.
+
+The image has twice the size of the board at 100%, so its text stays sharp, and the light or dark look that is
+in use. It does not show the dots, the selection or the cards in Unsorted. An image has at most 100 million
+pixels, and 16,384 on each side: a board that needs more is made smaller, and the app says so.
+
+It can't be saved inside the project, where it would become a card. Exporting changes nothing on the board.
 
 ## Picture of a board
 

@@ -1,0 +1,462 @@
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::popover::{Popover, PopoverState};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{ActiveTheme, Disableable, Icon, IconName, Sizable};
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+
+use super::{Boards, Page};
+use crate::canvas::Canvas;
+use crate::geometry::Area;
+use crate::picture::{self, Options};
+use crate::saver::{Saver, board_name};
+use crate::theme::palette;
+use crate::{images, toolbar};
+
+const SCALE: f64 = 2.0;
+const MAX_SIDE: f64 = 16_384.0;
+const MAX_PIXELS: f64 = 100_000_000.0;
+const SAVE_CHECK: Duration = Duration::from_millis(20);
+const NOTE_PAINT: Duration = Duration::from_millis(50);
+const NOTE_TIME: Duration = Duration::from_secs(3);
+const LONG_NOTE_TIME: Duration = Duration::from_secs(8);
+const HINT: &str = "Drag over the part to export. Press Escape to cancel.";
+const WORKING: &str = "Exporting the image...";
+const FORBIDDEN: &str = r#"\/:*?"<>|"#;
+
+#[derive(Default)]
+pub(super) struct Exporting {
+    is_clear: bool,
+    is_busy: bool,
+    marking: Option<Goal>,
+    note: Option<SharedString>,
+    hiding: Option<Task<()>>,
+}
+
+#[derive(Clone, Copy)]
+enum Goal {
+    Save,
+    Copy,
+}
+
+struct Order {
+    root: PathBuf,
+    path: Vec<String>,
+    area: Option<Area>,
+    is_clear: bool,
+}
+
+#[cfg(test)]
+impl Exporting {
+    pub(super) fn is_busy(&self) -> bool {
+        self.is_busy
+    }
+
+    pub(super) fn note(&self) -> Option<SharedString> {
+        self.note.clone()
+    }
+
+    pub(super) fn is_marking(&self) -> bool {
+        self.marking.is_some()
+    }
+
+    pub(super) fn is_clear(&self) -> bool {
+        self.is_clear
+    }
+}
+
+impl Boards {
+    fn start_marking(&mut self, goal: Goal, window: &mut Window, cx: &mut Context<Self>) {
+        let Page::Board(canvas) = &self.page else {
+            return;
+        };
+        canvas.update(cx, |canvas, cx| canvas.start_marking(window, cx));
+        self.exporting.marking = Some(goal);
+        self.exporting.hiding = None;
+        self.exporting.note = Some(HINT.into());
+        cx.notify();
+    }
+
+    pub(super) fn marked(
+        &mut self,
+        canvas: &Entity<Canvas>,
+        area: Option<Area>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let goal = self.exporting.marking.take();
+        self.exporting.note = None;
+        cx.notify();
+        let (Some(goal), Some(area)) = (goal, area) else {
+            return;
+        };
+        let areas = canvas.read(cx).areas();
+        if areas.iter().any(|shown| shown.overlaps(&area)) {
+            self.export(goal, Some(area), window, cx);
+        } else {
+            self.tell("There is nothing in that part of the board".into(), cx);
+        }
+    }
+
+    fn export(
+        &mut self,
+        goal: Goal,
+        area: Option<Area>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Page::Board(canvas) = &self.page else {
+            return;
+        };
+        let canvas = canvas.downgrade();
+        self.finish_editing(window, cx);
+        let asked = matches!(goal, Goal::Save).then(|| {
+            let folder = dirs::picture_dir().or_else(dirs::home_dir);
+            let name = format!("{}.png", self.image_name(cx));
+            cx.prompt_for_new_path(&folder.unwrap_or_default(), Some(&name))
+        });
+        let order = Order {
+            root: self.root.clone(),
+            path: self.path.clone(),
+            area,
+            is_clear: self.exporting.is_clear,
+        };
+        let saver = self.saver.clone();
+        self.exporting.is_busy = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let done = async {
+                let file = match asked {
+                    None => None,
+                    Some(asked) => match asked.await {
+                        Ok(Ok(Some(file))) => Some(choose_file(file, &order.root)?),
+                        Ok(Err(error)) => return Err(error.to_string()),
+                        _ => return Ok(None),
+                    },
+                };
+                let _ = this.update(cx, |this, cx| {
+                    this.exporting.hiding = None;
+                    this.exporting.note = Some(WORKING.into());
+                    cx.notify();
+                });
+                cx.background_executor().timer(NOTE_PAINT).await;
+                wait_until_saved(&saver, &order, cx).await?;
+                order.fill(file, cx).await.map(Some)
+            };
+            let done = done.await;
+            let _ = this.update(cx, |this, cx| {
+                this.exporting.is_busy = false;
+                this.exporting.note = None;
+                if let Ok(Some(note)) = &done {
+                    this.tell(note.clone(), cx);
+                }
+                cx.notify();
+            });
+            if let Err(problem) = done {
+                let problem = format!("The image was not exported. {problem}");
+                let _ = canvas.update(cx, |canvas, cx| canvas.warn(problem, cx));
+            }
+        })
+        .detach();
+    }
+
+    pub(super) fn image_name(&self, cx: &App) -> String {
+        let mut folder = self.root.clone();
+        folder.extend(&self.path);
+        let folder = board_name(&folder).into_owned();
+        if self.path.is_empty() {
+            return folder;
+        }
+        let title = self.title(&self.path, cx);
+        board::clean_name(&title.replace(|c| FORBIDDEN.contains(c), "")).unwrap_or(folder)
+    }
+
+    fn tell(&mut self, note: SharedString, cx: &mut Context<Self>) {
+        let is_long = note.len() > 20;
+        let shown_for = if is_long { LONG_NOTE_TIME } else { NOTE_TIME };
+        self.exporting.note = Some(note);
+        self.exporting.hiding = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(shown_for).await;
+            let _ = this.update(cx, |this, cx| {
+                this.exporting.note = None;
+                cx.notify();
+            });
+        }));
+    }
+
+    pub(super) fn render_export_note(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        let note = self.exporting.note.clone()?;
+        let note = div()
+            .id("export-note")
+            .role(Role::Status)
+            .aria_label(note.clone())
+            .px(px(12.))
+            .py(px(6.))
+            .rounded(px(8.))
+            .bg(cx.theme().popover)
+            .text_color(cx.theme().popover_foreground)
+            .text_size(px(13.))
+            .shadow_lg()
+            .child(note);
+        let place = div().absolute().left_0().bottom(px(16.)).w_full();
+        Some(place.flex().justify_center().child(note))
+    }
+
+    pub(super) fn render_export(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let muted = cx.theme().muted_foreground;
+        let button = Button::new("export")
+            .ghost()
+            .h(px(30.))
+            .px_2()
+            .accessibility_label("Export")
+            .disabled(self.exporting.is_busy || matches!(self.page, Page::Problem(_)))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .text_sm()
+                    .text_color(muted)
+                    .child("Export")
+                    .child(Icon::new(IconName::ChevronDown).size(px(14.))),
+            );
+        let boards = cx.entity();
+        Popover::new("export-menu")
+            .anchor(Anchor::TopRight)
+            .offset(px(4.))
+            .appearance(false)
+            .trigger(button)
+            .content(move |_, _, cx| draw_menu(&boards, cx))
+    }
+}
+
+fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl IntoElement + use<> {
+    let (is_clear, is_empty) = {
+        let boards = boards.read(cx);
+        let is_empty = match &boards.page {
+            Page::Board(canvas) => canvas.read(cx).areas().is_empty(),
+            Page::Problem(_) => true,
+        };
+        (boards.exporting.is_clear, is_empty)
+    };
+    let popover = cx.entity();
+    let item = |id, label, icon, goal, is_part: bool| {
+        let (popover, boards) = (popover.clone(), boards.clone());
+        let on_click = move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+            popover.update(cx, |popover, cx| popover.dismiss(window, cx));
+            boards.update(cx, |boards, cx| match is_part {
+                true => boards.start_marking(goal, window, cx),
+                false => boards.export(goal, None, window, cx),
+            });
+        };
+        draw_item(id, label, icon, is_empty, on_click, cx)
+    };
+    let items = |ids: [&'static str; 2], is_part| {
+        let (image, copy) = ("icons/file-image.svg", "icons/copy.svg");
+        [
+            item(ids[0], "Save as PNG", image, Goal::Save, is_part),
+            item(ids[1], "Copy image", copy, Goal::Copy, is_part),
+        ]
+    };
+    let whole = items(["save-board", "copy-board"], false);
+    let part = items(["save-part", "copy-part"], true);
+    let boards = boards.clone();
+    let switch = Switch::new("clear-background")
+        .small()
+        .checked(is_clear)
+        .accessibility_label("Transparent background")
+        .on_change(move |is_clear, _, cx| {
+            boards.update(cx, |boards, cx| {
+                boards.exporting.is_clear = *is_clear;
+                cx.notify();
+            });
+        });
+    toolbar::popover(false, cx)
+        .id("export-formats")
+        .role(Role::Menu)
+        .aria_label("Export")
+        .w(px(290.))
+        .child(draw_section("Export the whole board", whole))
+        .child(
+            draw_section("Export a part of the board", part)
+                .border_t_1()
+                .border_color(cx.theme().border),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px_6()
+                .py(px(13.))
+                .border_t_1()
+                .border_color(cx.theme().border)
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child("Transparent background")
+                .child(switch),
+        )
+}
+
+fn draw_section(title: &'static str, items: [AnyElement; 2]) -> Div {
+    div()
+        .pt_6()
+        .pb(px(13.))
+        .child(
+            div()
+                .px_6()
+                .pb_2()
+                .text_sm()
+                .line_height(px(18.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(title),
+        )
+        .children(items)
+}
+
+fn draw_item(
+    id: &'static str,
+    label: &'static str,
+    icon: &'static str,
+    is_disabled: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let (hover, focus) = (cx.theme().accent, palette(cx).focus);
+    let icon = Icon::empty()
+        .path(icon)
+        .size_4()
+        .text_color(cx.theme().muted_foreground);
+    div()
+        .id(id)
+        .test_support()
+        .role(Role::MenuItem)
+        .aria_label(label)
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .h(px(32.))
+        .px(px(23.))
+        .border_1()
+        .border_color(transparent_black())
+        .text_xs()
+        .map(|item| {
+            if is_disabled {
+                return item.opacity(0.5);
+            }
+            item.tab_index(0)
+                .focus_visible(move |item| item.border_color(focus))
+                .hover(move |item| item.bg(hover))
+                .cursor_pointer()
+                .on_click(on_click)
+        })
+        .child(icon)
+        .child(label)
+        .into_any_element()
+}
+
+fn choose_file(chosen: PathBuf, root: &Path) -> Result<PathBuf, String> {
+    let is_png = chosen
+        .extension()
+        .is_some_and(|end| end.eq_ignore_ascii_case("png"));
+    let file = if is_png {
+        chosen
+    } else {
+        let name = board_name(&chosen);
+        let file = chosen.with_file_name(format!("{name}.png"));
+        if file.exists() {
+            return Err(format!(
+                "There is already an image called {name}.png in that folder."
+            ));
+        }
+        file
+    };
+    picture::check_image(&file, root)?;
+    Ok(file)
+}
+
+async fn wait_until_saved(
+    saver: &Entity<Saver>,
+    order: &Order,
+    cx: &mut AsyncApp,
+) -> Result<(), String> {
+    let mut folder = order.root.clone();
+    folder.extend(&order.path);
+    loop {
+        let (is_stuck, is_saved) = saver.read_with(cx, |saver, _| {
+            let is_stuck = saver.problem().is_some() || saver.conflict().is_some();
+            (is_stuck, saver.settled(&folder).is_some())
+        });
+        if is_stuck {
+            return Err("Your last changes are not saved yet.".into());
+        }
+        if is_saved {
+            return Ok(());
+        }
+        cx.background_executor().timer(SAVE_CHECK).await;
+    }
+}
+
+impl Order {
+    async fn fill(self, file: Option<PathBuf>, cx: &mut AsyncApp) -> Result<SharedString, String> {
+        let options = Options {
+            scale: SCALE,
+            side: MAX_SIDE,
+            pixels: MAX_PIXELS,
+            is_clear: self.is_clear,
+        };
+        let drawn = picture::draw_board(self.root, self.path, self.area, &options, cx).await?;
+        let (pixels, share) = (drawn.pixels, drawn.frame.scale / SCALE);
+        let done = if file.is_some() { "saved" } else { "copied" };
+        let working = cx.background_spawn(async move {
+            match file {
+                Some(file) => picture::save(&pixels, &file),
+                None => images::copy_pixels(pixels)
+                    .map_err(|error| format!("It could not be copied: {error}")),
+            }
+        });
+        working.await?;
+        Ok(describe(done, share).into())
+    }
+}
+
+fn describe(done: &str, share: f64) -> String {
+    if share < 1.0 {
+        let percent = (share * 100.0).floor().max(1.0);
+        format!("Image {done}. It is too big for full quality, so its size is {percent}%.")
+    } else {
+        format!("Image {done}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::prelude::v1::test;
+
+    use super::*;
+
+    #[test]
+    fn an_image_gets_its_ending_and_never_replaces_one_by_surprise() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Story");
+        fs::create_dir(&root).unwrap();
+        let choose = |name: &str| choose_file(dir.path().join(name), &root);
+        let found = |name: &str| Ok(dir.path().join(name));
+        assert_eq!(choose("Act 1.5"), found("Act 1.5.png"));
+        assert_eq!(choose("a.PNG"), found("a.PNG"));
+        fs::write(dir.path().join("a.png"), "").unwrap();
+        assert_eq!(choose("a.png"), found("a.png"));
+        assert!(choose("a").unwrap_err().contains("already"));
+        assert!(choose("Story/b").unwrap_err().contains("outside"));
+    }
+
+    #[test]
+    fn a_smaller_image_says_so() {
+        assert_eq!(describe("saved", 1.0), "Image saved");
+        assert!(describe("copied", 0.625).ends_with("its size is 62%."));
+    }
+}

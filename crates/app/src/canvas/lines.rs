@@ -95,6 +95,7 @@ impl Action {
             Action::Move { pressed, grabbed } => is_line(pressed) || !grabbed.lifted.is_empty(),
             Action::Resize { .. }
             | Action::ResizeColumn(_)
+            | Action::Mark
             | Action::Select { .. }
             | Action::Slide(..) => false,
         }
