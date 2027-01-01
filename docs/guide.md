@@ -322,7 +322,7 @@ While a project is open, Windows does not let you rename the folders above it.
 ## Shortcuts to a board
 
 A shortcut is another way into a board, for when it is needed in more than one place. It looks like the
-board it opens, with an arrow, and shows its name, icon, color, cover and number of cards. Change those on
+board it opens, with an arrow, and shows its title, icon, color, cover and number of cards. Change those on
 the original. Its position, tags, comment and lock are its own. **Create a Shortcut to This Board**, in the
 menu of a board, leaves one next to it, ready to be moved to any other. Cards dropped on it go into the
 original, and **Find Original Board** shows where that is. The path at the top shows the way you came in.

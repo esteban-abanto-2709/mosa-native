@@ -159,3 +159,17 @@ fn a_board_renamed_outside_keeps_its_place_and_can_be_undone(cx: &mut TestAppCon
     keys("secondary-z", cx);
     assert_eq!(spot(&boards, "Food", cx), start);
 }
+
+#[gpui_kit::test]
+fn a_board_with_any_title_can_have_a_shortcut(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    new_board(TITLE, "enter", cx);
+    select(&boards, &["quien-mato-a-ana"], cx);
+    use_tool("More options", cx);
+    press("Create a Shortcut to This Board", cx);
+    assert!(has(
+        &dir,
+        "quien-mato-a-ana.shortcut",
+        "Board=quien-mato-a-ana\n"
+    ));
+}

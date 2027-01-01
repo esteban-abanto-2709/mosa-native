@@ -1245,7 +1245,7 @@ impl Canvas {
         };
         if cards.next().is_none() && first.look.is_some() {
             let action = if first.is_board() {
-                (first.text == first.name).then_some(CardAction::CreateShortcut)
+                (!first.is_renaming).then_some(CardAction::CreateShortcut)
             } else {
                 self.destination(first).map(|_| CardAction::FindOriginal)
             };
