@@ -43,7 +43,7 @@ pub(crate) fn folder_name(title: &str) -> String {
     clean_name(name.trim_matches(['.', ' '])).unwrap_or_else(|| UNTITLED.into())
 }
 
-fn is_reserved(name: &str) -> bool {
+pub(crate) fn is_reserved(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name).trim_end();
     let stem = stem.to_uppercase();
     let is_port = |port| {
