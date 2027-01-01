@@ -20,7 +20,10 @@ use crate::{icons, theme};
 pub const COMMAND: &str = "picture";
 const USAGE: &str = include_str!("usage.txt");
 const MARGIN: f64 = 32.0;
-const MAX_SIDE: f64 = 2000.0;
+const LIMITS: Limits = Limits {
+    scale: 1.0,
+    side: 2000.0,
+};
 const WAIT: Duration = Duration::from_millis(5);
 
 #[derive(Debug, PartialEq)]
@@ -31,10 +34,21 @@ struct Request {
     area: Option<Area>,
 }
 
+pub struct Limits {
+    pub scale: f64,
+    pub side: f64,
+}
+
+pub struct Drawn {
+    pub pixels: RgbaImage,
+    pub frame: Frame,
+    unsorted: String,
+}
+
 #[derive(Debug, PartialEq)]
-struct Frame {
+pub struct Frame {
     area: Area,
-    scale: f64,
+    pub scale: f64,
     width: u32,
     height: u32,
 }
@@ -57,6 +71,7 @@ pub fn run() {
     };
     gpui_kit::application()
         .with_assets(icons::Assets)
+        .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             gpui_kit::init(cx);
             theme::add_fonts(cx);
@@ -191,9 +206,9 @@ fn surround(cards: &[Area]) -> Option<Area> {
 }
 
 impl Frame {
-    fn new(area: Area) -> Self {
-        let scale = (MAX_SIDE / area.w.max(area.h)).min(1.0);
-        let side = |length: f64| (length * scale).ceil().clamp(1.0, MAX_SIDE) as u32;
+    fn new(area: Area, limits: &Limits) -> Self {
+        let scale = (limits.side / area.w.max(area.h)).min(limits.scale);
+        let side = |length: f64| (length * scale).ceil().clamp(1.0, limits.side) as u32;
         Self {
             area,
             scale,
@@ -256,6 +271,28 @@ async fn take(
     area: Option<Area>,
     cx: &mut AsyncApp,
 ) -> Result<String, String> {
+    let drawn = draw_board(root, path, area, &LIMITS, cx).await?;
+    let bytes = encode(&drawn.pixels)?;
+    board::write_file(image, &bytes)
+        .map_err(|error| format!("Could not save {}: {error}", image.display()))?;
+    Ok(drawn.frame.describe(image) + &drawn.unsorted)
+}
+
+fn encode(pixels: &RgbaImage) -> Result<Vec<u8>, String> {
+    let mut bytes = Cursor::new(Vec::new());
+    pixels
+        .write_to(&mut bytes, ImageFormat::Png)
+        .map_err(|error| format!("The image could not be created: {error}"))?;
+    Ok(bytes.into_inner())
+}
+
+pub async fn draw_board(
+    root: PathBuf,
+    path: Vec<String>,
+    area: Option<Area>,
+    limits: &Limits,
+    cx: &mut AsyncApp,
+) -> Result<Drawn, String> {
     let mut folder = root.clone();
     folder.extend(&path);
     let shown = folder.display().to_string();
@@ -278,24 +315,34 @@ async fn take(
         .update(|cx| open_hidden(root, folder, contents, images.clone(), cx))
         .await
         .map_err(undrawn)?;
-    let frame = window
+    let drawing = draw_window(window, &canvas, &images, area, limits, cx).await;
+    let _ = window.update(cx, |_, window, _| window.remove_window());
+    let (frame, pixels) = drawing.map_err(|problem| format!("{problem}{unsorted}"))?;
+    Ok(Drawn {
+        pixels,
+        frame,
+        unsorted,
+    })
+}
+
+async fn draw_window(
+    window: AnyWindowHandle,
+    canvas: &Entity<Canvas>,
+    images: &Entity<Images>,
+    area: Option<Area>,
+    limits: &Limits,
+    cx: &mut AsyncApp,
+) -> Result<(Frame, RgbaImage), String> {
+    let area = window
         .update(cx, |_, window, cx| {
             draw_without_mouse(window, cx);
             canvas.update(cx, |canvas, _| canvas.stack_cards());
-            let area = choose(area, &canvas.read(cx).areas());
-            area.map(Frame::new)
-                .map_err(|problem| format!("{problem}{unsorted}"))
+            choose(area, &canvas.read(cx).areas())
         })
         .map_err(undrawn)??;
-    let drawing = draw(&frame, window, &canvas, &images, cx);
-    let picture = drawing.await.map_err(undrawn)?;
-    let mut bytes = Cursor::new(Vec::new());
-    picture
-        .write_to(&mut bytes, ImageFormat::Png)
-        .map_err(|error| format!("The image could not be created: {error}"))?;
-    board::write_file(image, bytes.get_ref())
-        .map_err(|error| format!("Could not save {}: {error}", image.display()))?;
-    Ok(frame.describe(image) + &unsorted)
+    let frame = Frame::new(area, limits);
+    let pixels = draw(&frame, window, canvas, images, cx).await;
+    Ok((frame, pixels.map_err(undrawn)?))
 }
 
 fn open_hidden(
@@ -490,7 +537,7 @@ mod tests {
         let all = surround(&cards).unwrap();
         assert_eq!(all, area(-43.0, -32.0, 325.0, 385.0));
 
-        let frame = Frame::new(all);
+        let frame = Frame::new(all, &LIMITS);
         assert_eq!((frame.scale, frame.width, frame.height), (1.0, 325, 385));
         assert!(
             frame
@@ -498,7 +545,7 @@ mod tests {
                 .ends_with("its real size.")
         );
 
-        let frame = Frame::new(area(0.0, 0.0, 8000.0, 1000.0));
+        let frame = Frame::new(area(0.0, 0.0, 8000.0, 1000.0), &LIMITS);
         assert_eq!((frame.scale, frame.width, frame.height), (0.25, 2000, 250));
         assert!(frame.describe(Path::new("a.png")).contains("25%"));
     }
