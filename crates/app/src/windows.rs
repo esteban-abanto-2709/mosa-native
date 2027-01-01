@@ -30,9 +30,15 @@ enum StartWindow {
     Open(AnyWindowHandle, WeakEntity<Start>),
 }
 
+struct Project {
+    folder: PathBuf,
+    window: AnyWindowHandle,
+    boards: WeakEntity<Boards>,
+}
+
 struct Windows {
     recent_file: Option<PathBuf>,
-    projects: Vec<(PathBuf, AnyWindowHandle)>,
+    projects: Vec<Project>,
     start: StartWindow,
 }
 
@@ -87,10 +93,19 @@ pub fn title_bar(
         .child(bar)
 }
 
-fn window_of(folder: &Path, cx: &App) -> Option<AnyWindowHandle> {
+fn show_open(folder: &Path, path: Vec<String>, cx: &mut App) -> bool {
     let projects = &cx.global::<Windows>().projects;
-    let (_, window) = projects.iter().rev().find(|(open, _)| open == folder)?;
-    Some(*window)
+    let open = projects.iter().rev().find(|open| open.folder == folder);
+    let Some((window, boards)) = open.map(|open| (open.window, open.boards.clone())) else {
+        return false;
+    };
+    let is_open = bring_to_front(window, cx);
+    if is_open && !path.is_empty() {
+        let _ = window.update(cx, |_, window, cx| {
+            boards.update(cx, |boards, cx| boards.go(path, window, cx))
+        });
+    }
+    is_open
 }
 
 fn bring_to_front(window: AnyWindowHandle, cx: &mut App) -> bool {
@@ -154,16 +169,20 @@ pub fn open_start(problem: Option<SharedString>, cx: &mut App) {
 pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), SharedString> {
     let finding = cx.background_spawn({
         let folder = folder.clone();
-        async move { folder.canonicalize().unwrap_or(folder) }
+        async move {
+            let found = board::find_project(&folder);
+            let (root, path) = found.unwrap_or((folder, Vec::new()));
+            (root.canonicalize().unwrap_or(root.clone()), root, path)
+        }
     });
-    let real = finding.await;
-    let shown =
-        cx.update(|cx| window_of(&real, cx).is_some_and(|window| bring_to_front(window, cx)));
-    if shown {
+    let (real, root, path) = finding.await;
+    let inside = (!path.is_empty()).then(|| folder.clone());
+    if cx.update(|cx| show_open(&real, path.clone(), cx)) {
+        remember(root, inside, cx);
         return Ok(());
     }
-    let reading = cx.update(|cx| read_patiently(folder.clone(), Vec::new(), cx));
-    let shown = folder.display();
+    let reading = cx.update(|cx| read_patiently(root.clone(), Vec::new(), cx));
+    let shown = root.display();
     let contents = reading.await.map_err(|error| {
         if is_missing(&error) {
             format!("Folder not found: {shown}")
@@ -172,12 +191,18 @@ pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), Share
         }
     })?;
     let preparing = cx.background_spawn({
-        let folder = folder.clone();
-        async move { board::prepare_project(&folder) }
+        let root = root.clone();
+        async move { board::prepare_project(&root) }
     });
     let prepared = preparing.await;
+    let chosen = if path.is_empty() {
+        None
+    } else {
+        let reading = cx.update(|cx| read_patiently(root.clone(), path.clone(), cx));
+        Some((path, reading.await))
+    };
     let (window, boards) = cx
-        .update(|cx| open_board(folder.clone(), real, contents, cx))
+        .update(|cx| open_board(root.clone(), real, contents, chosen, cx))
         .await
         .map_err(|error| format!("Could not open a window: {error}"))?;
     cx.update(|cx| bring_to_front(window, cx));
@@ -187,26 +212,31 @@ pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), Share
         boards.update(cx, |boards, cx| boards.warn(problem, cx));
     }
     cx.background_spawn({
-        let folder = folder.clone();
+        let root = root.clone();
         async move {
-            if let Err(error) = instructions::write(&folder) {
+            if let Err(error) = instructions::write(&root) {
                 eprintln!("Could not write the instructions for the AI: {error}");
             }
         }
     })
     .detach();
+    remember(root, inside, cx);
+    Ok(())
+}
+
+fn remember(root: PathBuf, board: Option<PathBuf>, cx: &mut AsyncApp) {
     let recent_file = cx.update(|cx| cx.global::<Windows>().recent_file.clone());
     if let Some(file) = recent_file {
-        cx.background_spawn(async move { recent::add(&file, &folder) })
+        cx.background_spawn(async move { recent::add(&file, &root, board.as_deref()) })
             .detach();
     }
-    Ok(())
 }
 
 fn open_board(
     folder: PathBuf,
     real: PathBuf,
     contents: Contents,
+    chosen: Option<(Vec<String>, Result<Contents, board::Error>)>,
     cx: &mut App,
 ) -> Task<Result<(AnyWindowHandle, Entity<Boards>)>> {
     let bounds = Bounds::centered(None, BOARD_SIZE, cx);
@@ -228,12 +258,14 @@ fn open_board(
         theme::follow(window, cx);
         let open = cx.windows();
         let projects = &mut cx.global_mut::<Windows>().projects;
-        projects.retain(|(_, window)| open.contains(window));
-        projects.push((real, window.window_handle()));
-        cx.new(|cx| {
+        projects.retain(|project| open.contains(&project.window));
+        let boards = cx.new(|cx| {
             let recent_file = cx.global::<Windows>().recent_file.as_ref();
             let viewed_file = recent_file.map(|file| file.with_file_name(viewed::FILE));
             let mut boards = Boards::new(folder, contents, window, cx);
+            if let Some((path, contents)) = chosen {
+                boards.start_at(path, contents, window, cx);
+            }
             if let Some(file) = viewed_file {
                 boards.remember(file, cx);
             }
@@ -241,7 +273,13 @@ fn open_board(
                 boards.watch(window, cx);
             }
             boards
-        })
+        });
+        cx.global_mut::<Windows>().projects.push(Project {
+            folder: real,
+            window: window.window_handle(),
+            boards: boards.downgrade(),
+        });
+        boards
     })
 }
 
@@ -311,6 +349,51 @@ mod tests {
         assert!(one.join(".claude/rules/mosa-native.md").is_file());
         open(two, cx);
         assert_eq!(cx.windows().len(), 2);
+    }
+
+    #[gpui_kit::test]
+    fn a_board_opens_its_project_at_that_board(cx: &mut TestAppContext) {
+        let dir = prepare(cx);
+        let root = dir.path().join("Story");
+        fs::create_dir_all(root.join("Cast/Crew")).unwrap();
+        fs::create_dir(root.join(".mosa")).unwrap();
+        let recent_file = dir.path().join("data/recent.json");
+        recent::add(&recent_file, &root.join("Cast"), None).unwrap();
+        let shown = || viewed::read(&dir.path().join("data/viewed.json"), &root)[0].join("/");
+
+        open(root.join("Cast"), cx);
+        assert_eq!(shown(), "Cast");
+        assert_eq!(
+            recent::read(&recent_file).unwrap(),
+            std::slice::from_ref(&root)
+        );
+        assert!(root.join(".claude").exists() && !root.join("Cast/.claude").exists());
+
+        for (folder, board) in [
+            ("Cast/Crew", "Cast/Crew"),
+            ("", "Cast/Crew"),
+            ("Cast", "Cast"),
+        ] {
+            open(root.join(folder), cx);
+            assert_eq!((cx.windows().len(), &*shown()), (1, board));
+        }
+        assert_eq!(
+            recent::read(&recent_file).unwrap(),
+            std::slice::from_ref(&root)
+        );
+    }
+
+    #[gpui_kit::test]
+    fn an_older_project_opens_with_its_trash(cx: &mut TestAppContext) {
+        let dir = prepare(cx);
+        let root = dir.path().join("Story");
+        fs::write(root.join("Note.md"), "text").unwrap();
+        board::trash(&root, &[], "Note.md", &[]).unwrap();
+        fs::rename(root.join(".mosa/trash"), root.join(".trash")).unwrap();
+        fs::remove_dir(root.join(".mosa")).unwrap();
+        open(root.clone(), cx);
+        assert_eq!(board::read_trash(&root).unwrap().len(), 1);
+        assert!(root.join(".mosa/tags.json").is_file() && !root.join(".trash").exists());
     }
 
     fn press_open_another(window: AnyWindowHandle, cx: &mut TestAppContext) {

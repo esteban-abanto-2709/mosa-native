@@ -627,7 +627,7 @@ mod tests {
             let folder = dir.path().join(name);
             fs::create_dir(&folder).unwrap();
             fs::write(folder.join("Note.md"), "text").unwrap();
-            recent::add(&file, &folder).unwrap();
+            recent::add(&file, &folder, None).unwrap();
         }
         (dir, file)
     }

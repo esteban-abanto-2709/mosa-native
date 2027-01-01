@@ -27,13 +27,13 @@ pub fn read(file: &Path) -> io::Result<Vec<PathBuf>> {
         .collect())
 }
 
-pub fn add(file: &Path, folder: &Path) -> io::Result<()> {
+pub fn add(file: &Path, folder: &Path, board: Option<&Path>) -> io::Result<()> {
     let folder: PathBuf = absolute(folder)?.components().collect();
     let real = folder.canonicalize().ok();
     let is_same =
         |other: &Path| other == folder || (real.is_some() && other.canonicalize().ok() == real);
     change(file, |folders| {
-        folders.retain(|other| !is_same(other));
+        folders.retain(|other| !is_same(other) && Some(&**other) != board);
         folders.insert(0, folder.clone());
     })
 }
@@ -92,16 +92,16 @@ mod tests {
         }
         assert!(read(&file).unwrap().is_empty());
 
-        add(&file, &one).unwrap();
-        add(&file, &two).unwrap();
+        add(&file, &one, None).unwrap();
+        add(&file, &two, None).unwrap();
         assert_eq!(read(&file).unwrap(), [two.clone(), one.clone()]);
 
-        add(&file, &two.join("../Año 1/")).unwrap();
+        add(&file, &two.join("../Año 1/"), None).unwrap();
         assert_eq!(read(&file).unwrap().len(), 2);
         assert_eq!(read(&file).unwrap()[1], two);
 
         fs::remove_dir(&two).unwrap();
-        add(&file, &one).unwrap();
+        add(&file, &one, None).unwrap();
         assert_eq!(read(&file).unwrap(), [one.clone(), two.clone()]);
 
         remove(&file, &one).unwrap();
@@ -117,7 +117,7 @@ mod tests {
             fs::write(&file, damaged).unwrap();
             assert!(read(&file).unwrap().is_empty());
         }
-        add(&file, dir.path()).unwrap();
+        add(&file, dir.path(), None).unwrap();
         assert_eq!(read(&file).unwrap(), [dir.path()]);
     }
 

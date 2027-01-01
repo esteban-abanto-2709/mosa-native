@@ -575,7 +575,19 @@ impl Boards {
         .detach();
     }
 
-    fn go(&mut self, path: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn start_at(
+        &mut self,
+        path: Vec<String>,
+        contents: Result<Contents, Error>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let way = Vec::new();
+        let visit = self.visit(Level { path, way }, cx);
+        self.arrive(visit, contents, window, cx);
+    }
+
+    pub fn go(&mut self, path: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
         let way = if path == self.path {
             self.way.clone()
         } else {

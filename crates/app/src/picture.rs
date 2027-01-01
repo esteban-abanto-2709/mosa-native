@@ -42,10 +42,16 @@ struct Frame {
 pub fn run() {
     let request = parse(env::args_os().skip(2)).and_then(|request| {
         let folder = find_board(&request)?;
-        check_image(&request)?;
-        Ok((folder, request))
+        let found = board::find_project(&folder);
+        let (root, path) = found.unwrap_or_else(|| {
+            let names = request.board.iter();
+            let path = names.map(|name| name.to_string_lossy().into_owned());
+            (request.project.clone(), path.collect())
+        });
+        check_image(&request.image, &root)?;
+        Ok((root, path, request))
     });
-    let (folder, request) = match request {
+    let (root, path, request) = match request {
         Ok(request) => request,
         Err(problem) => finish(Err(problem)),
     };
@@ -56,7 +62,7 @@ pub fn run() {
             theme::add_fonts(cx);
             theme::init(theme::default_file(), cx);
             cx.spawn(async move |cx| {
-                finish(take(request.project, folder, &request.image, request.area, cx).await)
+                finish(take(root, path, &request.image, request.area, cx).await)
             })
             .detach();
         });
@@ -143,7 +149,7 @@ fn find_board(request: &Request) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
-fn check_image(Request { project, image, .. }: &Request) -> Result<(), String> {
+fn check_image(image: &Path, project: &Path) -> Result<(), String> {
     let is_png = image
         .extension()
         .is_some_and(|end| end.eq_ignore_ascii_case("png"));
@@ -245,16 +251,14 @@ fn undrawn(error: impl Display) -> String {
 
 async fn take(
     root: PathBuf,
-    folder: PathBuf,
+    path: Vec<String>,
     image: &Path,
     area: Option<Area>,
     cx: &mut AsyncApp,
 ) -> Result<String, String> {
+    let mut folder = root.clone();
+    folder.extend(&path);
     let shown = folder.display().to_string();
-    let names = folder.strip_prefix(&root).unwrap_or(&folder).iter();
-    let path = names
-        .map(|name| name.to_string_lossy().into_owned())
-        .collect();
     let reading = cx.update(|cx| read_patiently(root.clone(), path, cx));
     let mut contents = reading.await.map_err(|error| {
         if is_missing(&error) {
@@ -462,14 +466,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let project = dir.path().join("Story");
         fs::create_dir_all(project.join("Menu")).unwrap();
-        let check = |image: &str| {
-            check_image(&Request {
-                project: project.clone(),
-                board: PathBuf::new(),
-                image: dir.path().join(image),
-                area: None,
-            })
-        };
+        let check = |image: &str| check_image(&dir.path().join(image), &project);
         assert_eq!(check("Año 1.PNG"), Ok(()));
         for image in [
             "a.jpg",
