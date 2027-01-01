@@ -391,7 +391,7 @@ impl Layout {
         self.root.shift_insert(after_title, "id".into(), id.into());
     }
 
-    fn is_listed(&self, name: &str) -> bool {
+    pub(crate) fn is_listed(&self, name: &str) -> bool {
         let is_it = |card: &Value| card.as_str().map(normalized).as_deref() == Some(name);
         let columns = self.root.get("columns").and_then(Value::as_array);
         let columns = columns.into_iter().flatten();
