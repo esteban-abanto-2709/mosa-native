@@ -25,6 +25,9 @@ static LINK: LazyLock<Regex> = LazyLock::new(|| {
 static ABSOLUTE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^(?:[a-z][\w+.-]*:|[/\\#?])").unwrap());
 static BOARD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?im)^Board=([^\r\n]*)").unwrap());
+static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?im)^Id=([^\r\n]*)").unwrap());
+static ID_LINE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?im)^Id=[^\r\n]*(?:\r?\n)?").unwrap());
 static NOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?im)^Note=([^\r\n]*)").unwrap());
 
 struct Holder {
@@ -60,6 +63,31 @@ pub(crate) fn read_copy(file: &Path) -> io::Result<Vec<String>> {
     Ok(read_target(&NOTE, &String::from_utf8_lossy(&bytes)))
 }
 
+pub(crate) fn read_pointer(file: &Path) -> io::Result<(Vec<String>, Option<String>)> {
+    let text = String::from_utf8_lossy(&fs::read(file)?).into_owned();
+    let id = ID.captures(&text).map(|found| found[1].trim().to_string());
+    Ok((read_target(&BOARD, &text), id.filter(|id| !id.is_empty())))
+}
+
+pub(crate) fn write_pointer(file: &Path, target: &[String], id: &str) -> io::Result<()> {
+    let Ok(old) = String::from_utf8(fs::read(file)?) else {
+        return Ok(());
+    };
+    let text = ID_LINE.replace_all(&old, "");
+    let text = BOARD.replace(&text, |_: &Captures| {
+        board_pointer(target, Some(id)).trim_end().to_string()
+    });
+    if text == old {
+        return Ok(());
+    }
+    write_file(file, text.as_bytes())
+}
+
+pub(crate) fn board_pointer(target: &[String], id: Option<&str>) -> String {
+    let id = id.map(|id| format!("Id={id}\n")).unwrap_or_default();
+    format!("Board={}\n{id}", target.join("/"))
+}
+
 pub(crate) fn read_shortcut(file: &Path) -> io::Result<Vec<String>> {
     let bytes = fs::read(file)?;
     Ok(read_target(&BOARD, &String::from_utf8_lossy(&bytes)))
@@ -73,7 +101,7 @@ pub(crate) fn pointer(target: &[String]) -> String {
     format!("Note={}\n", target.join("/"))
 }
 
-pub(crate) type Trip = (Vec<String>, Vec<String>);
+pub type Trip = (Vec<String>, Vec<String>);
 
 pub(crate) fn follow(root: &Path, trips: &[Trip], everywhere: bool) -> Vec<String> {
     if trips.iter().all(|(from, to)| from == to) {
@@ -160,14 +188,18 @@ fn relink(
     }
 }
 
-fn arrives(target: &[String], trips: &[Trip]) -> Option<Vec<String>> {
-    let mut trips = trips.iter();
-    trips.find_map(|(from, to)| swapped(target, from, to))
+pub(crate) fn arrives(target: &[String], trips: &[Trip]) -> Option<Vec<String>> {
+    let trips = trips
+        .iter()
+        .filter(|(from, _)| inside(target, from).is_some());
+    let (from, to) = trips.max_by_key(|(from, _)| from.len())?;
+    swapped(target, from, to)
 }
 
 fn came_from(at: &[String], trips: &[Trip]) -> Option<Vec<String>> {
-    let mut trips = trips.iter();
-    trips.find_map(|(from, to)| swapped(at, to, from))
+    let trips = trips.iter().filter(|(_, to)| inside(at, to).is_some());
+    let (from, to) = trips.max_by_key(|(_, to)| to.len())?;
+    swapped(at, to, from)
 }
 
 enum Kind {

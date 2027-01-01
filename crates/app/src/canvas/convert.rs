@@ -123,9 +123,10 @@ impl Canvas {
                         let mut names = Vec::new();
                         if reverted.keeps_board {
                             names.push(name.clone());
+                            let title = board::board_title(&this.folder.join(&name));
                             this.warn(
                                 format!(
-                                    "{name} stays above the column, because it has something new."
+                                    "{title} stays above the column, because it has something new."
                                 ),
                                 cx,
                             );
@@ -135,7 +136,9 @@ impl Canvas {
                             if card.name != *wanted {
                                 let path = this.path();
                                 this.history.renamed(way, &path, wanted, &card.name);
-                                this.warn(format!("{wanted} came back as {}", card.name), cx);
+                                if !card.is_board {
+                                    this.warn(format!("{wanted} came back as {}", card.name), cx);
+                                }
                             }
                             names.push(card.name.clone());
                         }
@@ -181,6 +184,7 @@ impl Canvas {
                 cards,
                 mut columns,
                 lines,
+                ..
             }) => {
                 self.show_again(cards, names);
                 columns.retain(|column| column.id == id || self.column(&column.id).is_some());

@@ -131,15 +131,17 @@ impl TrashPanel {
 
     fn restore(&mut self, card: &Trashed, window: &mut Window, cx: &mut Context<Self>) {
         self.hide(&card.id);
+        type Done = (Restored, Vec<String>);
+        let is_board = matches!(card.card.content, board::Content::Board(_));
         let (id, name, path) = (card.id.clone(), card.card.name.clone(), card.path.clone());
-        let done = move |this: &mut Self, restored: Restored, cx: &mut Context<Self>| {
-            let place = place(&restored.path);
+        let done = move |this: &mut Self, (restored, titles): Done, cx: &mut Context<Self>| {
+            let place = place(&titles);
             let gone = if restored.path == path {
                 ""
             } else {
                 "Its board no longer exists. "
             };
-            let renamed = if restored.name == name {
+            let renamed = if is_board || restored.name == name {
                 String::new()
             } else {
                 format!(" as {}", restored.name)
@@ -148,7 +150,11 @@ impl TrashPanel {
             this.notice = Some(format!("{gone}Restored to {place}{renamed}").into());
             cx.emit(TrashEvent::Restored);
         };
-        let work = move |root: PathBuf| board::restore(&root, &id);
+        let work = move |root: PathBuf| {
+            let restored = board::restore(&root, &id)?;
+            let titles = board::read_titles(&root, &restored.path);
+            Ok((restored, titles))
+        };
         self.change(work, "Couldn't restore:", done, window, cx);
     }
 
@@ -185,7 +191,7 @@ impl TrashPanel {
             board::Content::Board(_) => " and everything inside it",
             _ => "",
         };
-        let name = &card.card.name;
+        let name = card.card.title();
         let text = format!("{name}{inside} will be deleted forever. This can't be undone.");
         let id = card.id.clone();
         let accepted = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
@@ -251,7 +257,7 @@ impl TrashPanel {
                 div()
                     .text_size(px(11.))
                     .text_color(palette(cx).subtle)
-                    .child(format!("From {}", place(&card.path))),
+                    .child(format!("From {}", place(&card.titles))),
             )
             .child(
                 div()
@@ -304,8 +310,10 @@ impl TrashPanel {
     }
 }
 
-fn place(path: &[String]) -> String {
-    let names = ["Home"].into_iter().chain(path.iter().map(String::as_str));
+fn place(titles: &[String]) -> String {
+    let names = ["Home"]
+        .into_iter()
+        .chain(titles.iter().map(String::as_str));
     names.collect::<Vec<_>>().join(" / ")
 }
 

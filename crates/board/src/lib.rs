@@ -4,6 +4,7 @@ mod cover;
 mod create;
 mod edit;
 mod file;
+mod identity;
 mod image;
 mod layers;
 mod line;
@@ -14,6 +15,7 @@ mod shortcut;
 mod style;
 mod synced;
 mod tags;
+mod title;
 mod transfer;
 mod trash;
 
@@ -41,10 +43,11 @@ pub use cover::{Cover, CoverFile, change_cover, is_cover, load_cover, read_cover
 pub use create::{
     Renamed, TABLE, TODO, clean_name, copy_file, create_board, create_document, create_heading,
     create_link, create_note, create_shortcut, create_swatch, create_synced, create_table,
-    create_todo, keep_my_version, name_board, rename_and_shift, rename_board, save_image,
+    create_todo, keep_my_version, rename_card, save_image,
 };
 pub use edit::{Crop, Edit};
 pub use file::{File, is_audio};
+pub use identity::{Settled, is_settled, settle};
 pub use image::{Image, Stamp, is_image, read as read_image};
 pub use layers::{Layers, Restack, restack};
 pub use line::{Arrow, Bend, End, Line, LineChange, Weight};
@@ -60,6 +63,8 @@ pub use tags::{
     remove_tag, rename_tag, restore_tag, tag_key,
 };
 use tags::{read_tags, write_tags};
+use title::read_title;
+pub use title::{Retitled, Titled, board_title, read_titles, retitle_board, title_board};
 pub use transfer::{Carried, CarriedCard, Copied, Parcel, carry_back, carry_cards, copy_cards};
 use trash::board_dir;
 pub use trash::{
@@ -98,6 +103,7 @@ pub enum Content {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Board {
+    pub title: Option<String>,
     pub boards: usize,
     pub cards: usize,
     pub icon: Option<String>,
@@ -329,6 +335,7 @@ impl From<io::Error> for Error {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Contents {
+    pub titles: Vec<String>,
     pub cards: Vec<Card>,
     pub columns: Vec<Column>,
     pub lines: Vec<Line>,
@@ -349,7 +356,8 @@ pub fn read(dir: &Path) -> Result<Vec<Card>, Error> {
 
 pub fn open(root: &Path, path: &[String]) -> Result<Contents, Error> {
     let dir = &board_dir(root, path);
-    let layout = Layout::read(dir)?;
+    let mut layout = Layout::read(dir)?;
+    layout.find_renamed(dir);
     let mut order = HashMap::new();
     for (index, entry) in layout.cards().iter().enumerate() {
         if let Some(name) = entry_name(entry) {
@@ -377,6 +385,7 @@ pub fn open(root: &Path, path: &[String]) -> Result<Contents, Error> {
         .map(|card| (normalized(&card.name), card.name.clone()))
         .collect();
     Ok(Contents {
+        titles: read_titles(root, path),
         columns: layout.columns(&names),
         lines: layout.lines(&names),
         cards,
@@ -516,6 +525,7 @@ fn read_content(root: &Path, path: &Path, name: &str, entry: Option<&Value>) -> 
     if path.is_dir() {
         let (boards, cards) = count_inside(path);
         return Content::Board(Board {
+            title: read_title(path),
             boards,
             cards,
             icon: text("icon").map(String::from),
@@ -873,11 +883,15 @@ impl Layout {
     }
 
     fn rename(&mut self, from: &str, to: &str) {
+        self.rename_by(|name| (name == from).then(|| to.into()));
+    }
+
+    fn rename_by(&mut self, new_name: impl Fn(&str) -> Option<String>) {
         let rename = |value: Option<&mut Value>| {
             if let Some(value) = value
-                && value.as_str().map(normalized).as_deref() == Some(from)
+                && let Some(new) = value.as_str().and_then(|name| new_name(&normalized(name)))
             {
-                *value = to.into();
+                *value = new.into();
             }
         };
         self.list("cards")
@@ -891,7 +905,9 @@ impl Layout {
                 .for_each(|card| rename(Some(card)));
         }
         for line in self.list("lines") {
-            rename_ends(line, from, to);
+            for end in ["from", "to"] {
+                rename(end_card(line, end));
+            }
         }
     }
 

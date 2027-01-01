@@ -25,8 +25,8 @@ use std::time::Duration;
 
 use board::{
     Board, Card, Column, ColumnChange, Content, Contents, Cover, CoverFile, Edit, Error, Height,
-    Image, LineChange, Link, Move, Original, Place, Removed, Renamed, Restored, Shift, Shortcut,
-    Style, search,
+    Image, LineChange, Link, Move, Original, Place, Removed, Restored, Retitled, Shift, Shortcut,
+    Style, Titled, search,
 };
 use gpui_kit::base::input::Escape;
 use gpui_kit::component::ActiveTheme;
@@ -64,7 +64,7 @@ use crate::icon_picker::Choice;
 use crate::icons::{self, Glyph};
 use crate::images::{self, Images, Picture, Want};
 use crate::note::{HEADING_SIZE, LINE_HEIGHT, Page, PageView, Print, TEXT_SIZE};
-use crate::saver::{File, Saver};
+use crate::saver::{File, Saver, moved_path};
 use crate::tags::TagList;
 use crate::theme::{self, HEADING_FONT, Paper, ink_on, palette};
 use crate::toolbar::{CardAction, CardTools, Kind};
@@ -137,6 +137,7 @@ struct Placed {
     link: Option<Link>,
     file: Option<board::File>,
     source: Option<File>,
+    is_renaming: bool,
     is_lost: bool,
     has_copies: bool,
     spot: Spot,
@@ -210,8 +211,9 @@ impl Placed {
             }
             Content::Synced(None) => ("Note not found".into(), false),
             Content::Board(board) => {
+                let title = board.title.clone();
                 look = Some(BoardLook::new(board, card.color, Leads::Inside));
-                (card.name.clone(), false)
+                (title.unwrap_or_else(|| card.name.clone()), false)
             }
             Content::Shortcut(Shortcut { name, original }) => {
                 look = Some(BoardLook::of_shortcut(original));
@@ -241,6 +243,7 @@ impl Placed {
             link,
             file,
             source,
+            is_renaming: false,
             is_lost,
             has_copies: false,
             spot: Spot { x, y },
@@ -566,6 +569,12 @@ impl Crumb {
     }
 }
 
+fn board_names(contents: &Result<Contents, Error>) -> HashSet<String> {
+    let cards = contents.iter().flat_map(|contents| &contents.cards);
+    let boards = cards.filter(|card| matches!(card.content, Content::Board(_)));
+    boards.map(|card| card.name.clone()).collect()
+}
+
 type Covering = Vec<(Covered, Result<Option<Cover>, Error>)>;
 
 struct Trashing {
@@ -687,13 +696,14 @@ struct Naming {
 enum Dress {
     Keep,
     First,
-    Shift(Box<Shift>),
+    Back(Titled, Option<Box<Shift>>),
 }
 
 pub struct Canvas {
     root: PathBuf,
     focus: FocusHandle,
     folder: PathBuf,
+    titles: Vec<String>,
     cards: Vec<Placed>,
     columns: Vec<Column>,
     column_heights: HashMap<String, f64>,
@@ -756,6 +766,7 @@ impl Canvas {
             cards,
             columns,
             lines,
+            titles,
         } = contents.into();
         let is_loose = |card: &&Card| columns.iter().all(|it| !it.cards.contains(&card.name));
         let loose = cards.iter().filter(is_loose);
@@ -772,6 +783,7 @@ impl Canvas {
             root,
             focus: cx.focus_handle(),
             folder,
+            titles,
             cards,
             columns,
             column_heights: HashMap::new(),
@@ -1027,6 +1039,17 @@ impl Canvas {
         self.cards.iter().any(is_other)
     }
 
+    pub fn title_above(&self, path: &[String]) -> Option<&str> {
+        let end = path.len().checked_sub(1)?;
+        let title = self.titles.get(end)?;
+        self.path().starts_with(path).then_some(title)
+    }
+
+    pub fn title_inside(&self, path: &[String]) -> Option<&str> {
+        let leads_there = |card: &&Placed| self.destination(card).is_some_and(|to| to == path);
+        self.cards.iter().find(leads_there).map(Placed::title)
+    }
+
     pub fn crumb(&self, path: &[String], size: f64, scale: f64) -> Option<Crumb> {
         let leads_there = |card: &&Placed| self.destination(card).is_some_and(|to| to == path);
         let card = self.cards.iter().find(leads_there)?;
@@ -1059,7 +1082,8 @@ impl Canvas {
 
     pub fn link_board(&mut self, to: &[String], window: &mut Window, cx: &mut Context<Self>) {
         let url = board::board_link(&self.text_path(), to);
-        let name = to.last().map_or(HOME, String::as_str);
+        let titles = board::read_titles(&self.root, to);
+        let name = titles.last().map_or(HOME, String::as_str);
         if let Some(editing) = &self.editing {
             let editor = editing.editor.clone();
             editor.update(cx, |editor, cx| editor.link_board(name, &url, window, cx));
@@ -1221,7 +1245,7 @@ impl Canvas {
         };
         if cards.next().is_none() && first.look.is_some() {
             let action = if first.is_board() {
-                (first.text == first.name).then_some(CardAction::CreateShortcut)
+                (!first.is_renaming).then_some(CardAction::CreateShortcut)
             } else {
                 self.destination(first).map(|_| CardAction::FindOriginal)
             };
@@ -1650,7 +1674,12 @@ impl Canvas {
             cards,
             columns,
             lines,
+            titles,
         } = contents.into();
+        if self.titles != titles {
+            self.titles = titles;
+            cx.notify();
+        }
         let held = self.held(cx);
         let lines = if self.holds_lines() {
             self.lines.clone()
@@ -1784,6 +1813,44 @@ impl Canvas {
     pub fn folder_moved(&mut self, folder: &Path) {
         let before = mem::replace(&mut self.folder, folder.into());
         self.follow_sources(&before, folder);
+        self.titles = board::read_titles(&self.root, &self.path());
+    }
+
+    pub fn board_moved(&mut self, before: &Path, after: &Path, cx: &mut Context<Self>) {
+        if let Some(editing) = &self.editing {
+            let editor = editing.editor.clone();
+            editor.update(cx, |editor, _| editor.file_moved(before, after));
+        }
+        self.follow_sources(before, after);
+        for index in 0..self.cards.len() {
+            let look = self.cards[index].look.as_ref();
+            let Some(Leads::To { folder, .. }) = look.map(|look| &look.leads) else {
+                continue;
+            };
+            if let Some(folder) = moved_path(folder, before, after) {
+                let path = self.path_of_board(&folder);
+                if let Some(look) = self.cards[index].look.as_mut() {
+                    look.leads = Leads::To { path, folder };
+                }
+            }
+        }
+        if before.parent() != Some(&*self.folder) {
+            return;
+        }
+        let (from, to) = (file_name(before), file_name(after));
+        if after.parent() == before.parent() {
+            self.swap_name(&from, &to);
+            if let Some(unnamed) = self.unnamed.as_mut().filter(|name| **name == from) {
+                unnamed.clone_from(&to);
+            }
+            let path = self.path();
+            for way in [Way::Undo, Way::Redo] {
+                self.history.renamed(way, &path, &from, &to);
+            }
+        } else {
+            self.lift(vec![from], &[]);
+        }
+        cx.notify();
     }
 
     fn path(&self) -> Vec<String> {
@@ -1923,7 +1990,7 @@ impl Canvas {
             self.open_note(index, Some(event.position), window, cx);
         } else if event.click_count == 2 && self.cards[index].look.is_some() {
             let card = &self.cards[index];
-            if is_board && card.text != card.name {
+            if card.is_renaming {
                 return;
             }
             match self.destination(card) {
@@ -2073,16 +2140,18 @@ impl Canvas {
         self.notice = None;
         match step {
             Step::Move(changes) => self.put_back(changes, Some(way), window, cx),
-            Step::Rename { from, to, .. } if self.is_own_note(&from) => {
+            Step::Rename { from, to } if self.is_own_note(&from) => {
                 let folder = self.folder.clone();
                 self.send_title(File { folder, name: from }, to, Some(way), window, cx);
             }
             Step::RenameElsewhere { file, to } => {
                 self.send_title(file, to, Some(way), window, cx);
             }
-            Step::Rename { from, to, look } => {
-                let dress = look.map_or(Dress::Keep, Dress::Shift);
-                self.send_name(from, to, dress, Some(way), window, cx);
+            Step::Rename { .. } => {}
+            Step::Retitle { name, to, look } => {
+                let typed = to.title.clone().or_else(|| to.folder.clone());
+                let typed = typed.unwrap_or_default();
+                self.send_name(name, typed, Dress::Back(to, look), Some(way), window, cx);
             }
             Step::Swatch(dyed) => self.dye(dyed, Some(way), window, cx),
             Step::Cover(covered) => {
@@ -2391,9 +2460,8 @@ impl Canvas {
         let inside = self.chosen_columns().flat_map(|column| &column.cards);
         let inside: HashSet<_> = inside.collect();
         let is_chosen = |card: &&Placed| {
-            let is_renaming = card.is_board() && card.text != card.name;
             let is_chosen = self.selected.contains(&card.name) || inside.contains(&card.name);
-            is_chosen && !is_renaming
+            is_chosen && !card.is_renaming
         };
         let chosen = self.cards.iter().filter(is_chosen);
         let cards: Vec<_> = chosen.map(|card| card.name.clone()).collect();
@@ -2486,7 +2554,13 @@ impl Canvas {
                             let file = folder.join(&name);
                             this.clip.update(cx, |clip, cx| clip.forget(&file, cx));
                             cx.emit(TrashedCard(file));
-                            gone.push(Gone { name, removed });
+                            let board = card.as_ref().filter(|card| card.is_board());
+                            let title = board.map_or(&name, |board| &board.text).clone();
+                            gone.push(Gone {
+                                name,
+                                title,
+                                removed,
+                            });
                         }
                         Err(error) => {
                             this.cards.extend(card);
@@ -2567,13 +2641,16 @@ impl Canvas {
                     this.stop_editing(window, cx);
                 }
                 let mut names = Vec::new();
-                for (Gone { name, .. }, restored) in restored.cards.into_iter().rev() {
+                let boards = board_names(&restored.contents);
+                for (Gone { name, title, .. }, restored) in restored.cards.into_iter().rev() {
                     match restored {
                         Ok(restored) => {
                             let new_name = restored.name;
                             if new_name != name {
                                 this.history.renamed(way, &this.path(), &name, &new_name);
-                                this.warn(format!("{name} came back as {new_name}"), cx);
+                                if !boards.contains(&new_name) {
+                                    this.warn(format!("{name} came back as {new_name}"), cx);
+                                }
                             }
                             if let Some(problem) = describe_left(&restored.left) {
                                 this.warn(problem, cx);
@@ -2586,7 +2663,7 @@ impl Canvas {
                             } else {
                                 error.to_string()
                             };
-                            this.warn(format!("Couldn't restore {name}: {reason}"), cx);
+                            this.warn(format!("Couldn't restore {title}: {reason}"), cx);
                         }
                     }
                 }
@@ -2658,12 +2735,12 @@ impl Canvas {
             }
         } else if is_first {
             let typed = if typed.is_empty() {
-                from.clone()
+                self.cards[index].text.clone()
             } else {
                 typed
             };
             self.send_name(from, typed, Dress::First, None, window, cx);
-        } else if !typed.is_empty() && typed != from {
+        } else if !typed.is_empty() && typed != self.cards[index].text {
             self.send_name(from, typed, Dress::Keep, None, window, cx);
         }
     }
@@ -2677,52 +2754,84 @@ impl Canvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
-            card.text = typed.clone();
-        }
+        let Some(card) = self.cards.iter_mut().find(|card| card.name == from) else {
+            return;
+        };
+        let was = mem::replace(&mut card.text, typed.clone());
+        card.is_renaming = true;
+        let wanted = match &dress {
+            Dress::Back(to, _) => to.folder.clone(),
+            Dress::Keep | Dress::First => None,
+        };
         let is_first = matches!(dress, Dress::First);
         let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let work = {
             let (from, typed) = (from.clone(), typed.clone());
             move || match dress {
-                Dress::Keep => Ok((board::rename_board(&root, &path, &from, &typed)?, None)),
+                Dress::Keep => {
+                    let to = Titled {
+                        title: Some(typed),
+                        folder: None,
+                    };
+                    let retitled = board::retitle_board(&root, &path, &from, &to, None)?;
+                    Ok((retitled, None))
+                }
                 Dress::First => {
                     let (icon, color) = (icons::choose(&typed), icons::pastel());
-                    let named = board::name_board(&root, &path, &from, &typed, icon, color)?;
+                    let named = board::title_board(&root, &path, &from, &typed, icon, color)?;
                     Ok((named.0, Some(Box::new(named.1))))
                 }
-                Dress::Shift(mut look) => {
-                    look.name = from;
-                    let renamed = board::rename_and_shift(&root, &path, &look, &typed)?;
-                    Ok((renamed, Some(look)))
+                Dress::Back(to, mut look) => {
+                    if let Some(look) = &mut look {
+                        look.name.clone_from(&from);
+                    }
+                    let retitled = board::retitle_board(&root, &path, &from, &to, look.as_deref())?;
+                    Ok((retitled, look))
                 }
             }
         };
-        type Named = (Renamed, Option<Box<Shift>>);
+        type Named = (Retitled, Option<Box<Shift>>);
         let done = move |named: Result<Named, Error>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
-                let is_refused = named.is_err();
-                let (renamed, look) = match named {
-                    Ok((renamed, look)) => (Ok(renamed), look),
-                    Err(error) => (Err(error), None),
+                let (retitled, look) = match named {
+                    Ok(named) => named,
+                    Err(error) => {
+                        let problem = format!("Couldn't rename to \"{typed}\": {error}");
+                        this.warn(problem, cx);
+                        if let Some(card) = this.cards.iter_mut().find(|card| card.name == from) {
+                            card.text = was;
+                            card.is_renaming = false;
+                        }
+                        if let Some((way, wanted)) = way.zip(wanted) {
+                            this.history.renamed(way, &this.path(), &wanted, &from);
+                        }
+                        if is_first {
+                            this.unnamed = Some(from);
+                        }
+                        return this.finish(way, None, window, cx);
+                    }
                 };
-                let name = this.renamed(&from, &typed, renamed, cx);
+                this.retitled_board(&from, &retitled, cx);
+                let Retitled {
+                    folder: name,
+                    title,
+                    before,
+                    ..
+                } = retitled;
                 if let Some(look) = &look {
                     this.dress(&name, look);
-                }
-                if look.is_some() || (is_first && is_refused) {
-                    let is_unnamed = is_refused || way == Some(Way::Undo);
-                    this.unnamed = is_unnamed.then(|| name.clone());
+                    this.unnamed = (way == Some(Way::Undo)).then(|| name.clone());
                 }
                 let look = look.filter(|look| look.from != look.to);
-                if let Some(way) = way
-                    && name != typed
+                if let Some((way, wanted)) = way.zip(wanted)
+                    && name != wanted
                 {
-                    this.history.renamed(way, &this.path(), &typed, &name);
+                    this.history.renamed(way, &this.path(), &wanted, &name);
                 }
-                let step = (name != from || look.is_some()).then_some(Step::Rename {
-                    from: name,
-                    to: from,
+                let has_step = name != from || title != was || look.is_some();
+                let step = has_step.then_some(Step::Retitle {
+                    name,
+                    to: before,
                     look: look.map(|look| {
                         Box::new(Shift {
                             name: look.name,
@@ -2752,34 +2861,28 @@ impl Canvas {
         }
     }
 
-    fn renamed(
-        &mut self,
-        from: &str,
-        typed: &str,
-        result: Result<Renamed, Error>,
-        cx: &mut Context<Self>,
-    ) -> String {
-        let name = match result {
-            Ok(Renamed { name, left }) => {
-                if let Some(problem) = describe_left(&left) {
-                    self.warn(problem, cx);
-                }
-                name
-            }
-            Err(error) => {
-                self.warn(format!("Couldn't rename to \"{typed}\": {error}"), cx);
-                from.into()
-            }
-        };
-        if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
-            card.text = name.clone();
+    fn retitled_board(&mut self, from: &str, retitled: &Retitled, cx: &mut Context<Self>) {
+        let Retitled {
+            folder: name,
+            title,
+            left,
+            ..
+        } = retitled;
+        if let Some(problem) = describe_left(left) {
+            self.warn(problem, cx);
         }
-        if name != from {
-            self.swap_name(from, &name);
-            self.file_moved(self.folder.join(from), self.folder.join(&name), true, cx);
+        if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
+            card.text.clone_from(title);
+            card.is_renaming = false;
+        }
+        let (before, after) = (self.folder.join(from), self.folder.join(name));
+        if name == from {
+            cx.emit(RenamedBoard { before, after });
+        } else {
+            self.swap_name(from, name);
+            self.file_moved(before, after, true, cx);
         }
         cx.notify();
-        name
     }
 
     fn swap_name(&mut self, from: &str, to: &str) {

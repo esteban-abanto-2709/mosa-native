@@ -133,7 +133,7 @@ fn a_copied_board_brings_what_is_inside_but_never_goes_inside_itself(cx: &mut Te
     keys("secondary-c", cx);
     mouse_to(200., 600., cx);
     keys("secondary-v", cx);
-    assert!(dir.path().join("Menu 2/Drinks.md").exists());
+    assert!(dir.path().join("menu-2/Drinks.md").exists());
     assert_eq!(saved(&dir, "").cards.len(), 8);
     enter(&boards, "Menu", cx);
     keys("secondary-v", cx);

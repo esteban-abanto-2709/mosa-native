@@ -235,8 +235,8 @@ fn only_a_note_that_has_copies_is_duplicated_as_another() {
     let expected = json!({ "name": name, "x": 7, "y": 8, "comment": "Hers", "locked": true });
     assert_eq!(entry, Some(&expected));
 
-    assert_eq!(copy("", "Cast"), "Cast 2");
-    assert!(dir.path().join("Cast 2/Ana.md").exists());
+    assert_eq!(copy("", "Cast"), "cast-2");
+    assert!(dir.path().join("cast-2/Ana.md").exists());
 }
 
 #[test]

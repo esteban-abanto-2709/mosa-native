@@ -206,9 +206,11 @@ impl Canvas {
         };
         let rows = boards.iter().map(|(about, name)| {
             let (path, name) = (about.path.clone(), name.clone());
-            let names = [HOME].into_iter().chain(path.iter().map(String::as_str));
+            let names = [HOME]
+                .into_iter()
+                .chain(about.titles.iter().map(String::as_str));
             let whole = SharedString::from(names.collect::<Vec<_>>().join(" / "));
-            let label = path.last().map_or(HOME, String::as_str).to_string();
+            let label = about.titles.last().map_or(HOME, String::as_str).to_string();
             let hover = cx.theme().accent;
             div()
                 .id(whole.clone())

@@ -17,6 +17,7 @@ use crate::references::read_shortcut;
 use crate::shortcut::is_shortcut;
 use crate::synced::is_synced;
 use crate::tags::{read_tags, tag_key};
+use crate::title::read_titles;
 use crate::{
     Cover, Layout, Link, entry_name, is_card, is_image, is_link, normalized, read_color,
     read_cover, takes_tags,
@@ -71,6 +72,7 @@ pub struct Hit {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct About {
     pub path: Vec<String>,
+    pub titles: Vec<String>,
     pub color: Option<u32>,
     pub cover: Option<Cover>,
     pub boards: usize,
@@ -149,7 +151,8 @@ impl Texts {
 
     pub fn read_names(root: &Path) -> Self {
         let mut texts = Self::default();
-        texts.read_board(root, About::default());
+        let layout = Layout::read(root).unwrap_or_default();
+        texts.read_board(root, root, layout, About::default());
         texts
     }
 
@@ -179,11 +182,10 @@ impl Texts {
         });
     }
 
-    fn read_board(&mut self, dir: &Path, mut about: About) {
+    fn read_board(&mut self, root: &Path, dir: &Path, layout: Layout, mut about: About) {
         let Ok(files) = fs::read_dir(dir) else {
             return;
         };
-        let layout = Layout::read(dir).unwrap_or_default();
         let mut files: Vec<_> = files
             .flatten()
             .map(|file| (file.file_name().to_string_lossy().into_owned(), file))
@@ -204,22 +206,29 @@ impl Texts {
             let path = file.path();
             let modified = file.metadata().and_then(|file| file.modified()).ok();
             about.modified = about.modified.max(modified);
+            let mut title = None;
             if path.is_dir() {
                 about.boards += 1;
+                let layout = Layout::read(&path).unwrap_or_default();
+                title = Some(layout.title().unwrap_or_else(|| name.clone()));
                 if file.file_type().is_ok_and(|kind| kind.is_dir()) {
                     let board = About {
                         path: [&about.path[..], std::slice::from_ref(&name)].concat(),
+                        titles: { about.titles.iter().chain(&title) }.cloned().collect(),
                         color: card.and_then(read_color),
                         ..About::default()
                     };
-                    inside.push((path.clone(), board));
+                    inside.push((path.clone(), layout, board));
                 }
             } else if is_shortcut(&name) {
+                title = read_shortcut(&path)
+                    .ok()
+                    .and_then(|path| read_titles(root, &path).pop());
                 about.boards += 1;
             } else {
                 about.cards += 1;
             }
-            entries.push(read_card(&path, &name, card));
+            entries.push(read_card(&path, &name, title, card));
             names.insert(id, name);
         }
         let columns = layout.columns(&names).into_iter();
@@ -239,8 +248,8 @@ impl Texts {
             about.cover = read_cover(dir);
         }
         self.boards.push((about, entries));
-        for (dir, about) in inside {
-            self.read_board(&dir, about);
+        for (dir, layout, about) in inside {
+            self.read_board(root, &dir, layout, about);
         }
     }
 
@@ -263,7 +272,7 @@ impl Texts {
         let boards = self.boards.iter().map(|(about, _)| about);
         boards
             .filter(|about| {
-                let name = about.path.last().map_or("Home", String::as_str);
+                let name = about.titles.last().map_or("Home", String::as_str);
                 fold(name).0.contains(&wanted)
             })
             .collect()
@@ -392,7 +401,7 @@ pub fn is_long_enough(typed: &str) -> bool {
     fold(typed.trim()).0.chars().count() >= SHORTEST
 }
 
-fn read_card(path: &Path, name: &str, card: Option<&Value>) -> Entry {
+fn read_card(path: &Path, name: &str, title: Option<String>, card: Option<&Value>) -> Entry {
     let kind = if path.is_dir() {
         Kind::Board
     } else if is_shortcut(name) {
@@ -406,11 +415,8 @@ fn read_card(path: &Path, name: &str, card: Option<&Value>) -> Entry {
     } else {
         Kind::File
     };
-    let stem = Path::new(name).file_stem().filter(|_| kind != Kind::Board);
-    let original = (kind == Kind::Shortcut)
-        .then(|| read_shortcut(path).ok()?.pop())
-        .flatten();
-    let label = original.unwrap_or_else(|| {
+    let label = title.unwrap_or_else(|| {
+        let stem = Path::new(name).file_stem();
         stem.map_or(name.into(), |stem| stem.to_string_lossy())
             .into_owned()
     });

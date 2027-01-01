@@ -3,7 +3,7 @@ use std::path::Path;
 
 use board::{
     Card, Content, End, Error, Place, Shift, Style, change_note, create_document, create_heading,
-    create_swatch, create_table, create_todo, open as open_board, read, read_trash, rename_board,
+    create_swatch, create_table, create_todo, open as open_board, read, read_trash, rename_card,
     shift, trash,
 };
 use tempfile::TempDir;
@@ -160,9 +160,9 @@ fn a_document_is_created_and_renamed_with_everything_that_points_to_it() {
         "lines":[{"id":"l","from":"Document.md","to":"Scenes","arrow":"end"}]}"#;
     fs::write(root.join("board.json"), layout).unwrap();
 
-    let taken = rename_board(root, &[], "Document.md", "Document 2.md");
+    let taken = rename_card(root, &[], "Document.md", "Document 2.md");
     assert!(matches!(taken, Err(Error::Taken)), "{taken:?}");
-    let renamed = rename_board(root, &[], "Document.md", "The storm.md").unwrap();
+    let renamed = rename_card(root, &[], "Document.md", "The storm.md").unwrap();
     assert_eq!(renamed.name, "The storm.md");
     let contents = open_board(root, &[]).unwrap();
     assert_eq!(card(root, "The storm.md").style, Some(Style::Document));

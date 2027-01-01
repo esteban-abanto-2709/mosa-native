@@ -31,7 +31,7 @@ struct Held {
 }
 
 impl Clip {
-    pub(super) fn forget(&mut self, gone: &Path, cx: &mut Context<Self>) {
+    pub fn forget(&mut self, gone: &Path, cx: &mut Context<Self>) {
         let is_gone = |held: &mut Held| {
             let mut cards = held.taken.cards.iter();
             held.folder.starts_with(gone) || cards.any(|(name, _)| held.folder.join(name) == gone)
@@ -510,7 +510,9 @@ impl Canvas {
                                     let path = this.path();
                                     this.history.renamed(way, &path, wanted, &card.name);
                                 }
-                                this.warn(format!("{wanted} came back as {}", card.name), cx);
+                                if !card.is_board {
+                                    this.warn(format!("{wanted} came back as {}", card.name), cx);
+                                }
                             }
                         }
                         if !leaves {
@@ -587,6 +589,7 @@ impl Canvas {
                 cards,
                 mut columns,
                 lines,
+                ..
             }) => {
                 let names: Vec<_> = back.cards.iter().map(|card| card.name.clone()).collect();
                 self.show_again(cards, &names);

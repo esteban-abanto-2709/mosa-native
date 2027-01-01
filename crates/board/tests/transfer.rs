@@ -110,9 +110,9 @@ fn names_never_overwrite_a_file() {
     let copied = copy_cards(dir.path(), &parcel("A", &cards), &path("B")).unwrap();
     assert_eq!(
         copied.cards,
-        ["Note 4.md", "Plan v1.5", "Menu 2", "Photo.PNG"]
+        ["Note 4.md", "Plan v1.5", "menu-2", "Photo.PNG"]
     );
-    assert_eq!(text(&dir, "B/Menu 2/Drinks.md"), "new");
+    assert_eq!(text(&dir, "B/menu-2/Drinks.md"), "new");
     for name in ["note 2.MD", "Note 3.md", "Menu"] {
         assert_eq!(text(&dir, &format!("B/{name}")), "old");
     }
@@ -320,8 +320,8 @@ fn a_new_name_is_followed_only_in_its_board() {
     assert_eq!(names(&carried), ["A.md", "B 2.md"]);
     carried.rename(&path("Menu"), "A.md", "A 2.md");
     assert_eq!(names(&carried), ["A 2.md", "B 2.md"]);
-    carried.rename(&[], "Menu", "Menu 2");
-    assert_eq!((carried.path, carried.from), (path("Menu 2"), path("")));
+    carried.rename(&[], "Menu", "menu-2");
+    assert_eq!((carried.path, carried.from), (path("menu-2"), path("")));
 }
 
 #[test]

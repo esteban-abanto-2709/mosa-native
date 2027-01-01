@@ -15,7 +15,13 @@ impl Change {
     pub fn concerns(&self, folder: &Path) -> bool {
         match self {
             Change::Paths(paths) => paths.iter().any(|path| {
-                folder.starts_with(path) || path.ancestors().skip(1).take(2).any(|up| up == folder)
+                let is_title = || {
+                    let above = path.parent().filter(|_| path.ends_with("board.json"));
+                    above.is_some_and(|above| folder.starts_with(above))
+                };
+                is_title()
+                    || folder.starts_with(path)
+                    || path.ancestors().skip(1).take(2).any(|up| up == folder)
             }),
             Change::Root | Change::Unknown => true,
         }
@@ -117,7 +123,13 @@ mod tests {
             let change = Change::Paths(vec![path.into()]);
             change.concerns(Path::new("/Ideas/Menu/Year"))
         };
-        for path in ["Menu", "Menu/Year", "Menu/Year/A.md", "Menu/Year/In/A.md"] {
+        for path in [
+            "Menu",
+            "Menu/board.json",
+            "Menu/Year",
+            "Menu/Year/A.md",
+            "Menu/Year/In/A.md",
+        ] {
             assert!(concerns(&format!("/Ideas/{path}")), "{path}");
         }
         for path in ["A.md", "Menu/A.md", "Menu/Year/In/Deep/A.md", "Menu/Yearly"] {

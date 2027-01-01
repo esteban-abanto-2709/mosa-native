@@ -37,7 +37,7 @@ impl File {
 
 impl fmt::Display for File {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}/{}", board_name(&self.folder), self.name)
+        write!(f, "{}/{}", board::board_title(&self.folder), self.name)
     }
 }
 
@@ -188,6 +188,17 @@ impl Saver {
             self.start(window, cx);
             cx.notify();
         }
+    }
+
+    pub fn try_conflicts_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.conflicts.is_empty() {
+            return;
+        }
+        self.changes += 1;
+        let conflicts = mem::take(&mut self.conflicts);
+        self.latest().texts.extend(conflicts);
+        self.start(window, cx);
+        cx.notify();
     }
 
     pub fn use_file(&mut self, file: File, note: Note, cx: &mut Context<Self>) {
@@ -483,7 +494,7 @@ impl Saver {
         };
         for (folder, moves, result) in outcome.moves {
             if let Err(error) = result {
-                self.problem = Some(format!("{}: {error}", board_name(&folder)).into());
+                self.problem = Some(format!("{}: {error}", board::board_title(&folder)).into());
                 again.moves.insert(folder, moves);
             }
         }
@@ -772,7 +783,7 @@ mod tests {
         saver.update_in(cx, |saver, window, cx| {
             let inside = folder.clone();
             saver.run(
-                move || board::rename_board(&inside, &[], "Menu", "Food"),
+                move || board::rename_card(&inside, &[], "Menu", "Food"),
                 move |name, _, cx| {
                     let name = name.unwrap().name;
                     let _ = weak.update(cx, |saver, _| {

@@ -3,18 +3,20 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::references::follow;
+use crate::identity::new_id;
+use crate::references::{board_pointer, follow};
+use crate::title::free_folder;
 use crate::trash::board_dir;
 use crate::{
-    Board, Card, Content, Error, IGNORED, Layout, Place, Shift, Style, link, normalized, read_note,
+    Card, Content, Error, IGNORED, LAYOUT_FILE, Layout, Style, link, normalized, read_note,
     replace, shortcut, synced, temporary_beside, write_color,
 };
 
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
 const LONGEST_NAME: usize = 120;
-const UNTITLED: &str = "Untitled";
+pub(crate) const UNTITLED: &str = "Untitled";
 const NOTE_WIDTH: i64 = 300;
 const HEADING_WIDTH: i64 = 400;
 const SWATCH: u32 = 0xa9cdf0;
@@ -35,15 +37,7 @@ pub fn clean_name(typed: &str) -> Option<String> {
     (!is_bad).then_some(name)
 }
 
-pub(crate) fn folder_name(title: &str) -> String {
-    let is_forbidden = |c: char| FORBIDDEN.contains(c) || c.is_control() || c.is_whitespace();
-    let words = title.split(is_forbidden).filter(|word| !word.is_empty());
-    let name: String = normalized(&words.collect::<Vec<_>>().join(" "));
-    let name: String = name.chars().take(LONGEST_NAME).collect();
-    clean_name(name.trim_matches(['.', ' '])).unwrap_or_else(|| UNTITLED.into())
-}
-
-fn is_reserved(name: &str) -> bool {
+pub(crate) fn is_reserved(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name).trim_end();
     let stem = stem.to_uppercase();
     let is_port = |port| {
@@ -120,23 +114,37 @@ fn create_text(
 
 pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     let mut layout = Layout::read(dir)?;
-    let name = claim(dir, UNTITLED, "", |path| fs::create_dir(path))?;
-    layout.add(json!({ "name": name, "x": x, "y": y }));
+    let (name, id) = make_board(dir, UNTITLED)?;
+    let entry = json!({ "name": name, "id": id, "x": x, "y": y });
+    layout.add(entry.clone());
     layout.write(dir).inspect_err(|_| {
-        let _ = fs::remove_dir(dir.join(&name));
+        let _ = remove_board(&dir.join(&name));
     })?;
-    Ok(Card {
-        name,
-        content: Content::Board(Board::default()),
-        position: Some((x as f64, y as f64)),
-        width: None,
-        height: None,
-        color: None,
-        style: None,
-        tags: Vec::new(),
-        comment: None,
-        is_locked: false,
-    })
+    Ok(Card::read(dir, &dir.join(&name), name, Some(&entry)))
+}
+
+pub(crate) fn make_board(dir: &Path, title: &str) -> Result<(String, String), Error> {
+    let name = loop {
+        let name = free_folder(dir, title, None)?;
+        match fs::create_dir(dir.join(&name)) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            result => break result.map(|()| name)?,
+        }
+    };
+    let folder = dir.join(&name);
+    let mut inside = Layout::read(&folder)?;
+    let id = new_id();
+    inside.set_title(Some(title));
+    inside.set_id(&id);
+    inside.write(&folder).inspect_err(|_| {
+        let _ = remove_board(&folder);
+    })?;
+    Ok((name, id))
+}
+
+pub(crate) fn remove_board(folder: &Path) -> io::Result<()> {
+    let _ = fs::remove_file(folder.join(LAYOUT_FILE));
+    fs::remove_dir(folder)
 }
 
 pub fn copy_file(root: &Path, path: &[String], from: &Path, x: i64, y: i64) -> Result<Card, Error> {
@@ -169,7 +177,8 @@ pub fn create_shortcut(
     if target.is_empty() || !board_dir(root, to).is_dir() {
         return Err(Error::Gone(name));
     }
-    let text = format!("Board={}\n", target.join("/"));
+    let id = Layout::read(&board_dir(root, to))?.id();
+    let text = board_pointer(&target, id.as_deref());
     let (dir, name) = (board_dir(root, path), name + shortcut::EXTENSION);
     add_file(root, &dir, &name, x, y, |to| fs::write(to, text))
 }
@@ -235,7 +244,7 @@ pub struct Renamed {
     pub left: Vec<String>,
 }
 
-pub fn rename_board(root: &Path, path: &[String], from: &str, to: &str) -> Result<Renamed, Error> {
+pub fn rename_card(root: &Path, path: &[String], from: &str, to: &str) -> Result<Renamed, Error> {
     let name = clean_name(to).ok_or(Error::BadName)?;
     if name == normalized(from) {
         return Ok(Renamed {
@@ -245,46 +254,6 @@ pub fn rename_board(root: &Path, path: &[String], from: &str, to: &str) -> Resul
     }
     let layout = Layout::read(&board_dir(root, path))?;
     rename_in(layout, root, path, from, name)
-}
-
-pub fn name_board(
-    root: &Path,
-    path: &[String],
-    from: &str,
-    to: &str,
-    icon: &str,
-    color: u32,
-) -> Result<(Renamed, Shift), Error> {
-    let dir = &board_dir(root, path);
-    let name = clean_name(to).ok_or(Error::BadName)?;
-    let mut layout = Layout::read(dir)?;
-    let entry = layout.entry(dir, from);
-    let entry = entry.ok_or_else(|| Error::Moved(from.into()))?;
-    let is_free = |key| entry.get(key).is_none_or(Value::is_null);
-    let look = Shift {
-        name: from.into(),
-        from: Place::default(),
-        to: Place {
-            icon: is_free("icon").then(|| icon.into()),
-            color: is_free("color").then_some(color),
-            ..Place::default()
-        },
-    };
-    layout.shift(dir, &look)?;
-    Ok((rename_in(layout, root, path, from, name)?, look))
-}
-
-pub fn rename_and_shift(
-    root: &Path,
-    path: &[String],
-    shift: &Shift,
-    to: &str,
-) -> Result<Renamed, Error> {
-    let dir = &board_dir(root, path);
-    let name = clean_name(to).ok_or(Error::BadName)?;
-    let mut layout = Layout::read(dir)?;
-    layout.shift(dir, shift)?;
-    rename_in(layout, root, path, &shift.name, name)
 }
 
 fn rename_in(

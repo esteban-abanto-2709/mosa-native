@@ -51,8 +51,7 @@ used the `.zip` of an earlier version, delete its folder. Your recent projects a
 ## How ideas are stored
 
 A board is a folder. Each Markdown file in it is a note, and any other file is a card. Positions, columns and
-lines are saved in a `board.json` file next to them. A folder inside a board is another board, with the name of the
-folder.
+lines are saved in a `board.json` file next to them. A folder inside a board is another board.
 
 ```text
 Ideas/
@@ -62,8 +61,25 @@ Ideas/
 ├── example.link    a web page
 ├── Crew.shortcut   another way into a board
 ├── Rules.synced    a note shown here too
-└── StoryBoard/     another board
+└── storyboard/     another board
 ```
+
+A board has three separate things:
+
+- **Title:** any text, also with symbols such as `?` or `:`. Two boards can have the same one. It is saved as
+  `title` in the `board.json` of the board. A board without a title shows the name of its folder.
+- **Folder:** a name made from the title, in lower case, with hyphens and without accents or symbols.
+  `¿Quién mató a Ana?` is `quien-mato-a-ana`, and the next one is `quien-mato-a-ana-2`. Other alphabets are
+  written with Latin letters, and a title with only symbols gives `board`. Changing the title changes the
+  folder too. The folders of boards made with an earlier version keep their names until you change their title.
+- **ID:** it never changes, and the app uses it to know which board is which. It is saved as `id` in the same
+  file, and next to the name of the folder in the `board.json` of the board around it. The app writes it
+  when it opens a project, in the boards that have a position, a look or a shortcut.
+
+Because of the ID, you can rename or move the folder of a board in any program, with the app open or closed. It is
+still the same board: the app corrects its card and the lines, shortcuts, links and synced copies that lead to
+it. In another board, it waits in Unsorted with its color, icon, tags and comment, and without its lines. If
+you copy a folder, the original keeps its ID and the copy gets another.
 
 ## Projects
 
@@ -133,7 +149,7 @@ it.
 | `Delete` or `Backspace`          | Sends the selected cards to the trash       |
 | `Ctrl` + `Z`                     | Undoes the last change                      |
 | `Ctrl` + `Shift` + `Z`, or `Y`   | Repeats what was undone                     |
-| Click a selected board's name    | Renames it and its folder. Also a document  |
+| Click a selected board's name    | Changes its title. Also a document's name   |
 | Drag a column by its title       | Moves it with its cards                     |
 | Drag a card over a column        | Puts it where the gap opens                 |
 | Drag a card out of a column      | Takes it back to the board                  |
@@ -299,18 +315,19 @@ there. A card in the tray keeps its color, size, tags and comment, and its lines
 
 Changes made by another program, such as an AI working in the same folder, show up on their own.
 Zoom, position and selection stay as they are, and a card that you are dragging, resizing or editing
-is left alone until you finish. If the folder of the open board is renamed or deleted, the app says so.
+is left alone until you finish. If the folder of the open board is renamed or moved inside the project, it stays
+open. If it is deleted, the app says so.
 While a project is open, Windows does not let you rename the folders above it.
 
 ## Shortcuts to a board
 
 A shortcut is another way into a board, for when it is needed in more than one place. It looks like the
-board it opens, with an arrow, and shows its name, icon, color, cover and number of cards. Change those on
+board it opens, with an arrow, and shows its title, icon, color, cover and number of cards. Change those on
 the original. Its position, tags, comment and lock are its own. **Create a Shortcut to This Board**, in the
 menu of a board, leaves one next to it, ready to be moved to any other. Cards dropped on it go into the
 original, and **Find Original Board** shows where that is. The path at the top shows the way you came in.
-It is a `.shortcut` file with the path of the board from the folder of the project:
-`Board=Characters/Villains`. The app corrects that path when it renames or moves the board. If the board is
+It is a `.shortcut` file with the path of the board from the folder of the project, and its ID:
+`Board=characters/villains` and `Id=...`. The app corrects that path when the board is renamed or moved. If the board is
 deleted, the shortcut says "Board not found" until it is restored.
 
 ## Synced copies of a note
@@ -321,7 +338,7 @@ share the color, style, tags and size. The position, comment and lock are of eac
 corner says how many there are, and lists the other boards that have one: choosing a board opens it with that
 card selected. Duplicating or pasting a note that has copies makes another one.
 It is a `.synced` file with the path of the note from the folder of the project: `Note=Characters/Ana.md`. The
-app corrects that path when it renames or moves the note or its board. If the note is deleted in the app, one
+app corrects that path when it renames or moves the note, and when its board is renamed or moved. If the note is deleted in the app, one
 of its copies keeps the text. If its file is not there, the card says "Note not found".
 
 ## Icons and covers
@@ -441,7 +458,7 @@ The command is in the folder of the app. In PowerShell, write its path in place 
 `& "$env:LOCALAPPDATA\Programs\Mosa Native\mosa.exe"`. From the code, write
 `cargo run -- picture` instead of `mosa picture`.
 
-- `--board` is the path of a board inside the project, such as `"Menu/Drinks"`. Without it, the
+- `--board` is the path of the folder of a board inside the project, such as `"Menu/Drinks"`. Without it, the
   picture is of the project itself.
 - `--area` is `x,y,width,height`, with the same numbers as `board.json`. Without it, the picture
   shows every card.

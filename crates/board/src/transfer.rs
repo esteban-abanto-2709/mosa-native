@@ -6,10 +6,12 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use crate::create::names_in;
+use crate::identity::renew_ids;
 use crate::line::new_id;
 use crate::references::{find_copies, follow, follow_copy};
 use crate::synced::{free_copy, is_synced, note_of, noted, pointer, take_look};
 use crate::temporary_beside;
+use crate::title::{free_folder, keep_title, read_title};
 use crate::trash::{ENDS, board_dir};
 use crate::{Error, Layout, Line, end_card, end_name, entry_name, normalized, replace, set};
 
@@ -81,6 +83,10 @@ pub fn copy_cards(root: &Path, parcel: &Parcel, to: &[String]) -> Result<Copied,
                 take_look(entry);
             }
             layout.receive(new, entry, *spot);
+            layout.forget_id(new);
+            if let Some(id) = renew_ids(&target.join(new)) {
+                layout.note_id(new, &id);
+            }
         }
         let lines = layout.bring_lines(parcel.lines_in(&saved, &names), &names);
         layout.write(&target).map(|()| lines)
@@ -388,6 +394,14 @@ impl Layout {
         self.add(entry.into());
     }
 
+    fn forget_id(&mut self, name: &str) {
+        let mut cards = self.list("cards");
+        let card = cards.find(|card| entry_name(card).as_deref() == Some(name));
+        if let Some(card) = card.and_then(Value::as_object_mut) {
+            card.shift_remove("id");
+        }
+    }
+
     pub(crate) fn bring_lines(&mut self, lines: Vec<Value>, names: &Names) -> Vec<String> {
         let mut ids = Vec::new();
         for mut line in lines {
@@ -450,10 +464,17 @@ fn remove(path: &Path) -> io::Result<()> {
     }
 }
 
-fn put(from: &Path, dir: &Path, name: &str) -> Result<String, Error> {
+fn put(from: &Path, dir: &Path, wanted: &str) -> Result<String, Error> {
     let is_dir = fs::symlink_metadata(from)?.is_dir();
     loop {
-        let name = next_name(dir, name, is_dir)?;
+        let is_taken =
+            || Ok::<_, io::Error>(names_in(dir)?.contains(&normalized(wanted).to_lowercase()));
+        let name = if is_dir && is_taken()? {
+            let title = read_title(from).unwrap_or_else(|| wanted.into());
+            free_folder(dir, &title, None)?
+        } else {
+            next_name(dir, wanted)?
+        };
         let to: PathBuf = dir.join(&name);
         let claimed = if is_dir {
             fs::create_dir(&to)
@@ -472,6 +493,9 @@ fn put(from: &Path, dir: &Path, name: &str) -> Result<String, Error> {
                 let _ = fs::remove_file(&to);
             }
         })?;
+        if is_dir && name != normalized(wanted) {
+            keep_title(&to, wanted);
+        }
         return Ok(name);
     }
 }
@@ -483,14 +507,13 @@ pub(crate) fn split_number(base: &str) -> Option<(&str, u32)> {
     (!base.is_empty()).then_some((base, number))
 }
 
-fn next_name(dir: &Path, name: &str, is_dir: bool) -> io::Result<String> {
+fn next_name(dir: &Path, name: &str) -> io::Result<String> {
     let taken = names_in(dir)?;
     let name = normalized(name);
     if !taken.contains(&name.to_lowercase()) {
         return Ok(name);
     }
-    let dot = if is_dir { None } else { name.rfind('.') };
-    let (base, extension) = name.split_at(dot.unwrap_or(name.len()));
+    let (base, extension) = name.split_at(name.rfind('.').unwrap_or(name.len()));
     let (base, number) = split_number(base).unwrap_or((base, 1));
     let names = (u64::from(number) + 1..).map(|number| format!("{base} {number}{extension}"));
     let is_free = |name: &String| !taken.contains(&name.to_lowercase());
