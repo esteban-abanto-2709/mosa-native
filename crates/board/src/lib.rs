@@ -4,6 +4,7 @@ mod cover;
 mod create;
 mod edit;
 mod file;
+mod identity;
 mod image;
 mod layers;
 mod line;
@@ -46,6 +47,7 @@ pub use create::{
 };
 pub use edit::{Crop, Edit};
 pub use file::{File, is_audio};
+pub use identity::{Settled, is_settled, settle};
 pub use image::{Image, Stamp, is_image, read as read_image};
 pub use layers::{Layers, Restack, restack};
 pub use line::{Arrow, Bend, End, Line, LineChange, Weight};
@@ -354,7 +356,8 @@ pub fn read(dir: &Path) -> Result<Vec<Card>, Error> {
 
 pub fn open(root: &Path, path: &[String]) -> Result<Contents, Error> {
     let dir = &board_dir(root, path);
-    let layout = Layout::read(dir)?;
+    let mut layout = Layout::read(dir)?;
+    layout.find_renamed(dir);
     let mut order = HashMap::new();
     for (index, entry) in layout.cards().iter().enumerate() {
         if let Some(name) = entry_name(entry) {
@@ -880,11 +883,15 @@ impl Layout {
     }
 
     fn rename(&mut self, from: &str, to: &str) {
+        self.rename_by(|name| (name == from).then(|| to.into()));
+    }
+
+    fn rename_by(&mut self, new_name: impl Fn(&str) -> Option<String>) {
         let rename = |value: Option<&mut Value>| {
             if let Some(value) = value
-                && value.as_str().map(normalized).as_deref() == Some(from)
+                && let Some(new) = value.as_str().and_then(|name| new_name(&normalized(name)))
             {
-                *value = to.into();
+                *value = new.into();
             }
         };
         self.list("cards")
@@ -898,7 +905,9 @@ impl Layout {
                 .for_each(|card| rename(Some(card)));
         }
         for line in self.list("lines") {
-            rename_ends(line, from, to);
+            for end in ["from", "to"] {
+                rename(end_card(line, end));
+            }
         }
     }
 

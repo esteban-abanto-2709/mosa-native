@@ -84,7 +84,7 @@ fn a_column_becomes_a_board_and_comes_back_as_it_was() {
     assert_eq!(
         home["cards"][1],
         json!({
-            "name": "act-1-who", "x": 40, "y": 50, "color": "#ffe08a", "icon": "rocket",
+            "name": "act-1-who", "id": layout(&dir, "act-1-who/board.json")["id"], "x": 40, "y": 50, "color": "#ffe08a", "icon": "rocket",
             "tags": ["Idea"], "comment": "Check", "locked": true
         })
     );

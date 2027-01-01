@@ -5,7 +5,8 @@ use std::path::Path;
 
 use serde_json::json;
 
-use crate::references::follow;
+use crate::identity::new_id;
+use crate::references::{board_pointer, follow};
 use crate::title::free_folder;
 use crate::trash::board_dir;
 use crate::{
@@ -113,8 +114,8 @@ fn create_text(
 
 pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     let mut layout = Layout::read(dir)?;
-    let name = make_board(dir, UNTITLED)?;
-    let entry = json!({ "name": name, "x": x, "y": y });
+    let (name, id) = make_board(dir, UNTITLED)?;
+    let entry = json!({ "name": name, "id": id, "x": x, "y": y });
     layout.add(entry.clone());
     layout.write(dir).inspect_err(|_| {
         let _ = remove_board(&dir.join(&name));
@@ -122,7 +123,7 @@ pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     Ok(Card::read(dir, &dir.join(&name), name, Some(&entry)))
 }
 
-pub(crate) fn make_board(dir: &Path, title: &str) -> Result<String, Error> {
+pub(crate) fn make_board(dir: &Path, title: &str) -> Result<(String, String), Error> {
     let name = loop {
         let name = free_folder(dir, title, None)?;
         match fs::create_dir(dir.join(&name)) {
@@ -132,11 +133,13 @@ pub(crate) fn make_board(dir: &Path, title: &str) -> Result<String, Error> {
     };
     let folder = dir.join(&name);
     let mut inside = Layout::read(&folder)?;
+    let id = new_id();
     inside.set_title(Some(title));
+    inside.set_id(&id);
     inside.write(&folder).inspect_err(|_| {
         let _ = remove_board(&folder);
     })?;
-    Ok(name)
+    Ok((name, id))
 }
 
 pub(crate) fn remove_board(folder: &Path) -> io::Result<()> {
@@ -174,7 +177,8 @@ pub fn create_shortcut(
     if target.is_empty() || !board_dir(root, to).is_dir() {
         return Err(Error::Gone(name));
     }
-    let text = format!("Board={}\n", target.join("/"));
+    let id = Layout::read(&board_dir(root, to))?.id();
+    let text = board_pointer(&target, id.as_deref());
     let (dir, name) = (board_dir(root, path), name + shortcut::EXTENSION);
     add_file(root, &dir, &name, x, y, |to| fs::write(to, text))
 }

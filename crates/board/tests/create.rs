@@ -28,11 +28,13 @@ fn new_cards_never_take_a_name_in_use() {
     let board = create_board(dir.path(), 3, 4).unwrap();
     assert_eq!((&*board.name, board.title()), ("untitled-2", "Untitled"));
 
+    let inside = fs::read(dir.path().join("untitled-2/board.json")).unwrap();
+    let inside: Value = serde_json::from_slice(&inside).unwrap();
     let expected = json!({
         "cards": [
             { "name": "Note 2.md", "x": 5, "y": -6, "w": 300 },
             { "name": "Note 3.md", "x": 1, "y": 2, "w": 300 },
-            { "name": "untitled-2", "x": 3, "y": 4 },
+            { "name": "untitled-2", "id": inside["id"], "x": 3, "y": 4 },
         ],
         "extra": [1.50],
     });

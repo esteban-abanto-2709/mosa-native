@@ -131,7 +131,9 @@ fn a_collapsed_empty_column_without_a_look_gets_one(cx: &mut TestAppContext) {
     let entry = |dir: &TempDir| {
         let home = saved(dir);
         let mut cards = home["cards"].as_array().unwrap().iter();
-        cards.find(|card| card["name"] == "musica").unwrap().clone()
+        let mut card = cards.find(|card| card["name"] == "musica").unwrap().clone();
+        card.as_object_mut().unwrap().shift_remove("id");
+        card
     };
     let made = entry(&dir);
     assert_eq!(made["icon"], "music-notes");

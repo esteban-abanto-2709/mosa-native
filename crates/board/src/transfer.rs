@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use crate::create::names_in;
+use crate::identity::renew_ids;
 use crate::line::new_id;
 use crate::references::{find_copies, follow, follow_copy};
 use crate::synced::{free_copy, is_synced, note_of, noted, pointer, take_look};
@@ -82,6 +83,10 @@ pub fn copy_cards(root: &Path, parcel: &Parcel, to: &[String]) -> Result<Copied,
                 take_look(entry);
             }
             layout.receive(new, entry, *spot);
+            layout.forget_id(new);
+            if let Some(id) = renew_ids(&target.join(new)) {
+                layout.note_id(new, &id);
+            }
         }
         let lines = layout.bring_lines(parcel.lines_in(&saved, &names), &names);
         layout.write(&target).map(|()| lines)
@@ -387,6 +392,14 @@ impl Layout {
         set(&mut entry, "x", spot.map(|(x, _)| x.into()));
         set(&mut entry, "y", spot.map(|(_, y)| y.into()));
         self.add(entry.into());
+    }
+
+    fn forget_id(&mut self, name: &str) {
+        let mut cards = self.list("cards");
+        let card = cards.find(|card| entry_name(card).as_deref() == Some(name));
+        if let Some(card) = card.and_then(Value::as_object_mut) {
+            card.shift_remove("id");
+        }
     }
 
     pub(crate) fn bring_lines(&mut self, lines: Vec<Value>, names: &Names) -> Vec<String> {

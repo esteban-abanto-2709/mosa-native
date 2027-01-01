@@ -48,11 +48,12 @@ pub fn convert_column(
     let column = columns.find(|column| column.id == id);
     let column = column.ok_or(Error::ColumnMoved)?;
     let title = clean_title(&column.title).unwrap_or_else(|| UNTITLED.into());
-    let name = make_board(dir, &title)?;
+    let (name, board_id) = make_board(dir, &title)?;
     let (icon, color) = look(&title);
     let color = column.color.unwrap_or(color);
     let mut entry = Map::new();
     entry.insert("name".into(), name.clone().into());
+    entry.insert("id".into(), board_id.into());
     entry.insert("x".into(), number(column.x.round()));
     entry.insert("y".into(), number(column.y.round()));
     entry.insert("color".into(), write_color(color).into());
@@ -162,7 +163,8 @@ fn has_more(folder: &Path, cards: &[(String, String)]) -> Result<bool, Error> {
     layout.lift(cards, &[]);
     let is_empty = |value: &Value| value.as_array().is_some_and(Vec::is_empty);
     let mut rest = layout.root.iter();
-    Ok(rest.any(|(key, value)| !["cards", "title"].contains(&key.as_str()) && !is_empty(value)))
+    Ok(rest
+        .any(|(key, value)| !["cards", "title", "id"].contains(&key.as_str()) && !is_empty(value)))
 }
 
 fn is_column(value: &Value, id: &str) -> bool {
