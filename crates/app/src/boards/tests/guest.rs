@@ -131,7 +131,7 @@ fn a_card_dropped_outside_or_let_go_with_escape_stays(cx: &mut TestAppContext) {
     let (dir, boards, cx) = open(cx);
     delete(&boards, "Guest list.md", cx);
     click("Trash", cx);
-    let before = fs::read(dir.path().join(".trash/index.json")).unwrap();
+    let before = fs::read(dir.path().join(".mosa/trash/index.json")).unwrap();
     let panel = trashed(cx);
     let on_panel = (f32::from(panel.x), f32::from(panel.y) + 200.);
     for outside in [(20., 300.), (600., 10.), (600., 60.), on_panel] {
@@ -146,7 +146,7 @@ fn a_card_dropped_outside_or_let_go_with_escape_stays(cx: &mut TestAppContext) {
     let_go(to, cx);
     assert_eq!(names(&boards, cx).len(), 6);
     assert_eq!(
-        fs::read(dir.path().join(".trash/index.json")).unwrap(),
+        fs::read(dir.path().join(".mosa/trash/index.json")).unwrap(),
         before
     );
     cx.simulate_keystrokes("escape");

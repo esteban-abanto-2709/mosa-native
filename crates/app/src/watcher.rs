@@ -44,9 +44,10 @@ impl Change {
             let Ok(inside) = path.strip_prefix(root) else {
                 return false;
             };
-            let is_hidden = |name: &str| {
-                name.starts_with('.') && !board::is_cover(name) && name != board::TAGS_FILE
-            };
+            if inside == Path::new(board::TAGS_FILE) {
+                return true;
+            }
+            let is_hidden = |name: &str| name.starts_with('.') && !board::is_cover(name);
             let mut names = inside.iter();
             inside != Path::new("") && !names.any(|name| is_hidden(&name.to_string_lossy()))
         };
@@ -96,7 +97,9 @@ mod tests {
     fn hidden_files_and_the_neighbors_of_the_project_do_not_count() {
         let created = EventKind::Create(CreateKind::Any);
         for path in [
-            "/up/Ideas/.trash/1/Note.md",
+            "/up/Ideas/.mosa",
+            "/up/Ideas/.mosa/trash/1/Note.md",
+            "/up/Ideas/.mosa/previews/1.jpg",
             "/up/Ideas/Menu/.mosa.1.2.tmp",
             "/up/Other",
         ] {
@@ -110,7 +113,7 @@ mod tests {
         let cover = "/up/Ideas/Menu/.portada.png";
         let expected = Change::Paths(vec![cover.into()]);
         assert_eq!(change(created, &[cover]), Some(expected));
-        let tags = "/up/Ideas/.tags.json";
+        let tags = "/up/Ideas/.mosa/tags.json";
         let expected = Change::Paths(vec![tags.into()]);
         assert_eq!(change(created, &[tags]), Some(expected));
         let removed = EventKind::Remove(RemoveKind::Any);

@@ -6,16 +6,18 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Map, Value, json};
 
+use crate::project::make_folder;
 use crate::search::{Place, fold};
 use crate::trash::{TRASH, board_dir, read_entries, read_index, write_index};
 use crate::{
-    Error, Layout, card_names, entry_name, is_card, normalized, read_color, set, takes_tags,
-    write_color, write_file,
+    Error, Layout, card_names, entry_name, is_card, normalized, read_color, replace, set,
+    takes_tags, write_color, write_file,
 };
 
 const TAG_LIMIT: usize = 60;
 const TAGS: &str = "tags";
-pub const TAGS_FILE: &str = ".tags.json";
+pub const TAGS_FILE: &str = ".mosa/tags.json";
+const OLD_TAGS_FILE: &str = ".tags.json";
 const COLORS: [u32; 10] = [
     0x8074ee, 0xfa1e88, 0xffd14d, 0x4ebafd, 0x7cd651, 0xff8d48, 0x62dbc8, 0xff5757, 0x5882f8,
     0xd58558,
@@ -186,6 +188,32 @@ pub fn restore_tag(root: &Path, removed: &RemovedTag) -> Result<Vec<String>, Err
     Ok(change_tags(root, restore))
 }
 
+pub(crate) fn take_tags(root: &Path) -> Result<(), Error> {
+    let _guard = lock();
+    let (old, new) = (root.join(OLD_TAGS_FILE), root.join(TAGS_FILE));
+    if !old.is_file() {
+        return if new.exists() {
+            Ok(())
+        } else {
+            TagFile::default().write(root)
+        };
+    }
+    if !new.exists() {
+        return Ok(replace(&old, &new)?);
+    }
+    let Some(mut taken) = TagFile::load(&old)? else {
+        return Ok(());
+    };
+    let mut file = TagFile::read(root)?;
+    for entry in taken.entries() {
+        if read_name(entry).is_some_and(|name| file.find(&name).is_err()) {
+            file.entries().push(entry.clone());
+        }
+    }
+    file.write(root)?;
+    Ok(fs::remove_file(old)?)
+}
+
 fn lock() -> MutexGuard<'static, ()> {
     CHANGING.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -205,14 +233,22 @@ impl Default for TagFile {
 
 impl TagFile {
     fn read(root: &Path) -> Result<Self, Error> {
-        let bytes = match fs::read(root.join(TAGS_FILE)) {
+        let file = match Self::load(&root.join(TAGS_FILE))? {
+            None => Self::load(&root.join(OLD_TAGS_FILE))?,
+            file => file,
+        };
+        Ok(file.unwrap_or_default())
+    }
+
+    fn load(file: &Path) -> Result<Option<Self>, Error> {
+        let bytes = match fs::read(file) {
             Ok(bytes) => bytes,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error.into()),
         };
         match serde_json::from_slice(&bytes) {
             Ok(Value::Object(file)) if file.get(TAGS).is_some_and(Value::is_array) => {
-                Ok(Self(file))
+                Ok(Some(Self(file)))
             }
             Ok(_) => Err(Error::DamagedTags("it has no list of tags".into())),
             Err(error) => Err(Error::DamagedTags(error.to_string())),
@@ -229,6 +265,7 @@ impl TagFile {
     fn write(&self, root: &Path) -> Result<(), Error> {
         let mut bytes = serde_json::to_vec_pretty(&self.0).map_err(io::Error::from)?;
         bytes.push(b'\n');
+        make_folder(root)?;
         Ok(write_file(&root.join(TAGS_FILE), &bytes)?)
     }
 

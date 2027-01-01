@@ -37,7 +37,7 @@ fn layout(dir: &TempDir) -> Value {
 }
 
 fn index(dir: &TempDir) -> Value {
-    json_in(&dir.path().join(".trash/index.json"))
+    json_in(&dir.path().join(".mosa/trash/index.json"))
 }
 
 fn sorted(mut layout: Value) -> Value {
@@ -55,7 +55,11 @@ fn a_board_comes_back_with_everything() {
     let id = trash(dir.path(), &[], "Menu", &[]).unwrap().id;
 
     assert!(!dir.path().join("Menu").exists());
-    let held = dir.path().join(".trash").join(&id).join("Menu/Drinks.md");
+    let held = dir
+        .path()
+        .join(".mosa/trash")
+        .join(&id)
+        .join("Menu/Drinks.md");
     assert!(held.exists());
     let entry = &index(&dir)[0];
     assert_eq!(
@@ -149,7 +153,7 @@ fn deleting_forever_takes_only_what_was_asked() {
     let listed = read_trash(dir.path()).unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].id, plan);
-    assert!(!dir.path().join(".trash").join(menu).exists());
+    assert!(!dir.path().join(".mosa/trash").join(menu).exists());
 
     empty_trash(dir.path()).unwrap();
     empty_trash(dir.path()).unwrap();
@@ -161,7 +165,7 @@ fn deleting_forever_takes_only_what_was_asked() {
 fn a_damaged_index_or_layout_touches_nothing() {
     let dir = example_copy();
     let id = trash(dir.path(), &[], "Menu", &[]).unwrap().id;
-    let file = dir.path().join(".trash/index.json");
+    let file = dir.path().join(".mosa/trash/index.json");
     let good = fs::read(&file).unwrap();
     fs::write(&file, "[{").unwrap();
     assert!(matches!(
@@ -187,7 +191,7 @@ fn a_damaged_index_or_layout_touches_nothing() {
 fn an_index_never_reaches_outside_the_trash() {
     let dir = example_copy();
     let root = dir.path().join("Menu");
-    fs::create_dir_all(root.join(".trash")).unwrap();
+    fs::create_dir_all(root.join(".mosa/trash")).unwrap();
     let bad = json!([
         { "id": "../..", "name": "Welcome.md", "path": [] },
         { "id": "..", "name": "Drinks.md", "path": [] },
@@ -196,7 +200,7 @@ fn an_index_never_reaches_outside_the_trash() {
         { "id": "", "name": "index.json", "path": [] },
         { "id": ".", "name": "index.json", "path": [] },
     ]);
-    fs::write(root.join(".trash/index.json"), bad.to_string()).unwrap();
+    fs::write(root.join(".mosa/trash/index.json"), bad.to_string()).unwrap();
     assert!(read_trash(&root).unwrap().is_empty());
     for id in ["../..", "..", "a", "b", "", "."] {
         assert!(restore(&root, id).is_err() && delete_forever(&root, id).is_err());
@@ -368,7 +372,7 @@ fn links_follow_a_dropped_card_there_and_back() {
     let menu = undo_restore_at(dir.path(), &plans, &board).unwrap().id;
     assert_eq!(text(&dir, "Plans/To Menu.md"), "[Menu](../Menu)");
     let id = undo_restore_at(dir.path(), &plans, &note).unwrap().id;
-    let held = format!(".trash/{id}/Rain plan.md");
+    let held = format!(".mosa/trash/{id}/Rain plan.md");
     assert_eq!(text(&dir, &held), "[Menu](./Menu)");
     restore(dir.path(), &menu).unwrap();
     restore(dir.path(), &id).unwrap();

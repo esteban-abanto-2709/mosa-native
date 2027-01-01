@@ -328,6 +328,12 @@ impl Boards {
         }
     }
 
+    pub fn warn(&self, problem: String, cx: &mut Context<Self>) {
+        if let Page::Board(canvas) = &self.page {
+            canvas.update(cx, |canvas, cx| canvas.warn(problem, cx));
+        }
+    }
+
     fn save_viewed(&self, cx: &Context<Self>) {
         let Some(file) = self.viewed_file.clone() else {
             return;
@@ -470,10 +476,8 @@ impl Boards {
                 match settled {
                     Ok(Settled { moved, left }) => {
                         this.follow_moved(&moved, window, cx);
-                        if let Some(problem) = describe_left(&left)
-                            && let Page::Board(canvas) = &this.page
-                        {
-                            canvas.update(cx, |canvas, cx| canvas.warn(problem, cx));
+                        if let Some(problem) = describe_left(&left) {
+                            this.warn(problem, cx);
                         }
                         if let Some(trash) = &this.trash {
                             trash.update(cx, |trash, cx| trash.read(cx));
@@ -3699,7 +3703,7 @@ mod tests {
         settle(cx);
         assert_eq!(names(&boards, cx), before);
 
-        fs::write(dir.path().join(".trash"), "in the way").unwrap();
+        fs::write(dir.path().join(".mosa/trash"), "in the way").unwrap();
         click_board_name(&boards, "Menu", cx);
         cx.simulate_keystrokes("delete");
         settle(cx);
@@ -5173,11 +5177,11 @@ mod tests {
         until("the new tag", cx, |cx| {
             panel(&boards, cx) == ["People 1", "Propuesta 1"]
         });
-        fs::write(dir.path().join(".tags.json"), "{ broken").unwrap();
+        fs::write(dir.path().join(".mosa/tags.json"), "{ broken").unwrap();
         until("the damaged file is reported", cx, |cx| {
             boards.read_with(cx, |boards, cx| boards.tags.read(cx).problem().is_some())
         });
-        let kept = fs::read_to_string(dir.path().join(".tags.json")).unwrap();
+        let kept = fs::read_to_string(dir.path().join(".mosa/tags.json")).unwrap();
         assert_eq!(kept, "{ broken");
         assert_eq!(panel(&boards, cx), ["People 1", "Propuesta 1"]);
     }

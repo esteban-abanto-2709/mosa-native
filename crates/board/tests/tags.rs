@@ -133,14 +133,15 @@ fn the_tags_of_every_board_are_listed_once_with_a_color_that_lasts() {
     let dir = project();
     let root = dir.path();
     let file = r##"{ "more": 1, "tags": [{ "name": "Old", "color": "#8074EE", "x": 2 }] }"##;
-    write(root, ".tags.json", file);
+    write(root, ".mosa/tags.json", file);
     assert_eq!(names(root), ["Draft 2", "Idea 2", "Old 0"]);
     assert_eq!(color(root, "IDÉA"), Some(0xfa1e88));
     assert_eq!(color(root, "draft"), Some(0xffd14d));
     recolor_tag(root, "DRAFT", 0x112233).unwrap();
     assert_eq!(color(root, "Draft"), Some(0x112233));
     assert!(recolor_tag(root, "Nope", 0).is_err());
-    let saved: Value = serde_json::from_slice(&fs::read(root.join(".tags.json")).unwrap()).unwrap();
+    let saved: Value =
+        serde_json::from_slice(&fs::read(root.join(".mosa/tags.json")).unwrap()).unwrap();
     assert_eq!(saved["more"], 1);
     let old = json!({ "name": "Old", "color": "#8074EE", "x": 2 });
     assert_eq!(saved["tags"][0], old);
@@ -157,10 +158,10 @@ fn a_rename_reaches_every_board_and_the_trash_but_never_another_tag() {
 
     list_tags(root);
     let mut file: Value =
-        serde_json::from_slice(&fs::read(root.join(".tags.json")).unwrap()).unwrap();
+        serde_json::from_slice(&fs::read(root.join(".mosa/tags.json")).unwrap()).unwrap();
     let draft = json!({ "name": "Draft", "color": "#112233" });
     file["tags"].as_array_mut().unwrap().push(draft);
-    write(root, ".tags.json", &file.to_string());
+    write(root, ".mosa/tags.json", &file.to_string());
     assert!(rename_tag(root, "draft", "Final").unwrap().is_empty());
     undo_trash(root, &board).unwrap();
     undo_trash(root, &note).unwrap();
@@ -209,7 +210,7 @@ fn nothing_changes_when_a_file_is_damaged() {
     let dir = project();
     let root = dir.path();
     list_tags(root);
-    let before = fs::read(root.join(".tags.json")).unwrap();
+    let before = fs::read(root.join(".mosa/tags.json")).unwrap();
     write(root, "A/B/board.json", "{ broken");
     for error in [
         rename_tag(root, "Idea", "Plan").unwrap_err(),
@@ -217,19 +218,19 @@ fn nothing_changes_when_a_file_is_damaged() {
     ] {
         assert!(error.to_string().contains("A/B"), "{error}");
     }
-    assert_eq!(fs::read(root.join(".tags.json")).unwrap(), before);
+    assert_eq!(fs::read(root.join(".mosa/tags.json")).unwrap(), before);
     assert_eq!(tags_of(&root.join("A"), "one.md"), ["Draft", "Idea"]);
 
     for broken in ["{ broken", r#"{ "tags": 1 }"#] {
-        write(root, ".tags.json", broken);
+        write(root, ".mosa/tags.json", broken);
         let tags = list_tags(root);
         assert_eq!(tags.list.len(), 2);
-        assert!(tags.problem.unwrap().contains(".tags.json is damaged"));
+        assert!(tags.problem.unwrap().contains(".mosa/tags.json is damaged"));
         assert!(rename_tag(root, "Idea", "Plan").is_err());
         assert!(recolor_tag(root, "Idea", 0).is_err());
         assert!(remove_tag(root, "Idea").is_err());
         assert_eq!(
-            fs::read(root.join(".tags.json")).unwrap(),
+            fs::read(root.join(".mosa/tags.json")).unwrap(),
             broken.as_bytes()
         );
     }

@@ -36,7 +36,7 @@ fn rename(dir: &TempDir, board: &str, from: &str, to: &str) {
 }
 
 fn index(dir: &TempDir) -> Value {
-    serde_json::from_str(&text(dir, ".trash/index.json")).unwrap()
+    serde_json::from_str(&text(dir, ".mosa/trash/index.json")).unwrap()
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn links_follow_a_board_that_is_renamed() {
         text(&dir, "A/Note.md"),
         "[t](../T%20%282%29) [in](In) [low](../T%20%282%29/Deep/Low.md#x) [gone](../Gone) [web](a.com)"
     );
-    let trashed = text(&dir, &format!(".trash/{id}/Note.md"));
+    let trashed = text(&dir, &format!(".mosa/trash/{id}/Note.md"));
     assert_eq!(trashed, "[t](../../T%20%282%29) [a](..)");
     let inside = text(&dir, "T (2)/Deep/Low.md");
     assert_eq!(inside, "[a](../../A) [t](..) [self](Low.md)");
@@ -93,7 +93,10 @@ fn shortcuts_and_copies_follow_a_board_that_is_renamed() {
         ("Story/castle.shortcut", "Board=Castle\n"),
         ("Story/ghost.shortcut", "Board=Cast/Ghost\n"),
         ("Story/bio.synced", "Note=People/Zoé/Bio.md\n"),
-        (&format!(".trash/{id}/old.shortcut"), "Board=People/Zoé\n"),
+        (
+            &format!(".mosa/trash/{id}/old.shortcut"),
+            "Board=People/Zoé\n",
+        ),
     ] {
         assert_eq!(text(&dir, name), target, "{name}");
     }
@@ -148,12 +151,12 @@ fn a_damaged_trash_does_not_stop_the_rest() {
     let dir = project(&[
         ("Menu/Drinks.md", ""),
         ("Plan.md", "[m](Menu)"),
-        (".trash/index.json", "[{"),
+        (".mosa/trash/index.json", "[{"),
     ]);
     let renamed = rename_card(dir.path(), &[], "Menu", "Food").unwrap();
     assert_eq!(renamed.left, ["the trash"]);
     assert_eq!(text(&dir, "Plan.md"), "[m](./Food)");
-    assert_eq!(text(&dir, ".trash/index.json"), "[{");
+    assert_eq!(text(&dir, ".mosa/trash/index.json"), "[{");
 }
 
 #[test]
@@ -177,7 +180,7 @@ fn references_follow_what_is_restored_somewhere_else() {
         text(&dir, "Cast/Bio.md"),
         "[t](../T) [me](../Cast) [note](../Old/Note.md)"
     );
-    let trashed = text(&dir, &format!(".trash/{note}/Note.md"));
+    let trashed = text(&dir, &format!(".mosa/trash/{note}/Note.md"));
     assert_eq!(trashed, "[bio](../Cast/Bio.md)");
     assert_eq!(
         text(&dir, "T/Note.md"),
@@ -299,7 +302,7 @@ fn deleting_a_board_hands_its_notes_to_the_copies_outside_it() {
     let id = throw(&dir, "", "Novel");
     assert_eq!(text(&dir, "Other/Note.md"), "one [b](../Other)");
     assert_eq!(index(&dir)[0]["handed"], json!([["Novel", "Note.synced"]]));
-    let inside = text(&dir, &format!(".trash/{id}/Novel/Note 2.synced"));
+    let inside = text(&dir, &format!(".mosa/trash/{id}/Novel/Note 2.synced"));
     assert_eq!(inside, "Note=Other/Note.md\n");
 
     restore(dir.path(), &id).unwrap();

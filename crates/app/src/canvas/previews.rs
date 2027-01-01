@@ -172,7 +172,7 @@ mod tests {
         let layout = r#"{ "cards": [{ "name": "Saved.link", "x": 0, "y": 0 }, { "name": "Alone.link", "x": 400, "y": 0 }] }"#;
         fs::write(folder.join("board.json"), layout).unwrap();
         let saved = previews::picture_file(&root, &link).unwrap();
-        fs::create_dir(saved.parent().unwrap()).unwrap();
+        fs::create_dir_all(saved.parent().unwrap()).unwrap();
         image::RgbImage::new(400, 100).save(&saved).unwrap();
 
         let cards = board::read(&folder).unwrap();

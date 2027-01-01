@@ -367,12 +367,15 @@ fn a_carried_board_keeps_its_links_and_its_trash() {
     ]);
     let id = trash(dir.path(), &path("A/In"), "Old.md", &[]).unwrap().id;
     let same = trash(dir.path(), &path("T"), "Note.md", &[]).unwrap().id;
-    write(&dir, &format!(".trash/{same}/Note.md"), "[a](../A)");
+    write(&dir, &format!(".mosa/trash/{same}/Note.md"), "[a](../A)");
     let chosen = parcel("A", &[("In", 0, 0), ("Note.md", 0, 0)]);
     let carried = carry_cards(dir.path(), &chosen, &path("T")).unwrap();
     assert!(carried.cards[0].is_board && !carried.cards[1].is_board);
     assert_eq!(text(&dir, "T/In/Low.md"), "[t](../../T) [note](../Note.md)");
-    assert_eq!(text(&dir, &format!(".trash/{same}/Note.md")), "[a](../A)");
+    assert_eq!(
+        text(&dir, &format!(".mosa/trash/{same}/Note.md")),
+        "[a](../A)"
+    );
     let Restored { path: at, .. } = restore(dir.path(), &id).unwrap();
     assert_eq!(at, path("T/In"));
 

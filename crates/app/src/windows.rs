@@ -171,11 +171,21 @@ pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), Share
             format!("Could not open {shown}: {error}")
         }
     })?;
-    let (window, _) = cx
+    let preparing = cx.background_spawn({
+        let folder = folder.clone();
+        async move { board::prepare_project(&folder) }
+    });
+    let prepared = preparing.await;
+    let (window, boards) = cx
         .update(|cx| open_board(folder.clone(), real, contents, cx))
         .await
         .map_err(|error| format!("Could not open a window: {error}"))?;
     cx.update(|cx| bring_to_front(window, cx));
+    if let Err(error) = prepared {
+        let problem =
+            format!("The trash and the tags of an earlier version can't be moved: {error}");
+        boards.update(cx, |boards, cx| boards.warn(problem, cx));
+    }
     cx.background_spawn({
         let folder = folder.clone();
         async move {
