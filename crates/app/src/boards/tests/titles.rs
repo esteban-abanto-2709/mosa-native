@@ -173,3 +173,27 @@ fn a_board_with_any_title_can_have_a_shortcut(cx: &mut TestAppContext) {
         "Board=quien-mato-a-ana\n"
     ));
 }
+
+#[gpui_kit::test]
+fn a_board_entered_from_a_shortcut_keeps_its_picture_when_moved(cx: &mut TestAppContext) {
+    let (dir, boards, cx) = open(cx);
+    select(&boards, &["Menu"], cx);
+    use_tool("More options", cx);
+    press("Create a Shortcut to This Board", cx);
+    fs::create_dir(dir.path().join("Box")).unwrap();
+    watch(&boards, &dir, cx);
+    drag(&boards, "Menu.shortcut", (200., 200.), cx);
+    settle(cx);
+    enter(&boards, "Menu.shortcut", cx);
+    let has_picture = |cx: &mut VisualTestContext| {
+        boards.read_with(cx, |boards, cx| {
+            boards.crumbs(1., cx).last().unwrap().is_some()
+        })
+    };
+    assert!(has_picture(cx));
+    fs::rename(dir.path().join("Menu"), dir.path().join("Box/Menu")).unwrap();
+    until("the board follows", cx, |cx| {
+        boards.read_with(cx, |boards, _| boards.path == ["Box", "Menu"])
+    });
+    assert!(has_picture(cx));
+}

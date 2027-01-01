@@ -64,7 +64,7 @@ use crate::icon_picker::Choice;
 use crate::icons::{self, Glyph};
 use crate::images::{self, Images, Picture, Want};
 use crate::note::{HEADING_SIZE, LINE_HEIGHT, Page, PageView, Print, TEXT_SIZE};
-use crate::saver::{File, Saver};
+use crate::saver::{File, Saver, moved_path};
 use crate::tags::TagList;
 use crate::theme::{self, HEADING_FONT, Paper, ink_on, palette};
 use crate::toolbar::{CardAction, CardTools, Kind};
@@ -1822,6 +1822,18 @@ impl Canvas {
             editor.update(cx, |editor, _| editor.file_moved(before, after));
         }
         self.follow_sources(before, after);
+        for index in 0..self.cards.len() {
+            let look = self.cards[index].look.as_ref();
+            let Some(Leads::To { folder, .. }) = look.map(|look| &look.leads) else {
+                continue;
+            };
+            if let Some(folder) = moved_path(folder, before, after) {
+                let path = self.path_of_board(&folder);
+                if let Some(look) = self.cards[index].look.as_mut() {
+                    look.leads = Leads::To { path, folder };
+                }
+            }
+        }
         if before.parent() != Some(&*self.folder) {
             return;
         }
