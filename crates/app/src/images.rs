@@ -381,7 +381,10 @@ pub fn pasted(image: gpui_kit::Image) -> Option<(String, Vec<u8>)> {
 }
 
 pub fn copy(path: &Path, image: &Image, renderer: &SvgRenderer) -> Result<(), String> {
-    let pixels = whole(path, image, renderer).ok_or("it could not be read")?;
+    copy_pixels(whole(path, image, renderer).ok_or("it could not be read")?)
+}
+
+pub fn copy_pixels(pixels: RgbaImage) -> Result<(), String> {
     let data = arboard::ImageData {
         width: pixels.width() as usize,
         height: pixels.height() as usize,

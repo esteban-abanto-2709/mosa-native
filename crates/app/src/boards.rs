@@ -44,6 +44,8 @@ use crate::viewer::{CloseViewer, EditShown, Viewer};
 use crate::watcher::{self, Change};
 use crate::windows;
 
+mod export;
+
 const PATH_HEIGHT: Pixels = px(44.);
 pub const HOME: &str = "Home";
 pub const CRUMB: f64 = 14.0;
@@ -148,6 +150,7 @@ pub struct Boards {
     search_button: Rc<Cell<Bounds<Pixels>>>,
     viewer: Option<Entity<Viewer>>,
     image_editor: Option<Entity<ImageEditor>>,
+    exporting: export::Exporting,
     _quit: Subscription,
     _keys: Subscription,
 }
@@ -221,6 +224,7 @@ impl Boards {
             search_button: Rc::default(),
             viewer: None,
             image_editor: None,
+            exporting: export::Exporting::default(),
             _quit: quit,
             _keys: keys,
         }
@@ -1846,6 +1850,7 @@ impl Boards {
                     .child(self.render_tags_button(cx))
                     .child(self.render_comments_button(cx))
                     .children(self.render_travel(cx))
+                    .child(self.render_export(cx))
                     .child(view_menu::draw(canvas, cx)),
             )
     }
@@ -2034,6 +2039,7 @@ impl Render for Boards {
                             .flex_1()
                             .min_w_0()
                             .child(page)
+                            .children(self.render_export_note(cx))
                             .children(self.trash.clone()),
                     )
                     .children(self.side_panel.as_ref().map(|panel| match panel {
@@ -2067,6 +2073,7 @@ mod tests {
     mod clip;
     mod convert;
     mod documents;
+    mod export;
     mod guest;
     mod pan;
     mod screen_reader;

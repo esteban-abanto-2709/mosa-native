@@ -61,6 +61,7 @@ gpui_kit::assets::icon_assets!(
         Ellipsis,
         File,
         FileArchive,
+        FileImage,
         FileMusic,
         FilePlay,
         FileText,

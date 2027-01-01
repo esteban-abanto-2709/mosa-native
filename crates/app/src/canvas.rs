@@ -720,6 +720,7 @@ pub struct Canvas {
     labeling: Option<Labeling>,
     view: View,
     grid: Option<Grid>,
+    is_clear: bool,
     bounds: Bounds<Pixels>,
     drag: Option<Drag>,
     pan: Option<Pan>,
@@ -800,6 +801,7 @@ impl Canvas {
             labeling: None,
             view,
             grid: Some(Grid::default()),
+            is_clear: false,
             bounds: Bounds::default(),
             drag: None,
             pan: None,
@@ -979,6 +981,10 @@ impl Canvas {
 
     pub fn hide_grid(&mut self) {
         self.grid = None;
+    }
+
+    pub fn hide_background(&mut self) {
+        self.is_clear = true;
     }
 
     pub fn look_from(&mut self, view: View, cx: &mut Context<Self>) {
@@ -4652,7 +4658,7 @@ impl Render for Canvas {
             .size_full()
             .relative()
             .overflow_hidden()
-            .bg(cx.theme().muted)
+            .when(!self.is_clear, |board| board.bg(cx.theme().muted))
             .text_color(cx.theme().foreground)
             .on_scroll(cx.listener(Self::scroll))
             .track_focus(&self.focus)

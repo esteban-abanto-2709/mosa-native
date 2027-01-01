@@ -7,8 +7,9 @@ use std::process;
 use std::time::Duration;
 
 use board::{Card, Contents};
+use gpui_kit::base::Root;
 use gpui_kit::*;
-use image::{ImageFormat, RgbaImage, imageops};
+use image::{ImageFormat, Rgba, RgbaImage, imageops};
 
 use crate::boards::{is_missing, read_patiently};
 use crate::canvas::Canvas;
@@ -20,9 +21,11 @@ use crate::{icons, theme};
 pub const COMMAND: &str = "picture";
 const USAGE: &str = include_str!("usage.txt");
 const MARGIN: f64 = 32.0;
-const LIMITS: Limits = Limits {
+const OPTIONS: Options = Options {
     scale: 1.0,
     side: 2000.0,
+    pixels: 4_000_000.0,
+    is_clear: false,
 };
 const WAIT: Duration = Duration::from_millis(5);
 
@@ -34,9 +37,11 @@ struct Request {
     area: Option<Area>,
 }
 
-pub struct Limits {
+pub struct Options {
     pub scale: f64,
     pub side: f64,
+    pub pixels: f64,
+    pub is_clear: bool,
 }
 
 pub struct Drawn {
@@ -164,7 +169,7 @@ fn find_board(request: &Request) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
-fn check_image(image: &Path, project: &Path) -> Result<(), String> {
+pub fn check_image(image: &Path, project: &Path) -> Result<(), String> {
     let is_png = image
         .extension()
         .is_some_and(|end| end.eq_ignore_ascii_case("png"));
@@ -206,9 +211,11 @@ fn surround(cards: &[Area]) -> Option<Area> {
 }
 
 impl Frame {
-    fn new(area: Area, limits: &Limits) -> Self {
-        let scale = (limits.side / area.w.max(area.h)).min(limits.scale);
-        let side = |length: f64| (length * scale).ceil().clamp(1.0, limits.side) as u32;
+    fn new(area: Area, options: &Options) -> Self {
+        let by_side = options.side / area.w.max(area.h);
+        let by_pixels = (options.pixels / (area.w * area.h)).sqrt();
+        let scale = options.scale.min(by_side).min(by_pixels);
+        let side = |length: f64| (length * scale).ceil().clamp(1.0, options.side) as u32;
         Self {
             area,
             scale,
@@ -271,26 +278,25 @@ async fn take(
     area: Option<Area>,
     cx: &mut AsyncApp,
 ) -> Result<String, String> {
-    let drawn = draw_board(root, path, area, &LIMITS, cx).await?;
-    let bytes = encode(&drawn.pixels)?;
-    board::write_file(image, &bytes)
-        .map_err(|error| format!("Could not save {}: {error}", image.display()))?;
+    let drawn = draw_board(root, path, area, &OPTIONS, cx).await?;
+    save(&drawn.pixels, image)?;
     Ok(drawn.frame.describe(image) + &drawn.unsorted)
 }
 
-fn encode(pixels: &RgbaImage) -> Result<Vec<u8>, String> {
+pub fn save(pixels: &RgbaImage, image: &Path) -> Result<(), String> {
     let mut bytes = Cursor::new(Vec::new());
     pixels
         .write_to(&mut bytes, ImageFormat::Png)
         .map_err(|error| format!("The image could not be created: {error}"))?;
-    Ok(bytes.into_inner())
+    board::write_file(image, bytes.get_ref())
+        .map_err(|error| format!("Could not save {}: {error}", image.display()))
 }
 
 pub async fn draw_board(
     root: PathBuf,
     path: Vec<String>,
     area: Option<Area>,
-    limits: &Limits,
+    options: &Options,
     cx: &mut AsyncApp,
 ) -> Result<Drawn, String> {
     let mut folder = root.clone();
@@ -312,10 +318,10 @@ pub async fn draw_board(
     let unsorted = describe_unsorted(all - contents.cards.len());
     let images = cx.new(|_| Images::default());
     let (window, canvas) = cx
-        .update(|cx| open_hidden(root, folder, contents, images.clone(), cx))
+        .update(|cx| open_hidden(root, folder, contents, images.clone(), options.is_clear, cx))
         .await
         .map_err(undrawn)?;
-    let drawing = draw_window(window, &canvas, &images, area, limits, cx).await;
+    let drawing = draw_window(window, &canvas, &images, area, options, cx).await;
     let _ = window.update(cx, |_, window, _| window.remove_window());
     let (frame, pixels) = drawing.map_err(|problem| format!("{problem}{unsorted}"))?;
     Ok(Drawn {
@@ -330,7 +336,7 @@ async fn draw_window(
     canvas: &Entity<Canvas>,
     images: &Entity<Images>,
     area: Option<Area>,
-    limits: &Limits,
+    options: &Options,
     cx: &mut AsyncApp,
 ) -> Result<(Frame, RgbaImage), String> {
     let area = window
@@ -340,9 +346,30 @@ async fn draw_window(
             choose(area, &canvas.read(cx).areas())
         })
         .map_err(undrawn)??;
-    let frame = Frame::new(area, limits);
-    let pixels = draw(&frame, window, canvas, images, cx).await;
-    Ok((frame, pixels.map_err(undrawn)?))
+    let frame = Frame::new(area, options);
+    if options.is_clear {
+        let root = window.downcast::<Root>();
+        let root = root.ok_or_else(|| undrawn("its window is not the expected one"))?;
+        root.update(cx, |root, _, cx| {
+            root.style().background = Some(transparent_black().into());
+            cx.notify();
+        })
+        .map_err(undrawn)?;
+    }
+    let drawing = draw(&frame, window, canvas, images, cx).await;
+    let mut pixels = drawing.map_err(undrawn)?;
+    if options.is_clear {
+        pixels.pixels_mut().for_each(divide_by_alpha);
+    }
+    Ok((frame, pixels))
+}
+
+fn divide_by_alpha(pixel: &mut Rgba<u8>) {
+    let [colors @ .., alpha] = &mut pixel.0;
+    let alpha = u32::from(*alpha).max(1);
+    for color in colors {
+        *color = (u32::from(*color) * 255 / alpha).min(255) as u8;
+    }
 }
 
 fn open_hidden(
@@ -350,12 +377,18 @@ fn open_hidden(
     folder: PathBuf,
     contents: Contents,
     images: Entity<Images>,
+    is_clear: bool,
     cx: &mut App,
 ) -> Task<Result<(AnyWindowHandle, Entity<Canvas>)>> {
     let options = WindowOptions {
         show: false,
         focus: false,
         titlebar: None,
+        window_background: if is_clear {
+            WindowBackgroundAppearance::Transparent
+        } else {
+            WindowBackgroundAppearance::Opaque
+        },
         ..Default::default()
     };
     gpui_kit::open_window(options, cx, move |window, cx| {
@@ -364,6 +397,9 @@ fn open_hidden(
         cx.new(|cx| {
             let mut canvas = Canvas::new(root, folder, contents, saver, images, window, cx);
             canvas.hide_grid();
+            if is_clear {
+                canvas.hide_background();
+            }
             canvas
         })
     })
@@ -411,6 +447,7 @@ async fn draw(
             imageops::replace(&mut picture, &tile, left.into(), top.into());
             left += tile.width();
             row = tile.height();
+            cx.background_executor().timer(WAIT).await;
         }
         top += row;
     }
@@ -537,7 +574,7 @@ mod tests {
         let all = surround(&cards).unwrap();
         assert_eq!(all, area(-43.0, -32.0, 325.0, 385.0));
 
-        let frame = Frame::new(all, &LIMITS);
+        let frame = Frame::new(all, &OPTIONS);
         assert_eq!((frame.scale, frame.width, frame.height), (1.0, 325, 385));
         assert!(
             frame
@@ -545,9 +582,38 @@ mod tests {
                 .ends_with("its real size.")
         );
 
-        let frame = Frame::new(area(0.0, 0.0, 8000.0, 1000.0), &LIMITS);
+        let frame = Frame::new(area(0.0, 0.0, 8000.0, 1000.0), &OPTIONS);
         assert_eq!((frame.scale, frame.width, frame.height), (0.25, 2000, 250));
         assert!(frame.describe(Path::new("a.png")).contains("25%"));
+    }
+
+    #[test]
+    fn a_picture_stays_under_every_limit() {
+        let options = Options {
+            scale: 2.0,
+            side: 1000.0,
+            pixels: 90_000.0,
+            is_clear: false,
+        };
+        let size = |w, h| {
+            let frame = Frame::new(area(0.0, 0.0, w, h), &options);
+            (frame.scale, frame.width, frame.height)
+        };
+        assert_eq!(size(100.0, 100.0), (2.0, 200, 200));
+        assert_eq!(size(600.0, 600.0), (0.5, 300, 300));
+        assert_eq!(size(2000.0, 10.0), (0.5, 1000, 5));
+    }
+
+    #[test]
+    fn a_half_clear_pixel_keeps_its_color() {
+        let divided = |pixel| {
+            let mut pixel = Rgba(pixel);
+            divide_by_alpha(&mut pixel);
+            pixel.0
+        };
+        assert_eq!(divided([100, 50, 0, 100]), [255, 127, 0, 100]);
+        assert_eq!(divided([10, 20, 30, 255]), [10, 20, 30, 255]);
+        assert_eq!(divided([0; 4]), [0; 4]);
     }
 
     #[gpui_kit::test]
