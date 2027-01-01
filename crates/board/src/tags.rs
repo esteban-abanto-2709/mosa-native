@@ -188,9 +188,9 @@ pub fn restore_tag(root: &Path, removed: &RemovedTag) -> Result<Vec<String>, Err
     Ok(change_tags(root, restore))
 }
 
-pub(crate) fn take_tags(root: &Path) -> Result<(), Error> {
+pub(crate) fn take_tags(root: &Path, board: &Path) -> Result<(), Error> {
     let _guard = lock();
-    let (old, new) = (root.join(OLD_TAGS_FILE), root.join(TAGS_FILE));
+    let (old, new) = (board.join(OLD_TAGS_FILE), root.join(TAGS_FILE));
     if !old.is_file() {
         return if new.exists() {
             Ok(())
@@ -198,7 +198,7 @@ pub(crate) fn take_tags(root: &Path) -> Result<(), Error> {
             TagFile::default().write(root)
         };
     }
-    if !new.exists() {
+    if !new.exists() && board == root {
         return Ok(replace(&old, &new)?);
     }
     let Some(mut taken) = TagFile::load(&old)? else {

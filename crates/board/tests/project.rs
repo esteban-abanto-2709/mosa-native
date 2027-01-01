@@ -208,3 +208,116 @@ fn a_damaged_file_is_kept_and_told() {
     assert!(prepare_project(&root.join("gone")).is_err());
     assert!(!root.join("gone").exists());
 }
+
+fn opened_alone(root: &Path) {
+    write(root, "board.json", &lists("A"));
+    write(root, "Cast/Ana.md", "Ana");
+    write(root, ".mosa/tags.json", TAGS);
+    write(root, "Gone.md", "Gone");
+    board::trash(root, &[], "Gone.md", &[]).unwrap();
+
+    let board = &root.join("A");
+    write(board, "board.json", &lists("B"));
+    write(board, "B/Note.md", "Note");
+    write(board, "B/Inside.md", "Inside");
+    write(board, "Notes.synced", "Note=B/Inside.md\n");
+    write(board, "Ana.synced", "Note=Cast/Ana.md\n");
+    write(board, "Lost.shortcut", "Board=Nowhere\n");
+    write(board, "Way.shortcut", "Board=B\n");
+    let note = board::trash(board, &path("B"), "Note.md", &[]).unwrap().id;
+    let way = board::trash(board, &[], "Way.shortcut", &[]).unwrap().id;
+    fs::rename(board.join(".mosa/trash"), board.join(".trash")).unwrap();
+    fs::remove_dir(board.join(".mosa")).unwrap();
+    assert!(note != way);
+    let theirs = r##"{ "tags": [{ "name": "blue", "color": "#FF0000" }, { "name": "New", "color": "#00FF00" }] }"##;
+    write(board, ".tags.json", theirs);
+    write(board, ".previews/2.jpg", "picture");
+    write(board, ".claude/rules/mosa-native.md", "old");
+    write(board, ".claude/CLAUDE.md", "mine");
+}
+
+fn check_joined(root: &Path) {
+    prepare_project(root).unwrap();
+    let board = root.join("A");
+    for old in [
+        ".trash",
+        ".tags.json",
+        ".previews",
+        ".claude/rules",
+        ".mosa",
+    ] {
+        assert!(!board.join(old).exists(), "{old}");
+    }
+    let text = |file: &str| fs::read_to_string(root.join(file)).unwrap();
+    assert_eq!(text("A/.claude/CLAUDE.md"), "mine");
+    assert_eq!(text(".mosa/previews/2.jpg"), "picture");
+    assert_eq!(text("A/Notes.synced"), "Note=A/B/Inside.md\n");
+    assert_eq!(text("A/Ana.synced"), "Note=Cast/Ana.md\n");
+    assert_eq!(text("A/Lost.shortcut"), "Board=Nowhere\n");
+    let tags = list_tags(root).list;
+    let colors: Vec<_> = tags.iter().map(|tag| (&*tag.name, tag.color)).collect();
+    let expected = [("Blue", 0x0000ff), ("Free", 0x112233), ("New", 0x00ff00)];
+    assert_eq!(colors, expected);
+    let deleted = read_trash(root).unwrap();
+    assert_eq!(deleted.len(), 3);
+    for card in deleted {
+        board::restore(root, &card.id).unwrap();
+    }
+    assert_eq!(text("A/B/Note.md"), "Note");
+    assert_eq!(text("Gone.md"), "Gone");
+    assert_eq!(text("A/Way.shortcut"), "Board=A/B\n");
+}
+
+#[test]
+fn a_board_opened_on_its_own_joins_its_project() {
+    let dir = tempfile::tempdir().unwrap();
+    opened_alone(dir.path());
+    check_joined(dir.path());
+}
+
+#[test]
+fn joining_a_board_goes_on_after_an_interruption() {
+    for step in 0..3 {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        opened_alone(root);
+        let saved = tempfile::tempdir().unwrap();
+        let index = root.join("A/.trash/index.json");
+        fs::copy(&index, saved.path().join("index.json")).unwrap();
+        let holders = fs::read_dir(root.join("A/.trash")).unwrap().flatten();
+        let held = holders.filter(|file| file.path().is_dir()).last().unwrap();
+        prepare_project(root).unwrap();
+        fs::create_dir(root.join("A/.trash")).unwrap();
+        fs::copy(saved.path().join("index.json"), &index).unwrap();
+        write(root, "A/.claude/rules/mosa-native.md", "old");
+        if step > 0 {
+            let now = root.join(".mosa/trash").join(held.file_name());
+            fs::rename(now, held.path()).unwrap();
+        }
+        if step > 1 {
+            write(root, "A/Notes.synced", "Note=B/Inside.md\n");
+        }
+        check_joined(root);
+    }
+}
+
+#[test]
+fn a_project_inside_another_one_is_left_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(root, "board.json", &lists("Own"));
+    write(root, "Own/.mosa/tags.json", TAGS);
+    for inside in ["Own/.trash/1/Note.md", "Unsorted/.trash/1/Note.md"] {
+        write(root, inside, "text");
+    }
+    write(root, "Unsorted/.tags.json", TAGS);
+    prepare_project(root).unwrap();
+    assert!(list_tags(root).list.is_empty());
+    for kept in [
+        "Own/.trash/1/Note.md",
+        "Own/.mosa/tags.json",
+        "Unsorted/.trash/1/Note.md",
+    ] {
+        assert!(root.join(kept).exists(), "{kept}");
+    }
+}

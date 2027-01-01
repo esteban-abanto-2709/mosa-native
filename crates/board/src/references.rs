@@ -149,6 +149,26 @@ pub(crate) fn follow_since(
     left
 }
 
+pub(crate) fn lead_from(root: &Path, board: &[String], trash: &Path) -> io::Result<()> {
+    let (mut holders, mut left) = (Vec::new(), Vec::new());
+    for dir in [&board_dir(root, board), trash] {
+        find_holders(dir, Vec::new(), &mut holders, &mut left);
+    }
+    let entries = read_entries(root);
+    for Holder { file, .. } in holders {
+        correct(&file, |text| {
+            let Kind::Pointer(line) = kind(&file)? else {
+                return None;
+            };
+            let target = read_target(line, text);
+            let whole = [board, &target].concat();
+            let is_lost = !target.is_empty() && !exists(root, &entries, &target);
+            (is_lost && exists(root, &[], &whole)).then(|| write_target(line, text, &whole))?
+        })?;
+    }
+    Ok(())
+}
+
 pub(crate) fn follow_copy(root: &Path, trip: Trip) -> Vec<String> {
     let (mut holders, mut left) = (Vec::new(), Vec::new());
     let to = trip.1.clone();

@@ -17,7 +17,7 @@ use crate::{
 };
 
 pub(crate) const TRASH: &str = ".mosa/trash";
-const OLD_TRASH: &str = ".trash";
+pub(crate) const OLD_TRASH: &str = ".trash";
 const INDEX: &str = "index.json";
 const STEP: f64 = 120.0;
 pub(crate) const ENDS: [&str; 2] = ["from", "to"];
@@ -144,20 +144,22 @@ pub(crate) fn write_index(root: &Path, entries: &[Value]) -> Result<(), Error> {
     Ok(write_file(&root.join(TRASH).join(INDEX), &bytes)?)
 }
 
-pub(crate) fn take_trash(root: &Path) -> Result<(), Error> {
-    let (old, new) = (root.join(OLD_TRASH), root.join(TRASH));
+pub(crate) fn take_trash(root: &Path, board: &[String]) -> Result<(), Error> {
+    let (old, new) = (board_dir(root, board).join(OLD_TRASH), root.join(TRASH));
     if !old.is_dir() {
         return Ok(());
     }
-    if !new.exists() {
+    if !new.exists() && board.is_empty() {
         return Ok(replace(&old, &new)?);
     }
+    fs::create_dir_all(&new)?;
     let mut entries = read_index(root)?;
-    for value in read_list(&old)? {
+    for mut value in read_list(&old)? {
         let Some(entry) = Entry::new(&value) else {
             continue;
         };
         if old.join(&entry.id).exists() && !entries.iter().any(|it| has_id(it, &entry.id)) {
+            value["path"] = [board, &entry.path].concat().into();
             entries.push(value);
         }
     }

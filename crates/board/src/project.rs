@@ -1,17 +1,19 @@
 use std::path::{Component, Path, PathBuf, absolute};
 use std::{fs, io};
 
+use crate::references::lead_from;
 use crate::tags::take_tags;
-use crate::trash::take_trash;
+use crate::trash::{OLD_TRASH, board_dir, take_trash};
 use crate::{Error, Layout, is_card, normalized, replace};
 
 pub const PREVIEWS: &str = ".mosa/previews";
 const OLD_PREVIEWS: &str = ".previews";
 const FOLDER: &str = ".mosa";
+const INSTRUCTIONS: &str = ".claude/rules/mosa-native.md";
 const OLD_MARKS: [&str; 4] = [
     ".trash/index.json",
     ".tags.json",
-    ".claude/rules/mosa-native.md",
+    INSTRUCTIONS,
     ".claude/rules/mosa.md",
 ];
 
@@ -37,10 +39,49 @@ pub fn find_project(folder: &Path) -> Option<(PathBuf, Vec<String>)> {
 
 pub fn prepare_project(root: &Path) -> Result<(), Error> {
     make_folder(root)?;
-    let trash = take_trash(root);
-    let tags = take_tags(root);
-    take_previews(root)?;
+    take_old(root, &[]).and(join_boards(root, &[]))
+}
+
+fn take_old(root: &Path, path: &[String]) -> Result<(), Error> {
+    let board = board_dir(root, path);
+    let trash = take_trash(root, path);
+    let tags = take_tags(root, &board);
+    take_previews(root, &board)?;
     trash.and(tags)
+}
+
+fn join_boards(root: &Path, path: &[String]) -> Result<(), Error> {
+    let folder = board_dir(root, path);
+    let Ok(layout) = Layout::read(&folder) else {
+        return Ok(());
+    };
+    let mut joined = Ok(());
+    for board in boards_in(&folder) {
+        let name = normalized(&board.file_name().unwrap_or_default().to_string_lossy());
+        if !layout.is_listed(&name) || is_project(&board) {
+            continue;
+        }
+        let path = [path, &[name]].concat();
+        if is_marked(&board) {
+            joined = joined.and(join_board(root, &path));
+        }
+        joined = joined.and(join_boards(root, &path));
+    }
+    joined
+}
+
+fn join_board(root: &Path, path: &[String]) -> Result<(), Error> {
+    let board = board_dir(root, path);
+    lead_from(root, path, &board.join(OLD_TRASH))?;
+    take_old(root, path)?;
+    let instructions = board.join(INSTRUCTIONS);
+    if instructions.is_file() {
+        fs::remove_file(&instructions)?;
+        for folder in instructions.ancestors().skip(1).take(2) {
+            let _ = fs::remove_dir(folder);
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn make_folder(root: &Path) -> io::Result<()> {
@@ -48,8 +89,8 @@ pub(crate) fn make_folder(root: &Path) -> io::Result<()> {
     fs::create_dir(&folder).or_else(|error| if folder.is_dir() { Ok(()) } else { Err(error) })
 }
 
-fn take_previews(root: &Path) -> io::Result<()> {
-    let (old, new) = (root.join(OLD_PREVIEWS), root.join(PREVIEWS));
+fn take_previews(root: &Path, board: &Path) -> io::Result<()> {
+    let (old, new) = (board.join(OLD_PREVIEWS), root.join(PREVIEWS));
     if !old.is_dir() {
         return Ok(());
     }
@@ -99,4 +140,15 @@ fn project_around(board: &Path) -> Option<&Path> {
 fn is_listed(above: &Path, board: &Path) -> bool {
     let name = board.file_name().unwrap_or_default().to_string_lossy();
     Layout::read(above).is_ok_and(|layout| layout.is_listed(&normalized(&name)))
+}
+
+fn boards_in(folder: &Path) -> Vec<PathBuf> {
+    let files = fs::read_dir(folder).into_iter().flatten().flatten();
+    let folders = files.filter(|file| {
+        is_card(&file.file_name().to_string_lossy())
+            && file.file_type().is_ok_and(|kind| kind.is_dir())
+    });
+    let mut folders: Vec<_> = folders.map(|file| file.path()).collect();
+    folders.sort();
+    folders
 }
