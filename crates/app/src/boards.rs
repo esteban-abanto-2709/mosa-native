@@ -18,7 +18,7 @@ use note::Format;
 
 use crate::board_picker::{BoardPicker, PickBoard};
 use crate::canvas::{
-    Canvas, Clip, Commented, CopyList, Crumb, FindCard, FollowLink, OpenBoard, OpenImage,
+    Canvas, Clip, Commented, CopyList, Crumb, FindCard, FollowLink, Marked, OpenBoard, OpenImage,
     OpenSwatch, OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft, sheet,
 };
 use crate::colors::{ColorEvent, ColorPanel};
@@ -273,6 +273,10 @@ impl Boards {
         })
         .detach();
         cx.observe_in(&canvas, window, Self::sync_panel).detach();
+        cx.subscribe_in(&canvas, window, |this, canvas, Marked(area), window, cx| {
+            this.marked(canvas, *area, window, cx);
+        })
+        .detach();
         cx.subscribe_in(&canvas, window, |this, canvas, event, window, cx| {
             let OpenSwatch(name) = event;
             this.open_swatch(canvas, name.clone(), window, cx);

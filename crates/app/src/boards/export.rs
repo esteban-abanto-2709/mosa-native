@@ -9,6 +9,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use super::{Boards, Page};
+use crate::canvas::Canvas;
+use crate::geometry::Area;
 use crate::picture::{self, Options};
 use crate::saver::{Saver, board_name};
 use crate::theme::palette;
@@ -20,12 +22,14 @@ const MAX_PIXELS: f64 = 100_000_000.0;
 const SAVE_CHECK: Duration = Duration::from_millis(20);
 const NOTE_TIME: Duration = Duration::from_secs(3);
 const LONG_NOTE_TIME: Duration = Duration::from_secs(8);
+const HINT: &str = "Drag over the part to export. Press Escape to cancel.";
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
 
 #[derive(Default)]
 pub(super) struct Exporting {
     is_clear: bool,
     is_busy: bool,
+    marking: Option<Goal>,
     note: Option<SharedString>,
     hiding: Option<Task<()>>,
 }
@@ -39,6 +43,7 @@ enum Goal {
 struct Order {
     root: PathBuf,
     path: Vec<String>,
+    area: Option<Area>,
     is_clear: bool,
 }
 
@@ -48,13 +53,59 @@ impl Exporting {
         self.is_busy
     }
 
+    pub(super) fn note(&self) -> Option<SharedString> {
+        self.note.clone()
+    }
+
+    pub(super) fn is_marking(&self) -> bool {
+        self.marking.is_some()
+    }
+
     pub(super) fn is_clear(&self) -> bool {
         self.is_clear
     }
 }
 
 impl Boards {
-    fn export(&mut self, goal: Goal, window: &mut Window, cx: &mut Context<Self>) {
+    fn start_marking(&mut self, goal: Goal, window: &mut Window, cx: &mut Context<Self>) {
+        let Page::Board(canvas) = &self.page else {
+            return;
+        };
+        canvas.update(cx, |canvas, cx| canvas.start_marking(window, cx));
+        self.exporting.marking = Some(goal);
+        self.exporting.hiding = None;
+        self.exporting.note = Some(HINT.into());
+        cx.notify();
+    }
+
+    pub(super) fn marked(
+        &mut self,
+        canvas: &Entity<Canvas>,
+        area: Option<Area>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let goal = self.exporting.marking.take();
+        self.exporting.note = None;
+        cx.notify();
+        let (Some(goal), Some(area)) = (goal, area) else {
+            return;
+        };
+        let areas = canvas.read(cx).areas();
+        if areas.iter().any(|shown| shown.overlaps(&area)) {
+            self.export(goal, Some(area), window, cx);
+        } else {
+            self.tell("There is nothing in that part of the board".into(), cx);
+        }
+    }
+
+    fn export(
+        &mut self,
+        goal: Goal,
+        area: Option<Area>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Page::Board(canvas) = &self.page else {
             return;
         };
@@ -68,6 +119,7 @@ impl Boards {
         let order = Order {
             root: self.root.clone(),
             path: self.path.clone(),
+            area,
             is_clear: self.exporting.is_clear,
         };
         let saver = self.saver.clone();
@@ -182,23 +234,26 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
         (boards.exporting.is_clear, is_empty)
     };
     let popover = cx.entity();
-    let item = |id, label, icon, goal| {
+    let item = |id, label, icon, goal, is_part: bool| {
         let (popover, boards) = (popover.clone(), boards.clone());
         let on_click = move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
             popover.update(cx, |popover, cx| popover.dismiss(window, cx));
-            boards.update(cx, |boards, cx| boards.export(goal, window, cx));
+            boards.update(cx, |boards, cx| match is_part {
+                true => boards.start_marking(goal, window, cx),
+                false => boards.export(goal, None, window, cx),
+            });
         };
         draw_item(id, label, icon, is_empty, on_click, cx)
     };
-    let whole = [
-        item(
-            "save-board",
-            "Save as PNG",
-            "icons/file-image.svg",
-            Goal::Save,
-        ),
-        item("copy-board", "Copy image", "icons/copy.svg", Goal::Copy),
-    ];
+    let items = |ids: [&'static str; 2], is_part| {
+        let (image, copy) = ("icons/file-image.svg", "icons/copy.svg");
+        [
+            item(ids[0], "Save as PNG", image, Goal::Save, is_part),
+            item(ids[1], "Copy image", copy, Goal::Copy, is_part),
+        ]
+    };
+    let whole = items(["save-board", "copy-board"], false);
+    let part = items(["save-part", "copy-part"], true);
     let boards = boards.clone();
     let switch = Switch::new("clear-background")
         .small()
@@ -216,6 +271,11 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
         .aria_label("Export")
         .w(px(290.))
         .child(draw_section("Export the whole board", whole))
+        .child(
+            draw_section("Export a part of the board", part)
+                .border_t_1()
+                .border_color(cx.theme().border),
+        )
         .child(
             div()
                 .flex()
@@ -339,7 +399,7 @@ impl Order {
             pixels: MAX_PIXELS,
             is_clear: self.is_clear,
         };
-        let drawn = picture::draw_board(self.root, self.path, None, &options, cx).await?;
+        let drawn = picture::draw_board(self.root, self.path, self.area, &options, cx).await?;
         let (pixels, share) = (drawn.pixels, drawn.frame.scale / SCALE);
         let done = if file.is_some() { "saved" } else { "copied" };
         let working = cx.background_spawn(async move {
