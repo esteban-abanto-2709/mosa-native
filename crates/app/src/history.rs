@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use board::{
     Carried, Column, ColumnChange, Converted, CoverFile, Dropped, LineChange, Place, Removed,
-    RemovedTag, Restack, Shift,
+    RemovedTag, Restack, Shift, Titled,
 };
 
 use crate::geometry::Spot;
@@ -167,6 +167,10 @@ pub enum Step {
     Rename {
         from: String,
         to: String,
+    },
+    Retitle {
+        name: String,
+        to: Titled,
         look: Option<Box<Shift>>,
     },
     RenameElsewhere {
@@ -257,9 +261,19 @@ impl History {
                 Step::Return(dropped) => follow(&mut dropped.name),
                 Step::Land(landing) => follow(&mut landing.name),
                 Step::Tag(_) | Step::Convert { .. } | Step::RenameElsewhere { .. } => {}
+                Step::Retitle {
+                    to: Titled { folder: None, .. },
+                    ..
+                } => {}
                 Step::Rename {
                     from: name,
                     to: old,
+                }
+                | Step::Retitle {
+                    name,
+                    to: Titled {
+                        folder: Some(old), ..
+                    },
                     ..
                 } => {
                     if name == from && old == from {

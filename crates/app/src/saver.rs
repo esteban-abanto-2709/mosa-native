@@ -772,7 +772,7 @@ mod tests {
         saver.update_in(cx, |saver, window, cx| {
             let inside = folder.clone();
             saver.run(
-                move || board::rename_board(&inside, &[], "Menu", "Food"),
+                move || board::rename_card(&inside, &[], "Menu", "Food"),
                 move |name, _, cx| {
                     let name = name.unwrap().name;
                     let _ = weak.update(cx, |saver, _| {

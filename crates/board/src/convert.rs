@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 use std::fs;
-use std::io;
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
-use crate::create::{claim, folder_name};
+use crate::create::{UNTITLED, make_board, remove_board};
 use crate::edit::number;
+use crate::title::clean_title;
 use crate::transfer::{Carry, Names, join_ends, line_id};
 use crate::trash::{ENDS, board_dir};
 use crate::{
@@ -47,10 +47,9 @@ pub fn convert_column(
     let mut columns = Layout::read(dir)?.columns(&names).into_iter();
     let column = columns.find(|column| column.id == id);
     let column = column.ok_or(Error::ColumnMoved)?;
-    let name = claim(dir, &folder_name(&column.title), "", |path| {
-        fs::create_dir(path)
-    })?;
-    let (icon, color) = look(&name);
+    let title = clean_title(&column.title).unwrap_or_else(|| UNTITLED.into());
+    let name = make_board(dir, &title)?;
+    let (icon, color) = look(&title);
     let color = column.color.unwrap_or(color);
     let mut entry = Map::new();
     entry.insert("name".into(), name.clone().into());
@@ -163,12 +162,7 @@ fn has_more(folder: &Path, cards: &[(String, String)]) -> Result<bool, Error> {
     layout.lift(cards, &[]);
     let is_empty = |value: &Value| value.as_array().is_some_and(Vec::is_empty);
     let mut rest = layout.root.iter();
-    Ok(rest.any(|(key, value)| key != "cards" && !is_empty(value)))
-}
-
-fn remove_board(folder: &Path) -> io::Result<()> {
-    let _ = fs::remove_file(folder.join(LAYOUT_FILE));
-    fs::remove_dir(folder)
+    Ok(rest.any(|(key, value)| !["cards", "title"].contains(&key.as_str()) && !is_empty(value)))
 }
 
 fn is_column(value: &Value, id: &str) -> bool {

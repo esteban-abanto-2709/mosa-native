@@ -113,9 +113,9 @@ fn restoring_never_overwrites_or_loses_a_card() {
     assert_eq!(fs::read(dir.path().join("DRINKS.md")).unwrap(), b"other");
 
     fs::create_dir(dir.path().join("Menu")).unwrap();
-    assert_eq!(restore(dir.path(), &menu).unwrap().name, "Menu (restored)");
+    assert_eq!(restore(dir.path(), &menu).unwrap().name, "menu-2");
     let lines = layout(&dir)["lines"].clone();
-    assert_eq!(lines[1]["to"], "Menu (restored)");
+    assert_eq!(lines[1]["to"], "menu-2");
 }
 
 #[test]

@@ -99,17 +99,19 @@ pub fn retitle_board(
     if let Some(look) = look {
         layout.shift(dir, look)?;
     }
-    let title = to.title.as_deref().and_then(clean_title);
-    let inside = Layout::read(&from)?;
-    let mut titled = inside.clone();
-    titled.set_title(title.as_deref());
-
+    let mut title = to.title.as_deref().and_then(clean_title);
     let wanted = to.folder.as_deref().filter(|wanted| is_plain(wanted));
     let is_own = |name: &str| normalized(name).to_lowercase() == normalized(folder).to_lowercase();
     let name = match wanted {
         Some(wanted) if is_own(wanted) || !dir.join(wanted).exists() => normalized(wanted),
-        _ => free_folder(dir, title.as_deref().unwrap_or(folder), Some(folder))?,
+        _ => {
+            title = title.or_else(|| wanted.map(String::from));
+            free_folder(dir, title.as_deref().unwrap_or(folder), Some(folder))?
+        }
     };
+    let inside = Layout::read(&from)?;
+    let mut titled = inside.clone();
+    titled.set_title(title.as_deref());
     if titled != inside {
         titled.write(&from)?;
     }
@@ -153,6 +155,15 @@ pub fn retitle_board(
 pub(crate) fn clean_title(typed: &str) -> Option<String> {
     let title = typed.split_whitespace().collect::<Vec<_>>().join(" ");
     (!title.is_empty()).then_some(title)
+}
+
+pub(crate) fn keep_title(folder: &Path, title: &str) {
+    if let Ok(mut layout) = Layout::read(folder)
+        && layout.title().is_none()
+    {
+        layout.set_title(Some(title));
+        let _ = layout.write(folder);
+    }
 }
 
 pub(crate) fn read_title(folder: &Path) -> Option<String> {

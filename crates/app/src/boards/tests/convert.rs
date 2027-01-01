@@ -86,7 +86,7 @@ fn a_column_becomes_a_board_in_one_step(cx: &mut TestAppContext) {
     let before = saved(&dir);
     convert(&boards, cx);
 
-    let name = "Before the party".to_string();
+    let name = "before-the-party".to_string();
     assert_eq!(selected(&boards, cx), [vec![name.clone()], vec![], vec![]]);
     let card = |dir: &TempDir| {
         let mut cards = board::read(dir.path()).unwrap().into_iter();
@@ -131,7 +131,7 @@ fn a_collapsed_empty_column_without_a_look_gets_one(cx: &mut TestAppContext) {
     let entry = |dir: &TempDir| {
         let home = saved(dir);
         let mut cards = home["cards"].as_array().unwrap().iter();
-        cards.find(|card| card["name"] == "Música").unwrap().clone()
+        cards.find(|card| card["name"] == "musica").unwrap().clone()
     };
     let made = entry(&dir);
     assert_eq!(made["icon"], "music-notes");
@@ -146,11 +146,11 @@ fn a_collapsed_empty_column_without_a_look_gets_one(cx: &mut TestAppContext) {
 fn undo_keeps_the_board_with_what_was_added(cx: &mut TestAppContext) {
     let (dir, boards, cx) = party(|_| {}, cx);
     convert(&boards, cx);
-    fs::write(dir.path().join("Before the party/Cake.md"), "cake").unwrap();
+    fs::write(dir.path().join("before-the-party/Cake.md"), "cake").unwrap();
     keys("secondary-z", cx);
-    assert!(dir.path().join("Before the party/Cake.md").exists());
+    assert!(dir.path().join("before-the-party/Cake.md").exists());
     assert!(notice(&boards, cx).unwrap().contains("stays"));
-    let count = page(&boards, cx).read_with(cx, |it, _| it.board_count("Before the party"));
+    let count = page(&boards, cx).read_with(cx, |it, _| it.board_count("before-the-party"));
     assert_eq!(count, "1 card");
     assert_eq!(
         saved(&dir)["columns"][0]["cards"],
@@ -177,7 +177,7 @@ fn a_column_that_cannot_be_converted_stays(cx: &mut TestAppContext) {
     assert!(notice(&boards, cx).unwrap().contains("Couldn't convert"));
     assert_eq!(line_ids(&boards, cx).len(), 5);
     assert!(names(&boards, cx).contains(&"Piñata.md".to_string()));
-    assert!(!dir.path().join("Before the party").exists());
+    assert!(!dir.path().join("before-the-party").exists());
     assert_eq!(saved(&dir), home);
 }
 

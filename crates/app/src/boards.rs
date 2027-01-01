@@ -3305,11 +3305,11 @@ mod tests {
             cx.simulate_click(at, Modifiers::default());
             settle(cx);
         }
-        assert_eq!(names(&boards, cx)[count..], ["Untitled", "Untitled 2"]);
-        assert!(dir.path().join("Untitled 2").is_dir());
+        assert_eq!(names(&boards, cx)[count..], ["untitled", "untitled-2"]);
+        assert!(dir.path().join("untitled-2").is_dir());
         cx.simulate_keystrokes("enter");
-        enter(&boards, "Untitled 2", cx);
-        assert_eq!(path(&boards, cx), "Untitled 2");
+        enter(&boards, "untitled-2", cx);
+        assert_eq!(path(&boards, cx), "untitled-2");
     }
 
     #[gpui_kit::test]
@@ -3359,11 +3359,11 @@ mod tests {
         cx.simulate_input("Música y luces");
         cx.simulate_keystrokes("enter");
         settle(cx);
-        assert!(dir.path().join("Música y luces").is_dir());
-        assert!(!dir.path().join("Untitled").exists());
+        assert!(dir.path().join("musica-y-luces").is_dir());
+        assert!(!dir.path().join("untitled").exists());
 
-        enter(&boards, "Música y luces", cx);
-        assert_eq!(path(&boards, cx), "Música y luces");
+        enter(&boards, "musica-y-luces", cx);
+        assert_eq!(path(&boards, cx), "musica-y-luces");
         go_home(cx);
         settle(cx);
 
@@ -3371,7 +3371,7 @@ mod tests {
         cx.simulate_input("what");
         cx.simulate_keystrokes("escape");
         settle(cx);
-        assert!(dir.path().join("Untitled").is_dir() && !dir.path().join("what").exists());
+        assert!(dir.path().join("untitled").is_dir() && !dir.path().join("what").exists());
     }
 
     fn look_of(dir: &TempDir, name: &str) -> (Option<String>, Option<u32>) {
@@ -3391,21 +3391,21 @@ mod tests {
     fn a_new_board_gets_a_look_with_its_first_name(cx: &mut TestAppContext) {
         let (dir, boards, cx) = open(cx);
         new_board("M\u{fa}sica", "enter", cx);
-        let look = look_of(&dir, "M\u{fa}sica");
+        let look = look_of(&dir, "musica");
         assert_eq!(look.0.as_deref(), Some("music-notes"));
         assert!(look.1.is_some());
         let named = layout(&dir);
 
         keys("secondary-z", cx);
-        assert_eq!(look_of(&dir, "Untitled"), (None, None));
+        assert_eq!(look_of(&dir, "untitled"), (None, None));
         keys("secondary-y", cx);
         assert_eq!(layout(&dir), named);
 
-        click_board_name(&boards, "M\u{fa}sica", cx);
+        click_board_name(&boards, "musica", cx);
         wait_for_double_click(cx);
         cx.simulate_input("Food");
         keys("enter", cx);
-        assert_eq!(look_of(&dir, "Food"), look);
+        assert_eq!(look_of(&dir, "food"), look);
     }
 
     #[gpui_kit::test]
@@ -3414,32 +3414,39 @@ mod tests {
         drag_tool("Board", point(px(700.), px(620.)), cx);
         let created = layout(&dir);
         keys("enter", cx);
-        let look = look_of(&dir, "Untitled");
+        let look = look_of(&dir, "untitled");
         assert!(look.0.is_some() && look.1.is_some());
         keys("secondary-z", cx);
         assert_eq!(layout(&dir), created);
         keys("secondary-z", cx);
-        assert!(!dir.path().join("Untitled").exists());
+        assert!(!dir.path().join("untitled").exists());
 
         new_board("what", "escape", cx);
-        assert_eq!(look_of(&dir, "Untitled"), (None, None));
-        click_board_name(&boards, "Untitled", cx);
+        assert_eq!(look_of(&dir, "untitled"), (None, None));
+        click_board_name(&boards, "untitled", cx);
         wait_for_double_click(cx);
         cx.simulate_input("Food");
         keys("enter", cx);
-        assert_eq!(look_of(&dir, "Food"), (None, None));
+        assert_eq!(look_of(&dir, "food"), (None, None));
     }
 
     #[gpui_kit::test]
     fn a_refused_first_name_can_be_tried_again(cx: &mut TestAppContext) {
         let (dir, boards, cx) = open(cx);
-        new_board("Menu", "enter", cx);
-        assert_eq!(look_of(&dir, "Untitled"), (None, None));
-        click_board_name(&boards, "Untitled", cx);
+        drag_tool("Board", point(px(700.), px(620.)), cx);
+        let inside = dir.path().join("untitled/board.json");
+        let whole = fs::read(&inside).unwrap();
+        fs::write(&inside, "{").unwrap();
+        cx.simulate_input("Menu");
+        keys("enter", cx);
+        assert!(notice(&boards, cx).unwrap().contains("damaged"));
+        assert_eq!(look_of(&dir, "untitled"), (None, None));
+        fs::write(&inside, whole).unwrap();
+        click_board_name(&boards, "untitled", cx);
         wait_for_double_click(cx);
         cx.simulate_input("Food");
         keys("enter", cx);
-        assert_eq!(look_of(&dir, "Food").0.as_deref(), Some("fork-knife"));
+        assert_eq!(look_of(&dir, "food").0.as_deref(), Some("fork-knife"));
     }
 
     #[gpui_kit::test]
@@ -3461,18 +3468,18 @@ mod tests {
         cx.simulate_input("Food");
         cx.simulate_click(point(px(1000.), px(690.)), Modifiers::default());
         settle(cx);
-        drag(&boards, "Food", (20., 0.), cx);
+        drag(&boards, "food", (20., 0.), cx);
         settle(cx);
-        assert!(names(&boards, cx).contains(&"Food".into()));
-        assert!(dir.path().join("Food/Drinks.md").exists());
+        assert!(names(&boards, cx).contains(&"food".into()));
+        assert!(dir.path().join("food/Drinks.md").exists());
 
-        enter(&boards, "Food", cx);
+        enter(&boards, "food", cx);
         drag(&boards, "Drinks.md", (30., 10.), cx);
         enter(&boards, "Drinks.md", cx);
         cx.simulate_input("cold ");
         go_home(cx);
         settle(cx);
-        let inside = dir.path().join("Food");
+        let inside = dir.path().join("food");
         assert_eq!(
             board::read(&inside).unwrap()[0].position,
             Some((drinks.0 + 30., drinks.1 + 10.))
@@ -3483,24 +3490,34 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn a_name_that_cannot_be_used_is_refused(cx: &mut TestAppContext) {
+    fn a_board_takes_any_title(cx: &mut TestAppContext) {
         let (dir, boards, cx) = open(cx);
-        for (typed, reason) in [("a/b", "can't"), ("welcome.md", "already exists")] {
+        fs::write(dir.path().join("Way.shortcut"), "Board=Menu\n").unwrap();
+        for (folder, typed, next) in [
+            ("Menu", "a/b: ¿what?", "a-b-what"),
+            ("a-b-what", "Welcome", "welcome"),
+            ("welcome", "???", "board"),
+        ] {
             for _ in 0..2 {
-                click_board_name(&boards, "Menu", cx);
+                click_board_name(&boards, folder, cx);
             }
             wait_for_double_click(cx);
             cx.simulate_input(typed);
-            cx.simulate_keystrokes("enter");
-            settle(cx);
-            let notice = boards.read_with(cx, |boards, cx| match &boards.page {
-                Page::Board(canvas) => canvas.read(cx).notice(),
-                Page::Problem(_) => None,
-            });
-            assert!(notice.unwrap().contains(reason));
-            assert!(names(&boards, cx).contains(&"Menu".into()));
+            keys("enter", cx);
+            assert_eq!(notice(&boards, cx), None);
+            assert!(names(&boards, cx).contains(&next.into()));
+            let cards = board::read(dir.path()).unwrap();
+            let card = cards.iter().find(|card| card.name == next).unwrap();
+            assert_eq!(card.title(), typed);
         }
+        let way = || fs::read_to_string(dir.path().join("Way.shortcut")).unwrap();
+        assert_eq!(way(), "Board=board\n");
+        keys("secondary-z", cx);
+        keys("secondary-z", cx);
+        keys("secondary-z", cx);
         assert!(dir.path().join("Menu/Drinks.md").exists());
+        assert!(names(&boards, cx).contains(&"Menu".into()));
+        assert_eq!(way(), "Board=Menu\n");
     }
 
     #[gpui_kit::test]
@@ -3950,7 +3967,7 @@ mod tests {
             y: 620. - 80.,
         });
         let expected = ((expected.x - 72.).round(), (expected.y - 40.).round());
-        assert_eq!(spot(&boards, "Untitled", cx), expected);
+        assert_eq!(spot(&boards, "untitled", cx), expected);
 
         let height = cx.update(|window, _| window.find("board-name").bounds().size.height);
         let line = 20. * view.zoom as f32;
@@ -3961,6 +3978,7 @@ mod tests {
     fn a_long_name_is_shown_and_edited_whole(cx: &mut TestAppContext) {
         let (dir, boards, cx) = open(cx);
         let long = "Menu for the summer garden party";
+        let folder = long.to_lowercase().replace(' ', "-");
         let start = |boards: &Entity<Boards>, name: &str, x: f32, cx: &mut VisualTestContext| {
             for _ in 0..2 {
                 let at = grip(boards, name, cx) + point(px(x - 62.), px(54.));
@@ -3983,11 +4001,11 @@ mod tests {
         assert!((whole.center().x - short.center().x).abs() < px(1.));
         cx.simulate_keystrokes("enter");
         settle(cx);
-        assert!(dir.path().join(long).is_dir());
+        assert!(dir.path().join(&folder).is_dir());
 
         cx.simulate_click(point(px(1000.), px(690.)), Modifiers::default());
         settle(cx);
-        start(&boards, long, 144., cx);
+        start(&boards, &folder, 144., cx);
         assert_eq!(field(cx).size.width, whole.size.width);
     }
 
@@ -4121,20 +4139,20 @@ mod tests {
         drag_tool("Board", point(px(700.), px(620.)), cx);
         cx.simulate_input("Food");
         keys("enter", cx);
-        drag(&boards, "Food", (30., 0.), cx);
+        drag(&boards, "food", (30., 0.), cx);
         settle(cx);
         let after = layout(&dir);
         cx.simulate_keystrokes("secondary-z secondary-z");
         settle(cx);
-        assert!(dir.path().join("Untitled").is_dir() && !dir.path().join("Food").exists());
+        assert!(dir.path().join("untitled").is_dir() && !dir.path().join("food").exists());
         keys("secondary-z", cx);
         assert_eq!(layout(&dir), before);
-        assert!(!dir.path().join("Untitled").exists());
+        assert!(!dir.path().join("untitled").exists());
         keys("secondary-y secondary-y secondary-y", cx);
         assert_eq!(layout(&dir), after);
-        assert!(names(&boards, cx).contains(&"Food".into()));
-        enter(&boards, "Food", cx);
-        assert_eq!(path(&boards, cx), "Food");
+        assert!(names(&boards, cx).contains(&"food".into()));
+        enter(&boards, "food", cx);
+        assert_eq!(path(&boards, cx), "food");
     }
 
     #[gpui_kit::test]
@@ -4147,12 +4165,12 @@ mod tests {
         wait_for_double_click(cx);
         cx.simulate_input("Food");
         keys("enter", cx);
-        fs::create_dir(dir.path().join("Menu")).unwrap();
+        fs::write(dir.path().join("food/board.json"), "{").unwrap();
         keys("secondary-z", cx);
-        assert!(notice(&boards, cx).unwrap().contains("already exists"));
-        assert!(dir.path().join("Food/Drinks.md").exists());
+        assert!(notice(&boards, cx).unwrap().contains("damaged"));
+        assert!(dir.path().join("food/Drinks.md").exists());
         keys("secondary-z", cx);
-        assert_eq!(spot(&boards, "Food", cx), start);
+        assert_eq!(spot(&boards, "food", cx), start);
         assert_eq!(notice(&boards, cx), None);
     }
 

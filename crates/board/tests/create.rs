@@ -1,9 +1,6 @@
 use std::fs;
 
-use board::{
-    Content, Error, Shift, clean_name, create_board, create_note, name_board, read,
-    rename_and_shift, rename_board,
-};
+use board::{Content, Error, clean_name, create_board, create_note, read, rename_card};
 use serde_json::{Value, json};
 
 fn layout(dir: &tempfile::TempDir) -> Value {
@@ -29,13 +26,13 @@ fn new_cards_never_take_a_name_in_use() {
         b"one\n\ntwo"
     );
     let board = create_board(dir.path(), 3, 4).unwrap();
-    assert_eq!(board.name, "Untitled 2");
+    assert_eq!((&*board.name, board.title()), ("untitled-2", "Untitled"));
 
     let expected = json!({
         "cards": [
             { "name": "Note 2.md", "x": 5, "y": -6, "w": 300 },
             { "name": "Note 3.md", "x": 1, "y": 2, "w": 300 },
-            { "name": "Untitled 2", "x": 3, "y": 4 },
+            { "name": "untitled-2", "x": 3, "y": 4 },
         ],
         "extra": [1.50],
     });
@@ -57,7 +54,7 @@ fn a_damaged_layout_creates_and_renames_nothing() {
         Err(Error::Damaged(_))
     ));
     assert!(create_board(dir.path(), 0, 0).is_err());
-    assert!(rename_board(dir.path(), &[], "Menu", "Food").is_err());
+    assert!(rename_card(dir.path(), &[], "Menu", "Food").is_err());
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
     assert!(dir.path().join("Menu").exists());
 }
@@ -79,7 +76,7 @@ fn renaming_a_board_follows_it_everywhere_in_its_layout() {
     };
     fs::write(dir.path().join("board.json"), with("Menu").to_string()).unwrap();
 
-    let name = rename_board(dir.path(), &[], "Menu", " Música y luces ")
+    let name = rename_card(dir.path(), &[], "Menu", " Música y luces ")
         .unwrap()
         .name;
     assert_eq!(name, "Música y luces");
@@ -87,7 +84,7 @@ fn renaming_a_board_follows_it_everywhere_in_its_layout() {
     let drinks = dir.path().join("Música y luces/Drinks.md");
     assert_eq!(fs::read(drinks).unwrap(), b"tea");
 
-    rename_board(dir.path(), &[], &name, "música Y LUCES").unwrap();
+    rename_card(dir.path(), &[], &name, "música Y LUCES").unwrap();
     assert_eq!(layout(&dir), with("música Y LUCES"));
 }
 
@@ -116,11 +113,11 @@ fn a_bad_or_taken_name_changes_nothing() {
         assert_eq!(clean_name(good).as_deref(), Some(good));
     }
     assert!(matches!(
-        rename_board(dir.path(), &[], "Menu", "a?"),
+        rename_card(dir.path(), &[], "Menu", "a?"),
         Err(Error::BadName)
     ));
     assert!(matches!(
-        rename_board(dir.path(), &[], "Menu", "PLAN"),
+        rename_card(dir.path(), &[], "Menu", "PLAN"),
         Err(Error::Taken)
     ));
     assert!(dir.path().join("Menu").exists() && !dir.path().join("board.json").exists());
@@ -139,76 +136,4 @@ fn my_version_is_kept_beside_the_file() {
     assert_eq!(read("Plan.md"), "theirs");
     assert_eq!(read("Plan (my version).md"), "mine");
     assert_eq!(read("Plan (my version) 2.md"), "later");
-}
-
-fn back(shift: &Shift, name: &str) -> Shift {
-    Shift {
-        name: name.into(),
-        from: shift.to.clone(),
-        to: shift.from.clone(),
-    }
-}
-
-#[test]
-fn a_name_and_a_look_are_saved_and_undone_together() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("Untitled")).unwrap();
-    let plain = json!({ "cards": [{ "name": "Untitled", "x": 1, "y": 2 }] });
-    fs::write(root.join("board.json"), plain.to_string()).unwrap();
-    let dressed = |name: &str| {
-        let card = json!({ "name": name, "x": 1, "y": 2, "color": "#99d98c", "icon": "star" });
-        json!({ "cards": [card] })
-    };
-
-    for name in ["Música", "Untitled"] {
-        let (renamed, look) = name_board(root, &[], "Untitled", name, "star", 0x99d98c).unwrap();
-        assert_eq!(renamed.name, name);
-        assert_eq!(layout(&dir), dressed(name));
-
-        let undo = back(&look, name);
-        rename_and_shift(root, &[], &undo, "Untitled").unwrap();
-        assert_eq!(layout(&dir), plain);
-        assert!(root.join("Untitled").is_dir());
-
-        rename_and_shift(root, &[], &back(&undo, "Untitled"), name).unwrap();
-        assert_eq!(layout(&dir), dressed(name));
-        rename_and_shift(root, &[], &undo, "Untitled").unwrap();
-    }
-}
-
-#[test]
-fn a_look_never_replaces_another_one() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("Untitled")).unwrap();
-    let card = json!({ "name": "Untitled", "icon": "text:REC" });
-    fs::write(
-        root.join("board.json"),
-        json!({ "cards": [card] }).to_string(),
-    )
-    .unwrap();
-
-    let (_, look) = name_board(root, &[], "Untitled", "Food", "star", 0x99d98c).unwrap();
-    let card = json!({ "name": "Food", "icon": "text:REC", "color": "#99d98c" });
-    assert_eq!(layout(&dir), json!({ "cards": [card] }));
-
-    let theirs = json!({ "cards": [{ "name": "Food", "color": "#000000" }] });
-    fs::write(root.join("board.json"), theirs.to_string()).unwrap();
-    let undone = rename_and_shift(root, &[], &back(&look, "Food"), "Untitled");
-    assert!(matches!(undone, Err(Error::Moved(_))));
-    assert!(root.join("Food").is_dir());
-    assert_eq!(layout(&dir), theirs);
-}
-
-#[test]
-fn a_refused_name_gives_no_look() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("Untitled")).unwrap();
-    fs::create_dir(root.join("Menu")).unwrap();
-    for name in ["menu", "a?"] {
-        assert!(name_board(root, &[], "Untitled", name, "star", 0).is_err());
-    }
-    assert!(root.join("Untitled").is_dir() && !root.join("board.json").exists());
 }

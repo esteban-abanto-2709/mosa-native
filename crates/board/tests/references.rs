@@ -1,6 +1,6 @@
 use std::fs;
 
-use board::{Restored, rename_board, restore, trash, undo_trash};
+use board::{Restored, rename_card, restore, trash, undo_trash};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -31,7 +31,7 @@ fn throw(dir: &TempDir, board: &str, name: &str) -> String {
 }
 
 fn rename(dir: &TempDir, board: &str, from: &str, to: &str) {
-    let renamed = rename_board(dir.path(), &path(board), from, to).unwrap();
+    let renamed = rename_card(dir.path(), &path(board), from, to).unwrap();
     assert_eq!((renamed.name.as_str(), renamed.left.len()), (to, 0));
 }
 
@@ -150,7 +150,7 @@ fn a_damaged_trash_does_not_stop_the_rest() {
         ("Plan.md", "[m](Menu)"),
         (".trash/index.json", "[{"),
     ]);
-    let renamed = rename_board(dir.path(), &[], "Menu", "Food").unwrap();
+    let renamed = rename_card(dir.path(), &[], "Menu", "Food").unwrap();
     assert_eq!(renamed.left, ["the trash"]);
     assert_eq!(text(&dir, "Plan.md"), "[m](./Food)");
     assert_eq!(text(&dir, ".trash/index.json"), "[{");
@@ -208,13 +208,13 @@ fn what_took_the_place_keeps_its_references() {
     let menu = trash(dir.path(), &[], "Menu", &[]).unwrap();
     write(&dir, "Menu/Other.md", "[self](../Menu)");
     let restored = undo_trash(dir.path(), &menu).unwrap();
-    assert_eq!(restored.name, "Menu (restored)");
+    assert_eq!(restored.name, "menu-2");
     assert_eq!(text(&dir, "Plan.md"), "[m](Menu)");
     assert_eq!(text(&dir, "Menu/Other.md"), "[self](../Menu)");
     let inside = "[self](.) [plan](../Plan.md)";
-    assert_eq!(text(&dir, "Menu (restored)/Drinks.md"), inside);
-    let pointer = text(&dir, "Menu (restored)/Me.shortcut");
-    assert_eq!(pointer, "Board=Menu (restored)\n");
+    assert_eq!(text(&dir, "menu-2/Drinks.md"), inside);
+    let pointer = text(&dir, "menu-2/Me.shortcut");
+    assert_eq!(pointer, "Board=menu-2\n");
 }
 
 fn synced() -> TempDir {

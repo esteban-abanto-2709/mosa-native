@@ -187,7 +187,7 @@ impl Canvas {
         let (root, path) = (self.root.clone(), self.path_of_board(&file.folder));
         let (this, to) = (cx.weak_entity(), typed.clone());
         let name = file.name.clone();
-        let work = move || board::rename_board(&root, &path, &name, &to);
+        let work = move || board::rename_card(&root, &path, &name, &to);
         let done = move |renamed: Result<Renamed, Error>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
                 let step = match renamed {
@@ -249,7 +249,6 @@ impl Canvas {
         Some(Step::Rename {
             from: name.into(),
             to: file.name.clone(),
-            look: None,
         })
     }
 

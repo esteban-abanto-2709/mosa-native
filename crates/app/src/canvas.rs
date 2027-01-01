@@ -25,8 +25,8 @@ use std::time::Duration;
 
 use board::{
     Board, Card, Column, ColumnChange, Content, Contents, Cover, CoverFile, Edit, Error, Height,
-    Image, LineChange, Link, Move, Original, Place, Removed, Renamed, Restored, Shift, Shortcut,
-    Style, search,
+    Image, LineChange, Link, Move, Original, Place, Removed, Restored, Retitled, Shift, Shortcut,
+    Style, Titled, search,
 };
 use gpui_kit::base::input::Escape;
 use gpui_kit::component::ActiveTheme;
@@ -696,7 +696,7 @@ struct Naming {
 enum Dress {
     Keep,
     First,
-    Shift(Box<Shift>),
+    Back(Titled, Option<Box<Shift>>),
 }
 
 pub struct Canvas {
@@ -1813,6 +1813,7 @@ impl Canvas {
     pub fn folder_moved(&mut self, folder: &Path) {
         let before = mem::replace(&mut self.folder, folder.into());
         self.follow_sources(&before, folder);
+        self.titles = board::read_titles(&self.root, &self.path());
     }
 
     fn path(&self) -> Vec<String> {
@@ -2102,16 +2103,18 @@ impl Canvas {
         self.notice = None;
         match step {
             Step::Move(changes) => self.put_back(changes, Some(way), window, cx),
-            Step::Rename { from, to, .. } if self.is_own_note(&from) => {
+            Step::Rename { from, to } if self.is_own_note(&from) => {
                 let folder = self.folder.clone();
                 self.send_title(File { folder, name: from }, to, Some(way), window, cx);
             }
             Step::RenameElsewhere { file, to } => {
                 self.send_title(file, to, Some(way), window, cx);
             }
-            Step::Rename { from, to, look } => {
-                let dress = look.map_or(Dress::Keep, Dress::Shift);
-                self.send_name(from, to, dress, Some(way), window, cx);
+            Step::Rename { .. } => {}
+            Step::Retitle { name, to, look } => {
+                let typed = to.title.clone().or_else(|| to.folder.clone());
+                let typed = typed.unwrap_or_default();
+                self.send_name(name, typed, Dress::Back(to, look), Some(way), window, cx);
             }
             Step::Swatch(dyed) => self.dye(dyed, Some(way), window, cx),
             Step::Cover(covered) => {
@@ -2695,12 +2698,12 @@ impl Canvas {
             }
         } else if is_first {
             let typed = if typed.is_empty() {
-                from.clone()
+                self.cards[index].text.clone()
             } else {
                 typed
             };
             self.send_name(from, typed, Dress::First, None, window, cx);
-        } else if !typed.is_empty() && typed != from {
+        } else if !typed.is_empty() && typed != self.cards[index].text {
             self.send_name(from, typed, Dress::Keep, None, window, cx);
         }
     }
@@ -2714,53 +2717,84 @@ impl Canvas {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
-            card.text = typed.clone();
-            card.is_renaming = true;
-        }
+        let Some(card) = self.cards.iter_mut().find(|card| card.name == from) else {
+            return;
+        };
+        let was = mem::replace(&mut card.text, typed.clone());
+        card.is_renaming = true;
+        let wanted = match &dress {
+            Dress::Back(to, _) => to.folder.clone(),
+            Dress::Keep | Dress::First => None,
+        };
         let is_first = matches!(dress, Dress::First);
         let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let work = {
             let (from, typed) = (from.clone(), typed.clone());
             move || match dress {
-                Dress::Keep => Ok((board::rename_board(&root, &path, &from, &typed)?, None)),
+                Dress::Keep => {
+                    let to = Titled {
+                        title: Some(typed),
+                        folder: None,
+                    };
+                    let retitled = board::retitle_board(&root, &path, &from, &to, None)?;
+                    Ok((retitled, None))
+                }
                 Dress::First => {
                     let (icon, color) = (icons::choose(&typed), icons::pastel());
-                    let named = board::name_board(&root, &path, &from, &typed, icon, color)?;
+                    let named = board::title_board(&root, &path, &from, &typed, icon, color)?;
                     Ok((named.0, Some(Box::new(named.1))))
                 }
-                Dress::Shift(mut look) => {
-                    look.name = from;
-                    let renamed = board::rename_and_shift(&root, &path, &look, &typed)?;
-                    Ok((renamed, Some(look)))
+                Dress::Back(to, mut look) => {
+                    if let Some(look) = &mut look {
+                        look.name.clone_from(&from);
+                    }
+                    let retitled = board::retitle_board(&root, &path, &from, &to, look.as_deref())?;
+                    Ok((retitled, look))
                 }
             }
         };
-        type Named = (Renamed, Option<Box<Shift>>);
+        type Named = (Retitled, Option<Box<Shift>>);
         let done = move |named: Result<Named, Error>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
-                let is_refused = named.is_err();
-                let (renamed, look) = match named {
-                    Ok((renamed, look)) => (Ok(renamed), look),
-                    Err(error) => (Err(error), None),
+                let (retitled, look) = match named {
+                    Ok(named) => named,
+                    Err(error) => {
+                        let problem = format!("Couldn't rename to \"{typed}\": {error}");
+                        this.warn(problem, cx);
+                        if let Some(card) = this.cards.iter_mut().find(|card| card.name == from) {
+                            card.text = was;
+                            card.is_renaming = false;
+                        }
+                        if let Some((way, wanted)) = way.zip(wanted) {
+                            this.history.renamed(way, &this.path(), &wanted, &from);
+                        }
+                        if is_first {
+                            this.unnamed = Some(from);
+                        }
+                        return this.finish(way, None, window, cx);
+                    }
                 };
-                let name = this.renamed(&from, &typed, renamed, cx);
+                this.retitled_board(&from, &retitled, cx);
+                let Retitled {
+                    folder: name,
+                    title,
+                    before,
+                    ..
+                } = retitled;
                 if let Some(look) = &look {
                     this.dress(&name, look);
-                }
-                if look.is_some() || (is_first && is_refused) {
-                    let is_unnamed = is_refused || way == Some(Way::Undo);
-                    this.unnamed = is_unnamed.then(|| name.clone());
+                    this.unnamed = (way == Some(Way::Undo)).then(|| name.clone());
                 }
                 let look = look.filter(|look| look.from != look.to);
-                if let Some(way) = way
-                    && name != typed
+                if let Some((way, wanted)) = way.zip(wanted)
+                    && name != wanted
                 {
-                    this.history.renamed(way, &this.path(), &typed, &name);
+                    this.history.renamed(way, &this.path(), &wanted, &name);
                 }
-                let step = (name != from || look.is_some()).then_some(Step::Rename {
-                    from: name,
-                    to: from,
+                let has_step = name != from || title != was || look.is_some();
+                let step = has_step.then_some(Step::Retitle {
+                    name,
+                    to: before,
                     look: look.map(|look| {
                         Box::new(Shift {
                             name: look.name,
@@ -2790,35 +2824,28 @@ impl Canvas {
         }
     }
 
-    fn renamed(
-        &mut self,
-        from: &str,
-        typed: &str,
-        result: Result<Renamed, Error>,
-        cx: &mut Context<Self>,
-    ) -> String {
-        let name = match result {
-            Ok(Renamed { name, left }) => {
-                if let Some(problem) = describe_left(&left) {
-                    self.warn(problem, cx);
-                }
-                name
-            }
-            Err(error) => {
-                self.warn(format!("Couldn't rename to \"{typed}\": {error}"), cx);
-                from.into()
-            }
-        };
+    fn retitled_board(&mut self, from: &str, retitled: &Retitled, cx: &mut Context<Self>) {
+        let Retitled {
+            folder: name,
+            title,
+            left,
+            ..
+        } = retitled;
+        if let Some(problem) = describe_left(left) {
+            self.warn(problem, cx);
+        }
         if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
-            card.text = name.clone();
+            card.text.clone_from(title);
             card.is_renaming = false;
         }
-        if name != from {
-            self.swap_name(from, &name);
-            self.file_moved(self.folder.join(from), self.folder.join(&name), true, cx);
+        let (before, after) = (self.folder.join(from), self.folder.join(name));
+        if name == from {
+            cx.emit(RenamedBoard { before, after });
+        } else {
+            self.swap_name(from, name);
+            self.file_moved(before, after, true, cx);
         }
         cx.notify();
-        name
     }
 
     fn swap_name(&mut self, from: &str, to: &str) {

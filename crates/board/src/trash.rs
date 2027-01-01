@@ -10,7 +10,7 @@ use crate::create::free_name;
 use crate::edit::number;
 use crate::references::{entries_at, follow, follow_since, inside};
 use crate::synced::{hand_over, reclaim, take_look};
-use crate::title::read_titles;
+use crate::title::{free_folder, keep_title, read_title, read_titles};
 use crate::{
     Card, Error, Layout, end_name, entry_name, normalized, rename_ends, replace, set, write_file,
 };
@@ -422,14 +422,22 @@ fn bring_back(root: &Path, id: &str, goal: &Goal) -> Result<Restored, Error> {
     let mut name = entry.name.clone();
     if free_name(&dir, &name, "")? != name {
         let extension = match Path::new(&name).extension() {
-            Some(extension) if !file.is_dir() => format!(".{}", extension.to_string_lossy()),
+            Some(extension) => format!(".{}", extension.to_string_lossy()),
             _ => String::new(),
         };
-        let base = &name[..name.len() - extension.len()];
-        name = free_name(&dir, &format!("{base} (restored)"), &extension)?;
+        name = if file.is_dir() {
+            let title = read_title(&file).unwrap_or(name);
+            free_folder(&dir, &title, None)?
+        } else {
+            let base = &name[..name.len() - extension.len()];
+            free_name(&dir, &format!("{base} (restored)"), &extension)?
+        };
     }
     let to = dir.join(&name);
     replace(&file, &to)?;
+    if name != entry.name && to.is_dir() {
+        keep_title(&to, &entry.name);
+    }
 
     entries.retain(|value| !has_id(value, id));
     match goal {

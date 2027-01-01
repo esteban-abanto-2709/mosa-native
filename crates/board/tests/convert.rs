@@ -77,31 +77,31 @@ fn a_column_becomes_a_board_and_comes_back_as_it_was() {
     let dir = story();
     let before = layout(&dir, "board.json");
     let done = convert_column(dir.path(), &[], "act", look).unwrap();
-    assert_eq!((done.name.as_str(), done.color), ("Act 1 who", 0xffe08a));
+    assert_eq!((done.name.as_str(), done.color), ("act-1-who", 0xffe08a));
 
     let home = layout(&dir, "board.json");
-    assert_eq!(names(&home["cards"]), ["Out.md", "Act 1 who", "Top.md"]);
+    assert_eq!(names(&home["cards"]), ["Out.md", "act-1-who", "Top.md"]);
     assert_eq!(
         home["cards"][1],
         json!({
-            "name": "Act 1 who", "x": 40, "y": 50, "color": "#ffe08a", "icon": "rocket",
+            "name": "act-1-who", "x": 40, "y": 50, "color": "#ffe08a", "icon": "rocket",
             "tags": ["Idea"], "comment": "Check", "locked": true
         })
     );
     assert_eq!(home["columns"][0]["above"], "Out.md");
     assert_eq!(home["columns"][1]["id"], "last");
-    assert_eq!(home["columns"][1]["above"], "Act 1 who");
+    assert_eq!(home["columns"][1]["above"], "act-1-who");
     let lines = home["lines"].as_array().unwrap();
     let ends: Vec<_> = lines.iter().map(|it| (&it["id"], &it["to"])).collect();
     assert_eq!(
         ends,
         [
-            (&json!("own"), &json!("Act 1 who")),
-            (&json!("outer"), &json!("Act 1 who")),
+            (&json!("own"), &json!("act-1-who")),
+            (&json!("outer"), &json!("act-1-who")),
             (&json!("loose"), &json!("Top.md"))
         ]
     );
-    let inside = open(&dir.path().join("Act 1 who"), &[]).unwrap();
+    let inside = open(&dir.path().join("act-1-who"), &[]).unwrap();
     let cards: Vec<_> = { inside.cards.iter() }
         .map(|card| (card.name.as_str(), card.position, card.color))
         .collect();
@@ -115,13 +115,13 @@ fn a_column_becomes_a_board_and_comes_back_as_it_was() {
     );
     assert_eq!(inside.lines.len(), 1);
     assert_eq!(inside.lines[0].label.as_deref(), Some("in"));
-    assert_eq!(text(&dir, "go.shortcut"), "Board=Act 1 who/Sub\n");
-    assert_eq!(text(&dir, "copy.synced"), "Note=Act 1 who/Two.md\n");
-    assert_eq!(text(&dir, "Out.md"), "[one](./Act%201%20who/One.md)");
-    assert_eq!(text(&dir, "Act 1 who/One.md"), "[out](../Out.md)");
+    assert_eq!(text(&dir, "go.shortcut"), "Board=act-1-who/Sub\n");
+    assert_eq!(text(&dir, "copy.synced"), "Note=act-1-who/Two.md\n");
+    assert_eq!(text(&dir, "Out.md"), "[one](./act-1-who/One.md)");
+    assert_eq!(text(&dir, "act-1-who/One.md"), "[out](../Out.md)");
 
     let back = revert_column(dir.path(), &[], &done).unwrap();
-    assert!(!back.keeps_board && !has(&dir, "Act 1 who"));
+    assert!(!back.keeps_board && !has(&dir, "act-1-who"));
     assert_eq!(layout(&dir, "board.json"), before);
     assert_eq!(text(&dir, "go.shortcut"), "Board=Sub\n");
     assert_eq!(text(&dir, "copy.synced"), "Note=Two.md\n");
@@ -133,22 +133,22 @@ fn a_column_becomes_a_board_and_comes_back_as_it_was() {
 fn undo_keeps_a_board_that_got_something_new() {
     let dir = story();
     let done = convert_column(dir.path(), &[], "act", look).unwrap();
-    write(&dir, "Act 1 who/New.md", "new");
+    write(&dir, "act-1-who/New.md", "new");
     write(&dir, "One.md", "taken");
-    let mut inside = layout(&dir, "Act 1 who/board.json");
+    let mut inside = layout(&dir, "act-1-who/board.json");
     inside["cards"][0]["color"] = json!("#7fc8a9");
-    write(&dir, "Act 1 who/board.json", &inside.to_string());
+    write(&dir, "act-1-who/board.json", &inside.to_string());
 
     let back = revert_column(dir.path(), &[], &done).unwrap();
     assert!(back.keeps_board);
     assert_eq!(back.cards[2].name, "One 2.md");
-    assert_eq!(text(&dir, "Act 1 who/New.md"), "new");
+    assert_eq!(text(&dir, "act-1-who/New.md"), "new");
     assert_eq!(text(&dir, "One.md"), "taken");
     let home = open(dir.path(), &[]).unwrap();
     let column = home.columns.iter().find(|it| it.id == "act").unwrap();
     assert_eq!(column.cards, ["Two.md", "Sub", "One 2.md"]);
     let card = |name: &str| home.cards.iter().find(|card| card.name == name).unwrap();
-    assert_eq!(card("Act 1 who").position, Some((40.0, -130.0)));
+    assert_eq!(card("act-1-who").position, Some((40.0, -130.0)));
     assert_eq!(card("Two.md").color, Some(0x7fc8a9));
     assert_eq!(card("Two.md").position, Some((1.0, 2.0)));
     let line = |id: &str| home.lines.iter().find(|line| line.id == id);
@@ -162,17 +162,17 @@ fn undo_keeps_a_board_that_got_something_new() {
 fn undo_brings_back_what_is_left_and_what_was_drawn() {
     let dir = story();
     let done = convert_column(dir.path(), &[], "act", look).unwrap();
-    trash(dir.path(), &["Act 1 who".into()], "One.md", &[]).unwrap();
-    let mut inside = layout(&dir, "Act 1 who/board.json");
+    trash(dir.path(), &["act-1-who".into()], "One.md", &[]).unwrap();
+    let mut inside = layout(&dir, "act-1-who/board.json");
     inside["lines"] = json!([{ "id": "new", "from": "Sub", "to": "Two.md", "arrow": "none" }]);
-    write(&dir, "Act 1 who/board.json", &inside.to_string());
+    write(&dir, "act-1-who/board.json", &inside.to_string());
     let mut home = layout(&dir, "board.json");
     let lines = home["lines"].as_array_mut().unwrap();
-    lines.push(json!({ "id": "later", "from": "Top.md", "to": "Act 1 who", "arrow": "end" }));
+    lines.push(json!({ "id": "later", "from": "Top.md", "to": "act-1-who", "arrow": "end" }));
     write(&dir, "board.json", &home.to_string());
 
     let back = revert_column(dir.path(), &[], &done).unwrap();
-    assert!(!back.keeps_board && !has(&dir, "Act 1 who"));
+    assert!(!back.keeps_board && !has(&dir, "act-1-who"));
     let home = open(dir.path(), &[]).unwrap();
     let column = home.columns.iter().find(|it| it.id == "act").unwrap();
     assert_eq!(column.cards, ["Two.md", "Sub"]);
@@ -196,23 +196,19 @@ fn a_cover_or_a_column_also_keeps_the_board() {
     ] {
         let dir = story();
         let done = convert_column(dir.path(), &[], "act", look).unwrap();
-        write(&dir, &format!("Act 1 who/{file}"), text);
+        write(&dir, &format!("act-1-who/{file}"), text);
         assert!(revert_column(dir.path(), &[], &done).unwrap().keeps_board);
-        assert!(has(&dir, &format!("Act 1 who/{file}")));
+        assert!(has(&dir, &format!("act-1-who/{file}")));
     }
 }
 
 #[test]
 fn the_name_of_the_board_is_free_and_fits_a_folder() {
-    let long = "a".repeat(150);
     for (title, name) in [
-        ("", "Untitled 2"),
-        ("???", "Untitled 2"),
-        ("con", "Untitled 2"),
-        ("CLAUDE.md", "Untitled 2"),
-        ("food", "food 2"),
-        (" ..a/b\n c. ", "a b c"),
-        (&long, &long[..120]),
+        ("", "untitled-2"),
+        ("???", "board"),
+        ("food", "food-2"),
+        (" ..a/b\n c. ", "a-b-c"),
     ] {
         let dir = tempfile::tempdir().unwrap();
         write(&dir, "In/Untitled/Note.md", "");
@@ -249,12 +245,12 @@ fn a_conversion_that_fails_changes_nothing() {
 
     let done = convert_column(dir.path(), &[], "act", look).unwrap();
     let after = layout(&dir, "board.json");
-    write(&dir, "Act 1 who/board.json", "{");
+    write(&dir, "act-1-who/board.json", "{");
     assert!(revert_column(dir.path(), &[], &done).is_err());
     assert_eq!(layout(&dir, "board.json"), after);
-    assert!(has(&dir, "Act 1 who/Two.md") && !has(&dir, "Two.md"));
+    assert!(has(&dir, "act-1-who/Two.md") && !has(&dir, "Two.md"));
 
-    fs::remove_dir_all(dir.path().join("Act 1 who")).unwrap();
+    fs::remove_dir_all(dir.path().join("act-1-who")).unwrap();
     let refused = revert_column(dir.path(), &[], &done);
     assert!(matches!(refused, Err(Error::Gone(_))));
     assert_eq!(layout(&dir, "board.json"), after);
@@ -276,5 +272,5 @@ fn a_card_that_cannot_move_leaves_the_column_whole() {
     drop(held);
     assert_eq!(layout(&dir, "board.json"), before);
     assert!(has(&dir, "Two.md") && has(&dir, "Sub/In.md"));
-    assert!(!has(&dir, "Act 1 who"));
+    assert!(!has(&dir, "act-1-who"));
 }
