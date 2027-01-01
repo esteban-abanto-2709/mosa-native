@@ -20,9 +20,11 @@ const SCALE: f64 = 2.0;
 const MAX_SIDE: f64 = 16_384.0;
 const MAX_PIXELS: f64 = 100_000_000.0;
 const SAVE_CHECK: Duration = Duration::from_millis(20);
+const NOTE_PAINT: Duration = Duration::from_millis(50);
 const NOTE_TIME: Duration = Duration::from_secs(3);
 const LONG_NOTE_TIME: Duration = Duration::from_secs(8);
 const HINT: &str = "Drag over the part to export. Press Escape to cancel.";
+const WORKING: &str = "Exporting the image...";
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
 
 #[derive(Default)]
@@ -135,12 +137,19 @@ impl Boards {
                         _ => return Ok(None),
                     },
                 };
+                let _ = this.update(cx, |this, cx| {
+                    this.exporting.hiding = None;
+                    this.exporting.note = Some(WORKING.into());
+                    cx.notify();
+                });
+                cx.background_executor().timer(NOTE_PAINT).await;
                 wait_until_saved(&saver, &order, cx).await?;
                 order.fill(file, cx).await.map(Some)
             };
             let done = done.await;
             let _ = this.update(cx, |this, cx| {
                 this.exporting.is_busy = false;
+                this.exporting.note = None;
                 if let Ok(Some(note)) = &done {
                     this.tell(note.clone(), cx);
                 }
