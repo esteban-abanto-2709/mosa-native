@@ -756,6 +756,7 @@ impl Canvas {
             cards,
             columns,
             lines,
+            ..
         } = contents.into();
         let is_loose = |card: &&Card| columns.iter().all(|it| !it.cards.contains(&card.name));
         let loose = cards.iter().filter(is_loose);
@@ -1650,6 +1651,7 @@ impl Canvas {
             cards,
             columns,
             lines,
+            ..
         } = contents.into();
         let held = self.held(cx);
         let lines = if self.holds_lines() {

@@ -14,6 +14,7 @@ mod shortcut;
 mod style;
 mod synced;
 mod tags;
+mod title;
 mod transfer;
 mod trash;
 
@@ -60,6 +61,8 @@ pub use tags::{
     remove_tag, rename_tag, restore_tag, tag_key,
 };
 use tags::{read_tags, write_tags};
+use title::read_title;
+pub use title::read_titles;
 pub use transfer::{Carried, CarriedCard, Copied, Parcel, carry_back, carry_cards, copy_cards};
 use trash::board_dir;
 pub use trash::{
@@ -98,6 +101,7 @@ pub enum Content {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Board {
+    pub title: Option<String>,
     pub boards: usize,
     pub cards: usize,
     pub icon: Option<String>,
@@ -329,6 +333,7 @@ impl From<io::Error> for Error {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Contents {
+    pub titles: Vec<String>,
     pub cards: Vec<Card>,
     pub columns: Vec<Column>,
     pub lines: Vec<Line>,
@@ -377,6 +382,7 @@ pub fn open(root: &Path, path: &[String]) -> Result<Contents, Error> {
         .map(|card| (normalized(&card.name), card.name.clone()))
         .collect();
     Ok(Contents {
+        titles: read_titles(root, path),
         columns: layout.columns(&names),
         lines: layout.lines(&names),
         cards,
@@ -516,6 +522,7 @@ fn read_content(root: &Path, path: &Path, name: &str, entry: Option<&Value>) -> 
     if path.is_dir() {
         let (boards, cards) = count_inside(path);
         return Content::Board(Board {
+            title: read_title(path),
             boards,
             cards,
             icon: text("icon").map(String::from),

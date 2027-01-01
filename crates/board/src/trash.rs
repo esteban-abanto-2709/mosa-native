@@ -10,6 +10,7 @@ use crate::create::free_name;
 use crate::edit::number;
 use crate::references::{entries_at, follow, follow_since, inside};
 use crate::synced::{hand_over, reclaim, take_look};
+use crate::title::read_titles;
 use crate::{
     Card, Error, Layout, end_name, entry_name, normalized, rename_ends, replace, set, write_file,
 };
@@ -23,6 +24,7 @@ pub(crate) const ENDS: [&str; 2] = ["from", "to"];
 pub struct Trashed {
     pub id: String,
     pub path: Vec<String>,
+    pub titles: Vec<String>,
     pub deleted_at: Option<Timestamp>,
     pub card: Card,
 }
@@ -302,6 +304,7 @@ pub fn read_trash(root: &Path) -> Result<Vec<Trashed>, Error> {
             deleted_at: deleted_at.and_then(|time| time.parse().ok()),
             card: Card::read(root, &file, entry.name, value.get("layout")),
             id: entry.id,
+            titles: read_titles(root, &entry.path),
             path: entry.path,
         });
     }

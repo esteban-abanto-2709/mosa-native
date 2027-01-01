@@ -9,6 +9,7 @@ pub(crate) use crate::references::pointer;
 use crate::references::{Copy, find_copies, follow, inside, read_copy, write_copy};
 use crate::search::{About, Texts};
 use crate::shortcut::real_path;
+use crate::title::read_titles;
 use crate::transfer::split_number;
 use crate::trash::{board_dir, find_in_trash, is_plain, rename_entry};
 use crate::{
@@ -117,6 +118,7 @@ pub fn list_copies(root: &Path) -> Vec<Copies> {
         }
         let about = texts.board(&path).cloned().unwrap_or_else(|| About {
             path: path.clone(),
+            titles: read_titles(root, &path),
             ..About::default()
         });
         let cards = vec![(about, name.clone()), card];

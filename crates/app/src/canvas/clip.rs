@@ -587,6 +587,7 @@ impl Canvas {
                 cards,
                 mut columns,
                 lines,
+                ..
             }) => {
                 let names: Vec<_> = back.cards.iter().map(|card| card.name.clone()).collect();
                 self.show_again(cards, &names);

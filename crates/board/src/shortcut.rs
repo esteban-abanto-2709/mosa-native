@@ -32,7 +32,8 @@ impl Shortcut {
         let path = original
             .as_ref()
             .map_or(&written, |original| &original.path);
-        let name = path.last().cloned().unwrap_or_else(|| {
+        let title = { original.as_ref() }.and_then(|original| original.board.title.clone());
+        let name = title.or_else(|| path.last().cloned()).unwrap_or_else(|| {
             let stem = file.file_stem().unwrap_or_default();
             stem.to_string_lossy().into_owned()
         });

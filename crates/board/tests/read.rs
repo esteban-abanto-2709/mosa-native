@@ -29,6 +29,7 @@ fn reads_the_example_board() {
     );
     assert!(matches!(&cards[0].content, Content::Note(text) if text.contains("garden")));
     let menu = Board {
+        title: None,
         boards: 0,
         cards: 1,
         icon: Some("cooking-pot".into()),

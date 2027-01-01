@@ -181,6 +181,7 @@ impl Canvas {
                 cards,
                 mut columns,
                 lines,
+                ..
             }) => {
                 self.show_again(cards, names);
                 columns.retain(|column| column.id == id || self.column(&column.id).is_some());
