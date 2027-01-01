@@ -7,8 +7,8 @@ use gpui_kit::*;
 
 use super::tray::DROP_OFFSET;
 use super::{
-    BOARD_TILE, Canvas, Placed, SAME_HEIGHT, TrashedCard, card_box, draw_compact, draw_link,
-    draw_picture,
+    BOARD_TILE, Canvas, Placed, SAME_HEIGHT, TrashedCard, board_names, card_box, draw_compact,
+    draw_link, draw_picture,
 };
 use crate::boards::{DRAG_START, describe_left, is_missing};
 use crate::canvas::caption::draw_caption;
@@ -82,6 +82,11 @@ impl Canvas {
         let place = |length: f64| (length - DROP_OFFSET).round() as i64;
         let landing = Landing {
             id: guest.id.clone(),
+            title: if guest.card.is_board() {
+                guest.card.text
+            } else {
+                guest.card.name.clone()
+            },
             name: guest.card.name,
             spot: (place(spot.x), place(spot.y)),
         };
@@ -91,7 +96,12 @@ impl Canvas {
 
     pub(super) fn land(
         &mut self,
-        Landing { id, name, spot }: Landing,
+        Landing {
+            id,
+            name,
+            title,
+            spot,
+        }: Landing,
         way: Option<Way>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -117,7 +127,7 @@ impl Canvas {
                             error.to_string()
                         };
                         cx.emit(Untrashed(Some(format!(
-                            "Couldn't restore {name}: {reason}"
+                            "Couldn't restore {title}: {reason}"
                         ))));
                         None
                     }
@@ -144,7 +154,9 @@ impl Canvas {
                 let path = self.path();
                 self.history.renamed(way, &path, name, &dropped.name);
             }
-            self.warn(format!("{name} came back as {}", dropped.name), cx);
+            if !board_names(&contents).contains(&dropped.name) {
+                self.warn(format!("{name} came back as {}", dropped.name), cx);
+            }
         }
         let lines = contents.iter().flat_map(|contents| &contents.lines);
         let lines = lines.filter(|line| line.touches(&dropped.name));
@@ -170,6 +182,7 @@ impl Canvas {
         if self.has_conflict(std::slice::from_ref(&dropped.name), cx) {
             return self.history.keep(way, Step::Return(dropped));
         }
+        let title = board::board_title(&self.folder.join(&dropped.name));
         let lifted = self.lift(vec![dropped.name.clone()], &[]);
         let (root, path) = (self.root.clone(), self.path());
         let (file, this) = (self.folder.join(&dropped.name), cx.weak_entity());
@@ -191,6 +204,7 @@ impl Canvas {
                         Some(Step::Land(Landing {
                             id,
                             name: dropped.name,
+                            title,
                             spot: dropped.spot,
                         }))
                     }

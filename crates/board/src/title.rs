@@ -14,6 +14,11 @@ pub(crate) fn read_title(folder: &Path) -> Option<String> {
     Layout::read(folder).ok()?.title()
 }
 
+pub fn board_title(folder: &Path) -> String {
+    let name = || folder.file_name().unwrap_or(folder.as_os_str());
+    read_title(folder).unwrap_or_else(|| name().to_string_lossy().into_owned())
+}
+
 pub fn read_titles(root: &Path, path: &[String]) -> Vec<String> {
     if !path.iter().all(|name| is_plain(name)) {
         return path.to_vec();

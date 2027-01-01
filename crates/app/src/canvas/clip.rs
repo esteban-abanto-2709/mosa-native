@@ -510,7 +510,9 @@ impl Canvas {
                                     let path = this.path();
                                     this.history.renamed(way, &path, wanted, &card.name);
                                 }
-                                this.warn(format!("{wanted} came back as {}", card.name), cx);
+                                if !card.is_board {
+                                    this.warn(format!("{wanted} came back as {}", card.name), cx);
+                                }
                             }
                         }
                         if !leaves {

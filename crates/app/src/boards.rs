@@ -1567,6 +1567,25 @@ impl Boards {
         self.level().trail().into_iter().map(look).collect()
     }
 
+    fn title(&self, path: &[String], cx: &App) -> String {
+        let Some((name, above)) = path.split_last() else {
+            return HOME.into();
+        };
+        let mut folder = self.root.clone();
+        folder.extend(above);
+        let page = match &self.page {
+            Page::Board(canvas) => canvas.read(cx).title_above(path),
+            Page::Problem(_) => None,
+        };
+        let visited = || self.visited.values().map(|canvas| canvas.read(cx));
+        let parent = || self.visited.get(&folder)?.read(cx).title_inside(path);
+        page.or_else(parent)
+            .or_else(|| visited().find_map(|canvas| canvas.title_above(path)))
+            .or_else(|| visited().find_map(|canvas| canvas.title_inside(path)))
+            .unwrap_or(name)
+            .into()
+    }
+
     fn render_path(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let crumbs = self.crumbs(window.scale_factor().into(), cx);
         let wants = crumbs.iter().flatten();
@@ -1579,7 +1598,7 @@ impl Boards {
         let items = levels.zip(looks).enumerate().map(|(level, (board, look))| {
             let is_last = level == last;
             let colors = palette(cx);
-            let name = board.path.last().map_or(HOME, String::as_str).to_string();
+            let name = self.title(&board.path, cx);
             let separator = (level > 0).then(|| {
                 Icon::new(IconName::ChevronRight)
                     .flex_none()
@@ -1680,7 +1699,7 @@ impl Boards {
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let back = self.level().above().map(|above| {
-            let name = above.path.last().map_or(HOME, String::as_str);
+            let name = self.title(&above.path, cx);
             Button::new("go-back")
                 .label(format!("Back to {name}"))
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -1896,6 +1915,7 @@ mod tests {
     mod screen_reader;
     mod shortcuts;
     mod synced;
+    mod titles;
 
     use std::fs;
     use std::prelude::v1::test;

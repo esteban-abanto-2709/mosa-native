@@ -37,7 +37,7 @@ impl File {
 
 impl fmt::Display for File {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}/{}", board_name(&self.folder), self.name)
+        write!(f, "{}/{}", board::board_title(&self.folder), self.name)
     }
 }
 
@@ -483,7 +483,7 @@ impl Saver {
         };
         for (folder, moves, result) in outcome.moves {
             if let Err(error) = result {
-                self.problem = Some(format!("{}: {error}", board_name(&folder)).into());
+                self.problem = Some(format!("{}: {error}", board::board_title(&folder)).into());
                 again.moves.insert(folder, moves);
             }
         }

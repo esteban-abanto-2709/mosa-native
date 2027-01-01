@@ -137,6 +137,7 @@ struct Placed {
     link: Option<Link>,
     file: Option<board::File>,
     source: Option<File>,
+    is_renaming: bool,
     is_lost: bool,
     has_copies: bool,
     spot: Spot,
@@ -210,8 +211,9 @@ impl Placed {
             }
             Content::Synced(None) => ("Note not found".into(), false),
             Content::Board(board) => {
+                let title = board.title.clone();
                 look = Some(BoardLook::new(board, card.color, Leads::Inside));
-                (card.name.clone(), false)
+                (title.unwrap_or_else(|| card.name.clone()), false)
             }
             Content::Shortcut(Shortcut { name, original }) => {
                 look = Some(BoardLook::of_shortcut(original));
@@ -241,6 +243,7 @@ impl Placed {
             link,
             file,
             source,
+            is_renaming: false,
             is_lost,
             has_copies: false,
             spot: Spot { x, y },
@@ -566,6 +569,12 @@ impl Crumb {
     }
 }
 
+fn board_names(contents: &Result<Contents, Error>) -> HashSet<String> {
+    let cards = contents.iter().flat_map(|contents| &contents.cards);
+    let boards = cards.filter(|card| matches!(card.content, Content::Board(_)));
+    boards.map(|card| card.name.clone()).collect()
+}
+
 type Covering = Vec<(Covered, Result<Option<Cover>, Error>)>;
 
 struct Trashing {
@@ -694,6 +703,7 @@ pub struct Canvas {
     root: PathBuf,
     focus: FocusHandle,
     folder: PathBuf,
+    titles: Vec<String>,
     cards: Vec<Placed>,
     columns: Vec<Column>,
     column_heights: HashMap<String, f64>,
@@ -756,7 +766,7 @@ impl Canvas {
             cards,
             columns,
             lines,
-            ..
+            titles,
         } = contents.into();
         let is_loose = |card: &&Card| columns.iter().all(|it| !it.cards.contains(&card.name));
         let loose = cards.iter().filter(is_loose);
@@ -773,6 +783,7 @@ impl Canvas {
             root,
             focus: cx.focus_handle(),
             folder,
+            titles,
             cards,
             columns,
             column_heights: HashMap::new(),
@@ -1028,6 +1039,17 @@ impl Canvas {
         self.cards.iter().any(is_other)
     }
 
+    pub fn title_above(&self, path: &[String]) -> Option<&str> {
+        let end = path.len().checked_sub(1)?;
+        let title = self.titles.get(end)?;
+        self.path().starts_with(path).then_some(title)
+    }
+
+    pub fn title_inside(&self, path: &[String]) -> Option<&str> {
+        let leads_there = |card: &&Placed| self.destination(card).is_some_and(|to| to == path);
+        self.cards.iter().find(leads_there).map(Placed::title)
+    }
+
     pub fn crumb(&self, path: &[String], size: f64, scale: f64) -> Option<Crumb> {
         let leads_there = |card: &&Placed| self.destination(card).is_some_and(|to| to == path);
         let card = self.cards.iter().find(leads_there)?;
@@ -1060,7 +1082,8 @@ impl Canvas {
 
     pub fn link_board(&mut self, to: &[String], window: &mut Window, cx: &mut Context<Self>) {
         let url = board::board_link(&self.text_path(), to);
-        let name = to.last().map_or(HOME, String::as_str);
+        let titles = board::read_titles(&self.root, to);
+        let name = titles.last().map_or(HOME, String::as_str);
         if let Some(editing) = &self.editing {
             let editor = editing.editor.clone();
             editor.update(cx, |editor, cx| editor.link_board(name, &url, window, cx));
@@ -1651,8 +1674,12 @@ impl Canvas {
             cards,
             columns,
             lines,
-            ..
+            titles,
         } = contents.into();
+        if self.titles != titles {
+            self.titles = titles;
+            cx.notify();
+        }
         let held = self.held(cx);
         let lines = if self.holds_lines() {
             self.lines.clone()
@@ -1925,7 +1952,7 @@ impl Canvas {
             self.open_note(index, Some(event.position), window, cx);
         } else if event.click_count == 2 && self.cards[index].look.is_some() {
             let card = &self.cards[index];
-            if is_board && card.text != card.name {
+            if card.is_renaming {
                 return;
             }
             match self.destination(card) {
@@ -2393,9 +2420,8 @@ impl Canvas {
         let inside = self.chosen_columns().flat_map(|column| &column.cards);
         let inside: HashSet<_> = inside.collect();
         let is_chosen = |card: &&Placed| {
-            let is_renaming = card.is_board() && card.text != card.name;
             let is_chosen = self.selected.contains(&card.name) || inside.contains(&card.name);
-            is_chosen && !is_renaming
+            is_chosen && !card.is_renaming
         };
         let chosen = self.cards.iter().filter(is_chosen);
         let cards: Vec<_> = chosen.map(|card| card.name.clone()).collect();
@@ -2488,7 +2514,13 @@ impl Canvas {
                             let file = folder.join(&name);
                             this.clip.update(cx, |clip, cx| clip.forget(&file, cx));
                             cx.emit(TrashedCard(file));
-                            gone.push(Gone { name, removed });
+                            let board = card.as_ref().filter(|card| card.is_board());
+                            let title = board.map_or(&name, |board| &board.text).clone();
+                            gone.push(Gone {
+                                name,
+                                title,
+                                removed,
+                            });
                         }
                         Err(error) => {
                             this.cards.extend(card);
@@ -2569,13 +2601,16 @@ impl Canvas {
                     this.stop_editing(window, cx);
                 }
                 let mut names = Vec::new();
-                for (Gone { name, .. }, restored) in restored.cards.into_iter().rev() {
+                let boards = board_names(&restored.contents);
+                for (Gone { name, title, .. }, restored) in restored.cards.into_iter().rev() {
                     match restored {
                         Ok(restored) => {
                             let new_name = restored.name;
                             if new_name != name {
                                 this.history.renamed(way, &this.path(), &name, &new_name);
-                                this.warn(format!("{name} came back as {new_name}"), cx);
+                                if !boards.contains(&new_name) {
+                                    this.warn(format!("{name} came back as {new_name}"), cx);
+                                }
                             }
                             if let Some(problem) = describe_left(&restored.left) {
                                 this.warn(problem, cx);
@@ -2588,7 +2623,7 @@ impl Canvas {
                             } else {
                                 error.to_string()
                             };
-                            this.warn(format!("Couldn't restore {name}: {reason}"), cx);
+                            this.warn(format!("Couldn't restore {title}: {reason}"), cx);
                         }
                     }
                 }
@@ -2681,6 +2716,7 @@ impl Canvas {
     ) {
         if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
             card.text = typed.clone();
+            card.is_renaming = true;
         }
         let is_first = matches!(dress, Dress::First);
         let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
@@ -2775,6 +2811,7 @@ impl Canvas {
         };
         if let Some(card) = self.cards.iter_mut().find(|card| card.name == from) {
             card.text = name.clone();
+            card.is_renaming = false;
         }
         if name != from {
             self.swap_name(from, &name);

@@ -325,7 +325,7 @@ impl SearchPanel {
     ) -> impl IntoElement + use<> {
         let (colors, hover) = (palette(cx), cx.theme().accent);
         let path = about.path.clone();
-        let label = format!("Open {}", path.join(" / "));
+        let label = format!("Open {}", about.titles.join(" / "));
         draw_board(&self.root, about, true, self.images.read(cx), cx)
             .test_support()
             .children(self.follow(is_chosen))
@@ -567,12 +567,12 @@ pub fn draw_board(
 ) -> Stateful<Div> {
     let colors = palette(cx);
     let count = count_label(about.boards, about.cards, 0);
-    let name = about.path.last().map_or(HOME, String::as_str);
+    let name = about.titles.last().map_or(HOME, String::as_str);
     let square = (!about.path.is_empty()).then(|| {
         let look = crumb_of(root, about, 1.0);
         look.draw(images, CRUMB)
     });
-    let above = about.path.split_last().map(|(_, above)| {
+    let above = about.titles.split_last().map(|(_, above)| {
         let names = [HOME]
             .into_iter()
             .chain(above.iter().map(String::as_str))

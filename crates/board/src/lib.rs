@@ -62,7 +62,7 @@ pub use tags::{
 };
 use tags::{read_tags, write_tags};
 use title::read_title;
-pub use title::read_titles;
+pub use title::{board_title, read_titles};
 pub use transfer::{Carried, CarriedCard, Copied, Parcel, carry_back, carry_cards, copy_cards};
 use trash::board_dir;
 pub use trash::{

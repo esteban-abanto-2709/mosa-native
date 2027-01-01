@@ -129,12 +129,14 @@ pub struct Doomed {
 
 pub struct Gone {
     pub name: String,
+    pub title: String,
     pub removed: Removed,
 }
 
 pub struct Landing {
     pub id: String,
     pub name: String,
+    pub title: String,
     pub spot: (i64, i64),
 }
 
