@@ -29,7 +29,15 @@ The user thinks out loud. Turn it into cards on a board, not into a long answer 
 
 ## Files
 
-- **Board:** a folder. Its name is the name of the board. This folder is the first board, "Home".
+- **Board:** a folder. Its title is in its own `board.json`, as `"title"`: any text, also with symbols, and
+  two boards can have the same one. Without it, the board shows the name of its folder. This folder is
+  the first board, "Home", and has no title.
+- **Name of the folder of a board:** make it from the title, in lower case, with hyphens and without accents
+  or symbols. `¿Quién mató a Ana?` is `quien-mato-a-ana`. If it is taken, add a number:
+  `quien-mato-a-ana-2`. Do not rename folders that already have another kind of name.
+- **New board:** create the folder and its `board.json` with the title:
+  `{ "title": "¿Quién mató a Ana?", "cards": [] }`. Never write an `id`: the app adds it. See "`id` of a
+  board" below.
 - **Note:** a `.md` file. The name of the file is not shown on the card, so the text must make
   sense without it.
 - **Document:** a `.md` file with a long text, marked with `"style": "document"` in `board.json`.
@@ -58,23 +66,26 @@ separates paragraphs. Other Markdown and HTML show as plain text with their symb
 - A table, a quote or a code block goes on its own, not inside a list.
 
 **Links to a board or note** are Markdown links with a path relative to the folder of the note, with
-spaces and symbols encoded: `[The crew](../Characters/The%20crew)`.
+spaces and symbols encoded: `[The crew](../characters/the-crew)`. Write only the path, and not the `id`.
 
 **Shortcuts to a board** show a board that already exists on another board too, such as a character in
 the scene where they appear. Use one instead of copying the folder or making a board like it. It looks
 like the board, with an arrow, and a double click opens the original.
 
-- It is a file on the board where it is seen, such as `Scenes/Villains.shortcut`, with one line: the
-  path of the original from the project folder, with the exact names.
+- It is a file on the board where it is seen, such as `scenes/villains.shortcut`, with one line: the
+  path of the original from the project folder, with the exact names of the folders.
 
   ```
-  Board=Characters/Villains
+  Board=characters/villains
   ```
 
-- It goes in `board.json` like any card, by its full name: `"name": "Villains.shortcut"`.
+- The app adds a second line with the `id` of that board, `Id=...`. Do not write it. If you change the path
+  of a shortcut, remove that line.
+
+- It goes in `board.json` like any card, by its full name: `"name": "villains.shortcut"`.
 - The path leads to a real board, never to another `.shortcut` or to Home. If that folder does not
   exist, the card says "Board not found".
-- Its name, icon, color, cover and cards are those of the original: change them there. Deleting the
+- Its title, icon, color, cover and cards are those of the original: change them there. Deleting the
   shortcut does not delete the board.
 
 **Synced copies of a note** show the same note in more than one place, such as a rule that several
@@ -104,20 +115,23 @@ Each folder has its own, with the position of **its** cards:
 
 ```json
 {
+  "title": "Act 1: the lighthouse",
   "cards": [
     { "name": "The old lighthouse.md", "x": 0, "y": 0, "w": 300 },
-    { "name": "Characters", "x": 340, "y": 0, "icon": "users", "color": "#99D98C" }
+    { "name": "characters", "x": 340, "y": 0, "icon": "users", "color": "#99D98C" }
   ],
   "columns": [
     { "id": "clues", "title": "Clues", "x": 640, "y": 0, "cards": ["A wet key.md", "The letter.md"] }
   ],
   "lines": [
-    { "id": "keeper", "from": "The old lighthouse.md", "to": "Characters", "arrow": "end", "label": "lives in" }
+    { "id": "keeper", "from": "The old lighthouse.md", "to": "characters", "arrow": "end", "label": "lives in" }
   ]
 }
 ```
 
-- `name`: the exact name of the file, with its extension, or of the folder.
+- `title`, next to `cards`: the title of this board. The other `title`, inside a card, is the caption of an
+  image.
+- `name`: the exact name of the file, with its extension, or of the folder. Never the title of a board.
 - `x`, `y`: the top left corner, in whole numbers. `x` grows to the right and `y` grows down. They
   can be negative. A card without them is not on the board: see "Unsorted" below. Write them always,
   unless the user asks you to leave a card there.
@@ -194,6 +208,10 @@ a cause, a step or who knows whom, not to decorate.
 A line to a card in Unsorted, or to a card or a column that does not exist, is not drawn. Leave room for a label: 80 or more
 between the two cards.
 
+**`id` of a board:** the app writes one in the `board.json` of a board, and also in its card. With it, the app
+knows that it is the same board after its folder is renamed or moved. Never write, change, copy or remove
+an `id` of a board.
+
 **Keep everything else you find**, even if this app does not show it.
 
 ## Tags
@@ -268,7 +286,7 @@ works whether the app is open or not, and changes nothing:
 In PowerShell, write `&` before the command. Then open the image to look at it.
 
 - Use full paths, and save the image outside this folder: the command refuses to save it inside.
-- For a board inside, add `--board "Characters/Villains"`.
+- For a board inside, add `--board "characters/villains"`, with the names of the folders.
 - A big board is made smaller to fit. To read a part, add `--area "x,y,width,height"`, with the
   same numbers as `board.json`.
 - Cards in Unsorted are not in the picture. The command says how many there are: if one is yours, you
@@ -288,14 +306,18 @@ In PowerShell, write `&` before the command. Then open the image to look at it.
    damaged, the board can't be opened: fix it right away.
 
 **Renaming or moving:** rename or move the file or the whole folder at once, never by copying it
-and deleting the old one. When you rename, change the name everywhere in `board.json`: `cards`,
-`lines` and `columns`, where it can be in `cards` and in `above`. When you move a card to another board, take its
-entry in `cards` to that board's `board.json` with a new position.
+and deleting the old one.
 
-The app corrects what points to a board when the user renames it there, but not when you do it. After
-you rename or move something, look in every board and in `.trash` for links, `Board=` and `Note=`
-lines that lead to it or to anything inside it, and correct them. If you move a note, correct also
-the links inside it. In `.trash/index.json`, correct `path` if it goes through the board.
+- **Title of a board:** change `title` in its `board.json`, and then rename its folder to match.
+- **Folder of a board whose `board.json` has an `id`:** only rename or move the folder. The app finds it by its
+  `id` and corrects the rest: its card, columns, lines, shortcuts, links, synced copies and the trash. If it is
+  closed, it does it the next time it opens. If you moved it to another board, add its card there with `name`, `x`
+  and `y`: the app brings its color, icon, tags and comment.
+- **Anything else**, such as a note, an image or a board without an `id`: correct it yourself. Change the name
+  everywhere in `board.json`: `cards`, `lines` and `columns`, where it can be in `cards` and in `above`. When
+  you move a card to another board, take its entry in `cards` to that board's `board.json` with a new
+  position. Then look in every board and in `.trash` for links, `Board=` and `Note=` lines that lead to it, and
+  correct them. If you move a note, correct also the links inside it.
 
 **Deleting**, only if the user asks: never delete for good. To delete a column, take it out of
 `columns` and delete its cards too, or give them a position if they stay. For a file or folder, move it to
@@ -308,7 +330,7 @@ restore it from the app:
   "id": "1767000000000-a1b2c3d4",
   "name": "The old lighthouse.md",
   "type": "note",
-  "path": ["Characters"],
+  "path": ["characters"],
   "layout": { "name": "The old lighthouse.md", "x": 0, "y": 0, "w": 300 },
   "deletedAt": "2026-01-01T12:00:00.000Z"
 }

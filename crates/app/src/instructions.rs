@@ -67,7 +67,7 @@ mod tests {
         let home = dir.path();
         fs::write(home.join("board.json"), layout).unwrap();
         fs::write(home.join("The old lighthouse.md"), "Text").unwrap();
-        fs::create_dir(home.join("Characters")).unwrap();
+        fs::create_dir(home.join("characters")).unwrap();
         let cards = board::read(home).unwrap();
         assert_eq!(cards.len(), 2);
         assert!(cards.iter().all(|card| card.position.is_some()));
@@ -79,7 +79,7 @@ mod tests {
         fs::write(home.join(".trash/index.json"), format!("[{deleted}]")).unwrap();
         assert!(board::read_trash(home).unwrap()[0].deleted_at.is_some());
         board::restore(home, id).unwrap();
-        let card = &board::read(&home.join("Characters")).unwrap()[0];
+        let card = &board::read(&home.join("characters")).unwrap()[0];
         assert_eq!((card.position, card.width), (Some((0.0, 0.0)), Some(300.0)));
     }
 }
