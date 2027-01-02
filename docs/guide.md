@@ -549,9 +549,32 @@ When a folder is opened, the app writes `.claude/rules/mosa-native.md` in it. Cl
 file by itself in any session started there, so it already knows how boards and cards are stored,
 how to arrange them without overlaps, and how to look at a picture of the result.
 
+It also adds a server named `mosa` to the `.mcp.json` of the folder. With it, Claude Code gets tools for the
+boards, and asks for a change instead of writing `board.json` by hand:
+
+| Tool            | What it does                                                                    |
+| --------------- | ------------------------------------------------------------------------------- |
+| `read_board`    | Reads the cards, columns and lines of a board, or the whole text of one card     |
+| `add_cards`     | Adds notes, headings, documents, boards and links                               |
+| `move_cards`    | Moves cards, changes their width, and takes them out of Unsorted                |
+| `edit_card`     | Changes a part of a text, a color, or the title and icon of a board             |
+| `look_at_board` | Shows the AI a picture of a board, or of a part of it                           |
+
+- **To use them,** open the folder in Mosa Native once, start Claude Code in that folder and accept the `mosa`
+  server when it asks.
+- **You can work at the same time.** The app and the tools take turns to save, so neither undoes what the other
+  did. This is not so when an AI writes `board.json` by itself.
+- The server works whether the app is open or not, uses no network, and only reaches the project of the
+  folder where the AI was started. It ends with the session.
+- It does not move the cards that you locked. Lines, columns, tags, comments and deleting have no tool
+  yet: for those, the AI still writes the files.
+- In `.mcp.json` the app writes only the `mosa` entry. If the file is damaged, it leaves it as it is.
+- Another AI that supports MCP can use the same server: its command is `mosa mcp`, started in the folder of
+  the project.
+
 That file belongs to the app, which rewrites it when it changes. Write your own rules in
-`.claude/CLAUDE.md`: the app never touches it, or anything else in `.claude`. The file has the path of
-the `mosa` command on your computer, so leave it out if you share the folder.
+`.claude/CLAUDE.md`: the app never touches it, or anything else in `.claude`. That file and `.mcp.json` have
+the path of the `mosa` command on your computer, so leave them out if you share the folder.
 
 ## Size, speed and memory
 

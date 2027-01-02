@@ -1,6 +1,7 @@
 use std::path::{Component, Path, PathBuf, absolute};
 use std::{fs, io};
 
+use crate::lock::lock;
 use crate::references::lead_from;
 use crate::tags::take_tags;
 use crate::trash::{OLD_TRASH, board_dir, take_trash};
@@ -39,6 +40,7 @@ pub fn find_project(folder: &Path) -> Option<(PathBuf, Vec<String>)> {
 
 pub fn prepare_project(root: &Path) -> Result<(), Error> {
     make_folder(root)?;
+    let _lock = lock(root);
     take_old(root, &[]).and(join_boards(root, &[]))
 }
 

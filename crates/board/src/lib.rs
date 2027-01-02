@@ -10,6 +10,7 @@ mod image;
 mod layers;
 mod line;
 mod link;
+mod lock;
 mod project;
 mod references;
 pub mod search;
@@ -46,7 +47,7 @@ pub use cover::{Cover, CoverFile, change_cover, is_cover, load_cover, read_cover
 pub use create::{
     Renamed, TABLE, TODO, clean_name, copy_file, create_board, create_document, create_heading,
     create_link, create_note, create_shortcut, create_swatch, create_synced, create_table,
-    create_todo, keep_my_version, rename_card, save_image,
+    create_text, create_titled_board, create_todo, keep_my_version, rename_card, save_image,
 };
 pub use edit::{Crop, Edit};
 pub use file::{File, is_audio};
@@ -55,6 +56,7 @@ pub use image::{Image, Stamp, is_image, read as read_image};
 pub use layers::{Layers, Restack, restack};
 pub use line::{Arrow, Bend, End, Line, LineChange, Weight};
 pub use link::{Link, fill_link, is_link, preview_name, web_address};
+pub use lock::{Lock, lock};
 pub use project::{PREVIEWS, find_project, prepare_project};
 pub use references::{board_link, linked_board};
 use shortcut::is_shortcut;

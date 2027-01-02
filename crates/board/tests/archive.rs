@@ -296,7 +296,7 @@ fn a_project_opens_as_it_was() {
     }
     let kept = |root: &Path| {
         let mut files = files(root);
-        files.retain(|name, _| !name.ends_with(".json"));
+        files.retain(|name, _| !name.ends_with(".json") && name != ".mosa/lock");
         files
     };
     assert_eq!(kept(&to), kept(&root));

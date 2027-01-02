@@ -134,7 +134,7 @@ impl Boards {
                 let _ = this.update(cx, |this, cx| this.open_search(window, cx));
             }
         });
-        let saver = cx.new(|_| Saver::default());
+        let saver = cx.new(|_| Saver::new(root.clone()));
         let images = cx.new(|_| Images::default());
         let crumbs = cx.new(|_| Images::default());
         cx.observe(&crumbs, |_, _, cx| cx.notify()).detach();
