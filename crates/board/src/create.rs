@@ -14,7 +14,7 @@ use crate::{
     replace, shortcut, synced, temporary_beside, write_color,
 };
 
-const FORBIDDEN: &str = r#"\/:*?"<>|"#;
+pub(crate) const FORBIDDEN: &str = r#"\/:*?"<>|"#;
 const LONGEST_NAME: usize = 120;
 pub(crate) const UNTITLED: &str = "Untitled";
 const NOTE_WIDTH: i64 = 300;

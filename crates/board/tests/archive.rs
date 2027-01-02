@@ -1,11 +1,16 @@
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
-use board::{Export, Outside, export_zip, find_outside};
+use board::{
+    Content, Error, Export, Outside, export_zip, find_outside, import_zip, is_exported, list_tags,
+    open, open_zip, prepare_project, settle, trash,
+};
 use serde_json::{Value, json};
 use tempfile::TempDir;
-use zip::ZipArchive;
+use zip::write::SimpleFileOptions;
+use zip::{ZipArchive, ZipWriter};
 
 fn project(files: &[(&str, &str)]) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -240,4 +245,222 @@ fn a_failed_export_leaves_the_file_that_was_there() {
     assert!(error.to_string().contains("Crew"));
     assert_eq!(fs::read(&file).unwrap(), b"older");
     assert_eq!(fs::read_dir(out.path()).unwrap().count(), 1);
+}
+
+fn zipped(dir: &Path, files: &[(&str, &[u8])]) -> PathBuf {
+    let path = dir.join("made.zip");
+    let mut zip = ZipWriter::new(fs::File::create(&path).unwrap());
+    for (name, bytes) in files {
+        zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+        zip.write_all(bytes).unwrap();
+    }
+    zip.finish().unwrap();
+    path
+}
+
+fn example(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples")
+        .join(name)
+}
+
+fn copy(from: &Path) -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, bytes) in files(from) {
+        let file = dir.path().join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, bytes).unwrap();
+    }
+    dir
+}
+
+#[test]
+fn a_project_opens_as_it_was() {
+    let root = example("Lantern Trail");
+    let out = pack(&root, &everything(""));
+    let (zip, to) = (out.path().join("out.zip"), out.path().join("New"));
+    fs::create_dir(&to).unwrap();
+    assert!(is_exported(&zip));
+    open_zip(&zip, &to).unwrap();
+    assert_eq!(fs::read_dir(out.path()).unwrap().count(), 2);
+    prepare_project(&to).unwrap();
+    for board in ["", "Characters", "World", "Art"] {
+        let [before, after] = [&root, &to].map(|root| open(root, &path(board)).unwrap());
+        assert_eq!(after.lines, before.lines);
+        assert_eq!(after.columns, before.columns);
+        assert_eq!(after.cards.len(), before.cards.len());
+        for (after, before) in after.cards.iter().zip(&before.cards) {
+            let look = |card: &board::Card| (card.name.clone(), board::Place::of(card));
+            assert_eq!(look(after), look(before));
+        }
+    }
+    let kept = |root: &Path| {
+        let mut files = files(root);
+        files.retain(|name, _| !name.ends_with(".json"));
+        files
+    };
+    assert_eq!(kept(&to), kept(&root));
+    assert_eq!(list_tags(&to), list_tags(copy(&root).path()));
+}
+
+#[test]
+fn a_board_is_imported_twice_without_touching_anything() {
+    let out = pack(&example("Lantern Trail"), &everything("Characters"));
+    let zip = out.path().join("out.zip");
+    let dir = copy(&example("Garden Party"));
+    write(
+        dir.path(),
+        ".mosa/tags.json",
+        r##"{ "tags": [{ "name": "to review", "color": "#123456" }] }"##,
+    );
+    let root = dir.path();
+    settle(root).unwrap();
+    let before = files(root);
+    let first = import_zip(root, &[], &zip, 10, 20).unwrap();
+    let second = import_zip(root, &path("Menu"), &zip, 30, 40).unwrap();
+    let third = import_zip(root, &[], &zip, 50, 60).unwrap();
+    assert_eq!(first.position, Some((10.0, 20.0)));
+    assert!(first.color.is_some());
+    let Content::Board(board) = &first.content else {
+        panic!("not a board");
+    };
+    assert_eq!(board.title.as_deref(), Some("Characters"));
+    assert_eq!(board.icon.as_deref(), Some("users"));
+    assert!(board.cover.is_some());
+    assert_eq!(
+        (&*first.name, &*second.name, &*third.name),
+        ("characters", "characters", "characters-2")
+    );
+
+    let after = files(root);
+    for (name, bytes) in &before {
+        if !name.ends_with(".json") {
+            assert_eq!(after.get(name), Some(bytes), "{name}");
+        }
+    }
+    let cards = |files: &BTreeMap<String, Vec<u8>>| {
+        let layout: Value = serde_json::from_slice(&files["board.json"]).unwrap();
+        layout["cards"].as_array().unwrap().clone()
+    };
+    assert!(cards(&after).starts_with(&cards(&before)));
+    let inside = open(root, &path("characters")).unwrap();
+    assert_eq!((inside.columns.len(), inside.lines.len()), (3, 2));
+    let review = list_tags(root).list;
+    let review = review.iter().find(|tag| tag.name == "to review").unwrap();
+    assert_eq!(review.color, 0x123456);
+
+    let id = |name: &str| {
+        let text = fs::read(root.join(name).join("board.json")).unwrap();
+        serde_json::from_slice::<Value>(&text).unwrap()["id"].clone()
+    };
+    assert_ne!(id("characters"), id("characters-2"));
+    assert_ne!(id("characters"), id("Menu/characters"));
+    assert!(settle(root).unwrap().moved.is_empty());
+    trash(root, &[], "characters", &[]).unwrap();
+    assert_eq!(
+        open(root, &path("characters-2")).unwrap().cards.len(),
+        inside.cards.len()
+    );
+}
+
+#[test]
+fn what_points_inside_an_imported_board_stays_inside() {
+    let dir = project(&[
+        ("Crew/Ana.md", "ana"),
+        ("Crew/Deep/Bea.md", "[Ana](../Ana.md)"),
+        ("Crew/Deep/Ana.synced", "Note=Crew/Ana.md\n"),
+        ("Crew/Way.shortcut", "Board=Crew/Deep\n"),
+        ("Crew/Lost.shortcut", "Board=Crew/Gone\n"),
+        ("Deep/Other.md", "other"),
+        ("Gone/Other.md", "other"),
+        (
+            "Crew/board.json",
+            r#"{ "cards": [{ "name": "Deep", "x": 0, "y": 0 }] }"#,
+        ),
+    ]);
+    settle(dir.path()).unwrap();
+    let out = pack(dir.path(), &everything("Crew"));
+    let card = import_zip(dir.path(), &path("Gone"), &out.path().join("out.zip"), 0, 0).unwrap();
+    settle(dir.path()).unwrap();
+    let text = |name: &str| {
+        fs::read_to_string(dir.path().join("Gone").join(&card.name).join(name)).unwrap()
+    };
+    assert_eq!(card.name, "crew");
+    assert!(text("Way.shortcut").starts_with("Board=Gone/crew/Deep\nId="));
+    assert_eq!(text("Lost.shortcut"), "Board=Gone/crew/Gone\n");
+    assert_eq!(text("Deep/Ana.synced"), "Note=Gone/crew/Ana.md\n");
+    assert_eq!(text("Deep/Bea.md"), "[Ana](../Ana.md)");
+}
+
+#[test]
+fn a_zip_that_is_not_safe_leaves_nothing() {
+    let dir = copy(&example("Garden Party"));
+    let (root, out) = (dir.path(), tempfile::tempdir().unwrap());
+    let before = files(root);
+    let tags: (&str, &[u8]) = (".mosa/tags.json", b"{ \"tags\": [] }");
+    let bomb = vec![0; 130 << 20];
+    let refused = |zip: &Path| {
+        let folder = out.path().join("New");
+        fs::create_dir(&folder).unwrap();
+        let errors = [
+            import_zip(root, &[], zip, 0, 0).map(|_| ()),
+            open_zip(zip, &folder),
+        ];
+        for error in errors {
+            assert!(matches!(error, Err(Error::BadZip(_))), "{error:?}");
+        }
+        assert_eq!(files(root), before);
+        assert_eq!(fs::read_dir(out.path()).unwrap().count(), 2);
+        fs::remove_dir(folder).unwrap();
+    };
+    for (name, bytes) in [
+        ("../out.md", &b"x"[..]),
+        ("a/../../out.md", b"x"),
+        ("/out.md", b"x"),
+        ("C:/out.md", b"x"),
+        ("..\\out.md", b"x"),
+        ("Note.md:hidden", b"x"),
+        ("a./b.md", b"x"),
+        ("NUL.md", b"x"),
+        ("Deep/board.json", b"{"),
+        ("zeros.bin", &bomb),
+    ] {
+        refused(&zipped(out.path(), &[tags, (name, bytes)]));
+    }
+    refused(&zipped(out.path(), &[("Note.md", b"x")]));
+    assert!(!is_exported(&out.path().join("made.zip")));
+    refused(&zipped(out.path(), &[(".mosa/tags.json", b"[]")]));
+
+    let good = zipped(out.path(), &[tags, ("Note.md", &[b'x'; 5000])]);
+    let mut bytes = fs::read(&good).unwrap();
+    fs::write(&good, &bytes[..bytes.len() / 2]).unwrap();
+    refused(&good);
+    let at = bytes.windows(7).position(|it| it == b"Note.md").unwrap() + 9;
+    bytes[at] ^= 0xff;
+    fs::write(&good, &bytes).unwrap();
+    refused(&good);
+}
+
+#[test]
+fn a_zip_brings_no_orders_for_an_ai() {
+    let dir = copy(&example("Garden Party"));
+    let out = tempfile::tempdir().unwrap();
+    let zip = zipped(
+        out.path(),
+        &[
+            (".mosa/tags.json", b"{ \"tags\": [] }"),
+            (".mosa/card.json", br#"{ "icon": "sword", "locked": true }"#),
+            (".mosa/trash/index.json", b"[]"),
+            (".claude/settings.json", b"{}"),
+            ("CLAUDE.md", b"orders"),
+            ("Deep/claude.md", b"orders"),
+            ("Deep/.mosa/tags.json", b"{}"),
+            ("Deep/Note.md", b"text"),
+        ],
+    );
+    let card = import_zip(dir.path(), &[], &zip, 0, 0).unwrap();
+    assert!(!card.is_locked);
+    assert_eq!(card.title(), "made");
+    let names: Vec<_> = files(&dir.path().join(&card.name)).into_keys().collect();
+    assert_eq!(names, ["Deep/Note.md", "board.json"]);
 }

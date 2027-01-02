@@ -20,6 +20,7 @@ mod tags;
 mod title;
 mod transfer;
 mod trash;
+mod unpack;
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -75,6 +76,7 @@ pub use trash::{
     Dropped, Removed, Restored, Returned, Trashed, delete_forever, empty_trash, read_trash,
     restore, restore_at, trash, undo_restore_at, undo_trash,
 };
+pub use unpack::{import_zip, is_exported, open_zip};
 
 const LAYOUT_FILE: &str = "board.json";
 const BYTE_ORDER_MARK: char = '\u{feff}';
@@ -284,6 +286,7 @@ pub enum Error {
     Gone(String),
     InsideItself,
     NotCover,
+    BadZip(&'static str),
 }
 
 impl fmt::Display for Error {
@@ -325,6 +328,7 @@ impl fmt::Display for Error {
                 f,
                 "it is not a PNG, JPG, GIF or WebP image that can be read"
             ),
+            Error::BadZip(reason) => write!(f, "{reason}"),
         }
     }
 }

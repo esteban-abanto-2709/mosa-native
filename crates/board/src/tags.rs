@@ -188,6 +188,13 @@ pub fn restore_tag(root: &Path, removed: &RemovedTag) -> Result<Vec<String>, Err
     Ok(change_tags(root, restore))
 }
 
+pub(crate) fn add_tags(root: &Path, tags: &[Tag]) -> Result<(), Error> {
+    let _guard = lock();
+    let mut file = TagFile::open(root)?;
+    file.add(tags.iter());
+    file.write(root)
+}
+
 pub(crate) fn take_tags(root: &Path, board: &Path) -> Result<(), Error> {
     let _guard = lock();
     let (old, new) = (board.join(OLD_TAGS_FILE), root.join(TAGS_FILE));

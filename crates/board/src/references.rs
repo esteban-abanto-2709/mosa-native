@@ -169,6 +169,24 @@ pub(crate) fn lead_from(root: &Path, board: &[String], trash: &Path) -> io::Resu
     Ok(())
 }
 
+pub(crate) fn move_pointers(dir: &Path, to: &[String]) -> io::Result<()> {
+    let mut holders = Vec::new();
+    find_holders(dir, Vec::new(), &mut holders, &mut Vec::new());
+    for Holder { file, .. } in holders {
+        correct(&file, |text| {
+            let Kind::Pointer(line) = kind(&file)? else {
+                return None;
+            };
+            let text = ID_LINE.replace_all(text, "");
+            let target = read_target(line, &text);
+            let is_safe = !target.is_empty() && target.iter().all(|name| is_plain(name));
+            let whole = is_safe.then(|| [to, &target].concat());
+            write_target(line, &text, &whole.unwrap_or_default())
+        })?;
+    }
+    Ok(())
+}
+
 pub(crate) fn follow_copy(root: &Path, trip: Trip) -> Vec<String> {
     let (mut holders, mut left) = (Vec::new(), Vec::new());
     let to = trip.1.clone();
