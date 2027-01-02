@@ -7,7 +7,7 @@ use serde_json::json;
 
 use crate::identity::new_id;
 use crate::references::{board_pointer, follow};
-use crate::title::free_folder;
+use crate::title::{clean_title, free_folder};
 use crate::trash::board_dir;
 use crate::{
     Card, Content, Error, IGNORED, LAYOUT_FILE, Layout, Style, Where, link, normalized, read_note,
@@ -74,7 +74,7 @@ pub fn create_swatch(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
     create_text(dir, "Color", text, None, Some(Style::Swatch), x, y)
 }
 
-fn create_text(
+pub fn create_text(
     dir: &Path,
     base: &str,
     text: String,
@@ -113,8 +113,13 @@ fn create_text(
 }
 
 pub fn create_board(dir: &Path, x: i64, y: i64) -> Result<Card, Error> {
+    create_titled_board(dir, UNTITLED, x, y)
+}
+
+pub fn create_titled_board(dir: &Path, title: &str, x: i64, y: i64) -> Result<Card, Error> {
     let mut layout = Layout::read(dir)?;
-    let (name, id) = make_board(dir, UNTITLED)?;
+    let title = clean_title(title).ok_or(Error::BadName)?;
+    let (name, id) = make_board(dir, &title)?;
     let entry = json!({ "name": name, "id": id, "x": x, "y": y });
     layout.add(entry.clone());
     layout.write(dir).inspect_err(|_| {

@@ -47,7 +47,7 @@ pub use cover::{Cover, CoverFile, change_cover, is_cover, load_cover, read_cover
 pub use create::{
     Renamed, TABLE, TODO, clean_name, copy_file, create_board, create_document, create_heading,
     create_link, create_note, create_shortcut, create_swatch, create_synced, create_table,
-    create_todo, keep_my_version, rename_card, save_image,
+    create_text, create_titled_board, create_todo, keep_my_version, rename_card, save_image,
 };
 pub use edit::{Crop, Edit};
 pub use file::{File, is_audio};

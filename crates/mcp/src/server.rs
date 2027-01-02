@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 
+use crate::cards::{self, AddCards, MoveCards};
 use crate::read::{self, ReadBoard};
 
 pub struct Server {
@@ -25,6 +26,29 @@ impl Server {
     )]
     fn read_board(&self, Parameters(asked): Parameters<ReadBoard>) -> Result<String, String> {
         read::read_board(&self.folder, &asked)
+    }
+
+    #[tool(
+        description = "Add cards to a board. Returns the name of each one, which the other tools ask \
+            for. To add an image or another file, copy it into the folder of the board and place it \
+            with move_cards. Leave 40 pixels or more between cards.",
+        annotations(read_only_hint = false, destructive_hint = false)
+    )]
+    fn add_cards(&self, Parameters(asked): Parameters<AddCards>) -> Result<String, String> {
+        cards::add_cards(&self.folder, &asked)
+    }
+
+    #[tool(
+        description = "Move cards of a board, or change their width. It also places a card that is in \
+            Unsorted. If one of them can't be moved, none is.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true
+        )
+    )]
+    fn move_cards(&self, Parameters(asked): Parameters<MoveCards>) -> Result<String, String> {
+        cards::move_cards(&self.folder, &asked)
     }
 }
 
