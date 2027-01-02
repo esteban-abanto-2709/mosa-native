@@ -7,10 +7,10 @@ use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use crate::colors::{ColorEvent, ColorPanel};
 use crate::history::TagChange;
 use crate::tags::{TagList, chip};
 use crate::theme::palette;
+use crate::toolbar::colors::{ColorEvent, ColorPanel};
 
 const WIDTH: Pixels = px(300.);
 const ROW: Pixels = px(36.);

@@ -11,9 +11,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use note::{Block, Char, Edit, Format, Kind, Link, List, Pos, Strip};
 
-use crate::format_bar::{TextEdit, TextTools};
-use crate::note::{Marks, Page, PageView, Print};
+use super::{Marks, Page, PageView, Print};
 use crate::saver::{File, Saver};
+use crate::toolbar::format_bar::{TextEdit, TextTools};
 
 const PAUSE: Duration = Duration::from_millis(500);
 const BLINK: Duration = Duration::from_millis(500);

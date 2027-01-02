@@ -19,18 +19,15 @@ use note::Format;
 use self::trail::{Hop, Level};
 use self::viewed::Viewed;
 use self::watcher::Change;
-use crate::board_picker::{BoardPicker, PickBoard};
 use crate::canvas::{
     Canvas, Clip, Commented, CopyList, Crumb, FindCard, FollowLink, Importing, Marked, OpenBoard,
     OpenImage, OpenSwatch, OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
     sheet,
 };
-use crate::colors::{ColorEvent, ColorPanel};
-use crate::format_bar::{self, TextEdit};
 use crate::history::Way;
-use crate::icon_picker::{IconEvent, IconPicker};
-use crate::image_editor::{CloseImageEditor, ImageEditor};
 use crate::images::Images;
+use crate::images::editor::{CloseImageEditor, ImageEditor};
+use crate::images::viewer::{CloseViewer, EditShown, Viewer};
 use crate::panels::PanelEvent;
 use crate::panels::comments::CommentPanel;
 use crate::panels::search::{SearchEvent, SearchPanel};
@@ -41,8 +38,11 @@ use crate::tags::TagList;
 use crate::tags::menu::{TagEvent, TagMenu};
 use crate::tags::panel::TagPanel;
 use crate::theme::palette;
+use crate::toolbar::board_picker::{BoardPicker, PickBoard};
+use crate::toolbar::colors::{ColorEvent, ColorPanel};
+use crate::toolbar::format_bar::{self, TextEdit};
+use crate::toolbar::icon_picker::{IconEvent, IconPicker};
 use crate::toolbar::{self, Bar, CardTools, Kind, Menu, Tool, ToolEvent};
-use crate::viewer::{CloseViewer, EditShown, Viewer};
 
 mod archive;
 mod export;
@@ -2139,7 +2139,7 @@ mod tests {
 
     fn open(cx: &mut TestAppContext) -> (TempDir, Entity<Boards>, &mut VisualTestContext) {
         cx.update(gpui_kit::init);
-        cx.update(crate::editor::init);
+        cx.update(crate::note::editor::init);
         let dir = tempfile::tempdir().unwrap();
         let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/Garden Party");
         copy(&example, dir.path());

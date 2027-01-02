@@ -1,18 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
-mod board_picker;
 mod boards;
 mod canvas;
-mod colors;
-mod editor;
-mod format_bar;
 mod geometry;
 mod grid;
 mod history;
-mod icon_picker;
 mod icons;
-mod image_editor;
 mod images;
 mod lines;
 mod note;
@@ -23,7 +17,6 @@ mod saver;
 mod tags;
 mod theme;
 mod toolbar;
-mod viewer;
 
 use std::env;
 use std::path::{PathBuf, absolute};
@@ -31,6 +24,7 @@ use std::path::{PathBuf, absolute};
 use gpui_kit::*;
 
 use crate::boards::picture;
+use crate::note::editor;
 use crate::project::single::{self, Copy};
 use crate::project::{recent, windows};
 

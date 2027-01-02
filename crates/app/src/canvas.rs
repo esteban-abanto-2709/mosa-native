@@ -58,18 +58,18 @@ use self::sheet::{Title, document_name, new_name};
 use self::tray::Tray;
 use crate::boards::HOME;
 use crate::boards::{describe_left, is_missing};
-use crate::editor::{Editor, Follow, copied_note};
-use crate::format_bar::TextEdit;
 use crate::geometry::{Area, FIT, FRAME, Spot, View, reading_order};
 use crate::grid::{Grid, snap_spot};
 use crate::history::{Changes, Covered, Doomed, Dyed, Gone, History, Moved, Seat, Step, Way};
-use crate::icon_picker::Choice;
 use crate::icons::{self, Glyph};
 use crate::images::{self, Images, Picture, Want};
+use crate::note::editor::{Editor, Follow, copied_note};
 use crate::note::{HEADING_SIZE, LINE_HEIGHT, Page, PageView, Print, TEXT_SIZE};
 use crate::saver::{File, Saver, moved_path};
 use crate::tags::TagList;
 use crate::theme::{self, HEADING_FONT, Paper, ink_on, palette};
+use crate::toolbar::format_bar::TextEdit;
+use crate::toolbar::icon_picker::Choice;
 use crate::toolbar::{CardAction, CardTools, Kind};
 use import::is_zip;
 
@@ -4831,7 +4831,7 @@ mod tests {
 
     fn open(cx: &mut TestAppContext) -> (Entity<Canvas>, &mut VisualTestContext) {
         cx.update(gpui_kit::init);
-        cx.update(crate::editor::init);
+        cx.update(crate::note::editor::init);
         let folder = PathBuf::from("no such folder");
         let cards = vec![card("Below.md", 0.0, 0.0), card("Above.md", 100.0, 20.0)];
         let (canvas, cx) = cx.add_window_view(|window, cx| {
@@ -4849,7 +4849,7 @@ mod tests {
         cx: &'a mut TestAppContext,
     ) -> (Entity<Canvas>, &'a mut VisualTestContext) {
         cx.update(gpui_kit::init);
-        cx.update(crate::editor::init);
+        cx.update(crate::note::editor::init);
         let mut moves = Vec::new();
         for (name, x) in spots {
             let photo = image::RgbImage::new(600, 400);
@@ -4969,7 +4969,7 @@ mod tests {
     #[gpui_kit::test]
     fn a_double_click_opens_files_and_links_outside(cx: &mut TestAppContext) {
         cx.update(gpui_kit::init);
-        cx.update(crate::editor::init);
+        cx.update(crate::note::editor::init);
         let dir = tempfile::tempdir().unwrap();
         let files = [
             ("Plan.pdf", "text"),
@@ -5068,7 +5068,7 @@ mod tests {
     fn text_is_pasted_as_a_note_at_the_cursor(cx: &mut TestAppContext) {
         let (dir, canvas, cx) = open_file("one", None, cx);
         let paste = |text: &str, html: Option<&str>, cx: &mut VisualTestContext| {
-            crate::editor::COPIED.set(html.map(Into::into));
+            crate::note::editor::COPIED.set(html.map(Into::into));
             cx.write_to_clipboard(ClipboardItem::new_string(text.into()));
             keys("secondary-v", cx);
         };
@@ -5171,7 +5171,7 @@ mod tests {
         cx: &'a mut TestAppContext,
     ) -> (tempfile::TempDir, Entity<Canvas>, &'a mut VisualTestContext) {
         cx.update(gpui_kit::init);
-        cx.update(crate::editor::init);
+        cx.update(crate::note::editor::init);
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("Note.md"), text).unwrap();
         let mut note = card("Note.md", 0.0, 0.0);
@@ -5304,7 +5304,7 @@ mod tests {
         let html = "<p>x <b>bold</b> <a href=\"https://a.com\">link</a></p><ul><li>one</li></ul>";
         let line = "<b>bold</b>";
         let mut paste = |text: &str, html: &str, keys: &[&str]| {
-            crate::editor::COPIED.set(Some(html.into()));
+            crate::note::editor::COPIED.set(Some(html.into()));
             cx.write_to_clipboard(ClipboardItem::new_string("plain".into()));
             typed(text, &[&["secondary-end"], keys].concat(), cx)
         };
@@ -5889,7 +5889,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) -> (tempfile::TempDir, Entity<Canvas>, &mut VisualTestContext) {
         cx.update(gpui_kit::init);
-        cx.update(crate::editor::init);
+        cx.update(crate::note::editor::init);
         let dir = tempfile::tempdir().unwrap();
         let mut moves = Vec::new();
         for (name, y) in [("A.md", 0), ("B.md", 100), ("C.md", 200)] {

@@ -1,3 +1,6 @@
+pub mod editor;
+pub mod viewer;
+
 use std::collections::HashMap;
 use std::fs;
 use std::io::Cursor;

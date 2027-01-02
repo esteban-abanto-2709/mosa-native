@@ -10,8 +10,8 @@ use board::{Error, Renamed};
 
 use super::{Canvas, Placed, Released};
 use crate::boards::describe_left;
-use crate::editor::Editor;
 use crate::history::{Step, Way};
+use crate::note::editor::Editor;
 use crate::panels::header_button;
 use crate::project::windows::TITLE_BAR;
 use crate::saver::File;
