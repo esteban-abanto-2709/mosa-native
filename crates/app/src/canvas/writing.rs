@@ -496,7 +496,7 @@ impl Canvas {
         match board::web_address(url).or(mail.map(String::from)) {
             Some(url) => cx.open_url(&url),
             None => self.warn(
-                "This link has no web address that can be opened.".into(),
+                "This link has no web address that can be opened.",
                 cx,
             ),
         }

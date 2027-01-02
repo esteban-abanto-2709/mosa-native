@@ -130,7 +130,7 @@ impl Canvas {
                     path,
                     by_shortcut: !is_board,
                 }),
-                None => self.warn("This board no longer exists.".into(), cx),
+                None => self.warn("This board no longer exists.", cx),
             }
         } else if event.click_count == 2 && self.opens_outside(index) {
             window.prevent_default();

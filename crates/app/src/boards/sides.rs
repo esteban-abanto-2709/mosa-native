@@ -181,7 +181,7 @@ impl Boards {
         let is_done = canvas.update(cx, |canvas, cx| {
             let is_found = canvas.reveal(place, window, cx);
             if is_fresh && !is_found {
-                canvas.warn("It is no longer on this board.".into(), cx);
+                canvas.warn("It is no longer on this board.", cx);
             }
             is_fresh || is_found
         });

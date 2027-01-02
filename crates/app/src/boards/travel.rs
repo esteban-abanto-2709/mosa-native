@@ -159,7 +159,7 @@ impl Boards {
                 let _ = this.update_in(cx, |this, window, cx| this.go(path, window, cx));
             } else {
                 let _ = canvas.update(cx, |canvas, cx| {
-                    canvas.warn("This board no longer exists.".into(), cx);
+                    canvas.warn("This board no longer exists.", cx);
                 });
             }
         })

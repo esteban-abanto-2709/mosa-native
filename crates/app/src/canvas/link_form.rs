@@ -52,7 +52,7 @@ impl Canvas {
             None => {
                 let problem =
                     "That link isn't valid. Use an address that starts with http:// or https://.";
-                self.warn(problem.into(), cx);
+                self.warn(problem, cx);
             }
         }
     }

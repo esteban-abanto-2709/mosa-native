@@ -61,7 +61,7 @@ impl Canvas {
         let mut files = files.into_iter();
         let has_conflict = files.any(|file| saver.has_conflict_in(&file));
         if has_conflict {
-            self.warn("Choose first which version of the note stays.".into(), cx);
+            self.warn("Choose first which version of the note stays.", cx);
         }
         has_conflict
     }
@@ -144,7 +144,7 @@ impl Canvas {
                 }
                 if kept.is_empty() && !trashed.left.is_empty() {
                     let problem = "A column was not deleted: another program changed it.";
-                    this.warn(problem.into(), cx);
+                    this.warn(problem, cx);
                 }
                 this.take_back(&trashed.left, &kept);
                 let back = Changes {

@@ -288,7 +288,7 @@ impl Boards {
         }
     }
 
-    pub fn warn(&self, problem: String, cx: &mut Context<Self>) {
+    pub fn warn(&self, problem: impl Into<SharedString>, cx: &mut Context<Self>) {
         if let Page::Board(canvas) = &self.page {
             canvas.update(cx, |canvas, cx| canvas.warn(problem, cx));
         }

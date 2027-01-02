@@ -152,10 +152,7 @@ impl Canvas {
         if let Some(link) = &card.link {
             match &link.url {
                 Some(url) => cx.open_url(url),
-                None => self.warn(
-                    "This link has no web address that can be opened.".into(),
-                    cx,
-                ),
+                None => self.warn("This link has no web address that can be opened.", cx),
             }
             return;
         }

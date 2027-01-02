@@ -260,7 +260,7 @@ impl Canvas {
         }
         if is_lost {
             self.warn(
-                "The sound stopped: the speaker is no longer there.".into(),
+                "The sound stopped: the speaker is no longer there.",
                 cx,
             );
         }

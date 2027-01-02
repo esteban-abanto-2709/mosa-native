@@ -11,12 +11,11 @@ use gpui_kit::*;
 
 use super::create_folder::{create_folder, new_folder};
 use super::{recent, windows};
+use crate::i18n::tr;
 use crate::icons::logo;
 use crate::saver::board_name;
 use crate::theme::{self, Palette, palette};
 
-const CREATE: &str = "Create new project";
-const OPEN_ZIP: &str = "Open ZIP as project";
 const NO_BREAK_COLON: &str = ":\u{2060}";
 
 struct Project {
@@ -50,16 +49,17 @@ impl Start {
         let (folders, unread) = match folders.unwrap_or(Ok(Vec::new())) {
             Ok(folders) => (folders, None),
             Err(error) => {
-                let problem = format!("Could not read the list of projects: {error}");
-                (Vec::new(), Some(problem.into()))
+                let problem = tr!("start-list-unread", error = error.to_string());
+                (Vec::new(), Some(problem))
             }
         };
         let projects = folders.into_iter().map(|folder| Project {
             folder,
             is_missing: false,
         });
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search projects"));
-        let name = cx.new(|cx| InputState::new(window, cx).placeholder("Project name"));
+        let search =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr!("start-search-projects")));
+        let name = cx.new(|cx| InputState::new(window, cx).placeholder(tr!("start-project-name")));
         search.update(cx, |search, cx| search.focus(window, cx));
         cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
             InputEvent::Change => {
@@ -175,7 +175,7 @@ impl Start {
         let removing = cx.background_spawn(async move { recent::remove(&file, &folder) });
         cx.spawn(async move |this, cx| {
             if let Err(error) = removing.await {
-                let problem = format!("Could not save the list of projects: {error}");
+                let problem = tr!("start-list-unsaved", error = error.to_string());
                 let _ = this.update(cx, |this, cx| this.fail(problem, cx));
             }
         })
@@ -223,12 +223,12 @@ impl Start {
             if let Some(zip) = zip {
                 board::open_zip(&zip, &folder).map_err(|error| {
                     let _ = fs::remove_dir(&folder);
-                    format!("The ZIP could not be opened: {error}")
+                    tr!("start-zip-unopened", error = error.to_string())
                 })?;
             }
             match board::prepare_project(&folder) {
                 Ok(()) => Ok(folder),
-                Err(_) => Err("The project can't be created in that location.".to_string()),
+                Err(_) => Err(tr!("start-cant-create")),
             }
         });
         self.creating = Some(cx.spawn_in(window, async move |this, cx| {
@@ -254,7 +254,7 @@ impl Start {
             let _ = this.update_in(cx, |this, window, cx| {
                 if !is_exported {
                     let name = zip.file_name().unwrap_or_default().to_string_lossy();
-                    return this.fail(format!("{name} was not exported from Mosa Native."), cx);
+                    return this.fail(tr!("start-zip-foreign", name = name.as_ref()), cx);
                 }
                 let name = zip.file_stem().unwrap_or_default().to_string_lossy();
                 let name = name.into_owned();
@@ -278,7 +278,7 @@ impl Start {
             files: is_file,
             directories: !is_file,
             multiple: false,
-            prompt: Some("Choose".into()),
+            prompt: Some(tr!("start-choose")),
         });
         self.problem = None;
         cx.spawn_in(window, async move |this, cx| {
@@ -289,7 +289,9 @@ impl Start {
                         picked(this, folder, window, cx);
                     }
                 }
-                Ok(Err(error)) => this.fail(format!("Could not open the picker: {error}"), cx),
+                Ok(Err(error)) => {
+                    this.fail(tr!("start-picker-failed", error = error.to_string()), cx)
+                }
                 _ => {}
             });
         })
@@ -320,7 +322,7 @@ impl Start {
             div()
                 .px(px(14.))
                 .text_color(colors.muted)
-                .child("No projects found")
+                .child(tr!("start-no-projects-found"))
         });
         div()
             .id("side")
@@ -343,7 +345,7 @@ impl Start {
                 div().px(px(2.)).child(
                     Input::new(&self.search)
                         .id("search")
-                        .aria_label("Search projects")
+                        .aria_label(tr!("start-search-projects"))
                         .h(px(30.))
                         .bg(colors.button)
                         .text_size(px(13.))
@@ -374,9 +376,9 @@ impl Start {
         let Project { folder, is_missing } = project;
         let name = board_name(folder).into_owned();
         let shown = if *is_missing {
-            format!("Folder not found: {}", folder.display())
+            tr!("project-not-found", folder = folder.display().to_string())
         } else {
-            folder.display().to_string()
+            folder.display().to_string().into()
         };
         let hover = colors.hover;
         let label = div()
@@ -410,15 +412,16 @@ impl Start {
             .ghost()
             .size(px(28.))
             .icon(Icon::new(IconName::EllipsisVertical).text_color(colors.muted))
-            .accessibility_label(format!("More options for {name}"))
+            .accessibility_label(tr!("start-more-options", name = name.as_str()))
             .dropdown_menu(move |menu, _, _| {
                 let (start, shown, removed) = (start.clone(), folder.clone(), folder.clone());
-                let show = PopupMenuItem::new("Show in File Explorer")
+                let show = PopupMenuItem::new(tr!("start-show-in-file-explorer"))
                     .on_click(move |_, _, cx| cx.reveal_path(&shown));
-                let remove =
-                    PopupMenuItem::new("Remove from list").on_click(move |_, window, cx| {
+                let remove = PopupMenuItem::new(tr!("start-remove-from-list")).on_click(
+                    move |_, window, cx| {
                         let _ = start.update(cx, |start, cx| start.forget(&removed, window, cx));
-                    });
+                    },
+                );
                 menu.when(!is_missing, |menu| menu.item(show)).item(remove)
             });
         div()
@@ -434,20 +437,21 @@ impl Start {
     }
 
     fn render_actions(&self, colors: &Palette, cx: &Context<Self>) -> Div {
-        let create = button("new", "Create")
+        let create = button("new", tr!("start-create"))
             .primary()
             .on_click(cx.listener(|this, _, window, cx| this.show_form(true, window, cx)));
-        let open = button("browse", "Open")
+        let open = button("browse", tr!("start-open"))
             .on_click(cx.listener(|this, _, window, cx| this.pick(false, Self::open, window, cx)));
-        let open_zip = button("browse-zip", "Open").on_click(cx.listener(|this, _, window, cx| {
-            this.pick(true, Self::choose_zip, window, cx);
-        }));
+        let open_zip =
+            button("browse-zip", tr!("start-open")).on_click(cx.listener(|this, _, window, cx| {
+                this.pick(true, Self::choose_zip, window, cx);
+            }));
         panel(colors)
             .child(
                 row(colors)
                     .child(about(
-                        CREATE,
-                        "Create a new Mosa project under a folder.",
+                        tr!("start-create-new-project"),
+                        tr!("start-create-detail"),
                         colors,
                     ))
                     .child(create),
@@ -456,8 +460,8 @@ impl Start {
                 row(colors)
                     .border_t_1()
                     .child(about(
-                        "Open folder as project",
-                        "Choose an existing folder on this computer.",
+                        tr!("start-open-folder-as-project"),
+                        tr!("start-open-detail"),
                         colors,
                     ))
                     .child(open),
@@ -466,8 +470,8 @@ impl Start {
                 row(colors)
                     .border_t_1()
                     .child(about(
-                        OPEN_ZIP,
-                        "Choose a ZIP exported from Mosa Native.",
+                        tr!("start-open-zip-as-project"),
+                        tr!("start-zip-detail"),
                         colors,
                     ))
                     .child(open_zip),
@@ -477,32 +481,38 @@ impl Start {
     fn render_form(&self, colors: &Palette, cx: &Context<Self>) -> AnyElement {
         let name = Input::new(&self.name)
             .id("name")
-            .aria_label("Project name")
+            .aria_label(tr!("start-project-name"))
             .h(px(30.))
             .bg(colors.button)
             .text_size(px(13.));
-        let browse =
-            button("pick-parent", "Browse").on_click(cx.listener(|this, _, window, cx| {
+        let browse = button("pick-parent", tr!("start-browse")).on_click(cx.listener(
+            |this, _, window, cx| {
                 let picked = |this: &mut Self, folder, _: &mut Window, cx: &mut Context<Self>| {
                     this.parent = folder;
                     cx.notify();
                 };
                 this.pick(false, picked, window, cx);
+            },
+        ));
+        let back =
+            button("back", tr!("start-back")).on_click(cx.listener(|this, _, window, cx| {
+                this.zip = None;
+                this.show_form(false, window, cx);
             }));
-        let back = button("back", "Back").on_click(cx.listener(|this, _, window, cx| {
-            this.zip = None;
-            this.show_form(false, window, cx);
-        }));
-        let create = button("create", "Create")
+        let create = button("create", tr!("start-create"))
             .primary()
             .on_click(cx.listener(|this, _, window, cx| this.create(window, cx)));
-        let title = if self.zip.is_some() { OPEN_ZIP } else { CREATE };
+        let title = if self.zip.is_some() {
+            tr!("start-open-zip-as-project")
+        } else {
+            tr!("start-create-new-project")
+        };
         let parent = SharedString::from(self.parent.display().to_string());
         let location = div()
             .id("location")
             .test_support()
             .role(Role::Group)
-            .aria_label(format!("Location: {parent}"))
+            .aria_label(tr!("start-location-label", folder = parent.as_ref()))
             .flex_1()
             .min_w_0()
             .h(px(30.))
@@ -521,12 +531,12 @@ impl Start {
                     .text_color(colors.muted),
             )
             .child(div().min_w_0().truncate().child(parent));
-        let result = SharedString::from(self.result(cx));
+        let result = self.result(cx);
         panel(colors)
             .id("form")
             .test_support()
             .role(Role::Group)
-            .aria_label(title)
+            .aria_label(title.clone())
             .py(px(20.))
             .child(
                 div()
@@ -534,9 +544,14 @@ impl Start {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )
-            .child(div().mt(px(16.)).mb(px(6.)).child("Project name"))
+            .child(
+                div()
+                    .mt(px(16.))
+                    .mb(px(6.))
+                    .child(tr!("start-project-name")),
+            )
             .child(name)
-            .child(div().mt(px(16.)).mb(px(6.)).child("Location"))
+            .child(div().mt(px(16.)).mb(px(6.)).child(tr!("start-location")))
             .child(div().flex().gap(px(8.)).child(location).child(browse))
             .child(
                 div()
@@ -561,17 +576,17 @@ impl Start {
             .into_any_element()
     }
 
-    fn result(&self, cx: &App) -> String {
+    fn result(&self, cx: &App) -> SharedString {
         match new_folder(&self.parent, &self.name.read(cx).value()) {
-            Ok(folder) => format!("Your project will be created in {}", folder.display()),
-            Err(_) => "A new folder with this name will be created there.".to_string(),
+            Ok(folder) => tr!("start-result", folder = folder.display().to_string()),
+            Err(_) => tr!("start-result-unnamed"),
         }
     }
 }
 
-fn button(id: &'static str, label: &'static str) -> Button {
+fn button(id: &'static str, label: SharedString) -> Button {
     Button::new(id)
-        .accessibility_label(label)
+        .accessibility_label(label.clone())
         .child(div().text_size(px(13.)).child(label))
         .flex_none()
         .w(px(100.))
@@ -600,7 +615,7 @@ fn row(colors: &Palette) -> Div {
         .border_color(colors.rule)
 }
 
-fn about(title: &'static str, detail: impl Into<SharedString>, colors: &Palette) -> Div {
+fn about(title: SharedString, detail: impl Into<SharedString>, colors: &Palette) -> Div {
     div().min_w_0().child(title).child(
         div()
             .mt(px(2.))
@@ -611,7 +626,7 @@ fn about(title: &'static str, detail: impl Into<SharedString>, colors: &Palette)
 }
 
 fn window_buttons(colors: &Palette) -> Div {
-    let button = |id, label: &'static str, icon, hover: Hsla| {
+    let button = |id, label: SharedString, icon, hover: Hsla| {
         div()
             .id(id)
             .role(Role::Button)
@@ -633,7 +648,7 @@ fn window_buttons(colors: &Palette) -> Div {
         .child(
             button(
                 "minimize",
-                "Minimize",
+                tr!("start-minimize"),
                 IconName::WindowMinimize,
                 colors.hover,
             )
@@ -642,7 +657,7 @@ fn window_buttons(colors: &Palette) -> Div {
         .child(
             button(
                 "close",
-                "Close",
+                tr!("start-close"),
                 IconName::WindowClose,
                 rgb(theme::CLOSE).into(),
             )
@@ -671,7 +686,7 @@ impl Render for Start {
             div()
                 .mt(px(16.))
                 .text_color(colors.muted)
-                .child("Opening the ZIP...")
+                .child(tr!("start-opening-zip"))
         });
         let main = div()
             .flex_1()
@@ -694,7 +709,7 @@ impl Render for Start {
                 div()
                     .mt(px(4.))
                     .text_color(colors.muted)
-                    .child(concat!("Version ", env!("CARGO_PKG_VERSION"))),
+                    .child(tr!("start-version", version = env!("CARGO_PKG_VERSION"))),
             )
             .child(panel)
             .children(working)
@@ -921,7 +936,7 @@ mod tests {
         click("new", cx);
         click("back", cx);
         click("new", cx);
-        shows(CREATE, cx);
+        shows("Create new project", cx);
         write("Story", cx);
         click("pick-parent", cx);
         let parent = dir.path().to_path_buf();
@@ -992,7 +1007,7 @@ mod tests {
                 !is_shown
             );
         }
-        shows(OPEN_ZIP, cx);
+        shows("Open ZIP as project", cx);
         click("pick-parent", cx);
         let parent = dir.path().to_path_buf();
         cx.simulate_path_prompt_response(|_| Some(vec![parent]));

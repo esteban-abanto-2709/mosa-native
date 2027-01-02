@@ -395,7 +395,7 @@ impl Canvas {
         self.selected.insert(self.cards[index].name.clone());
     }
 
-    pub fn warn(&mut self, notice: String, cx: &mut Context<Self>) {
+    pub fn warn(&mut self, notice: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.notice = Some(notice.into());
         cx.notify();
     }

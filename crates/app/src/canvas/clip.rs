@@ -167,12 +167,12 @@ impl Canvas {
     ) {
         if mark.root != self.root.to_string_lossy() {
             let problem = "Cards can only be pasted in the project they were copied from.";
-            return self.warn(problem.into(), cx);
+            return self.warn(problem, cx);
         }
         let clip = self.clip.clone();
         let Some(held) = clip.read(cx).held.as_ref().filter(|it| it.id == mark.id) else {
             let problem = "These cards can't be pasted any more. Copy them again.";
-            return self.warn(problem.into(), cx);
+            return self.warn(problem, cx);
         };
         let is_here = held.folder == self.folder;
         let corner = self.view.to_canvas(self.on_canvas(at));
@@ -685,7 +685,7 @@ impl Canvas {
 
     fn warn_of_columns(&mut self, cx: &mut Context<Self>) {
         if !self.selected_columns.is_empty() {
-            self.warn("Columns can't be copied. Choose their cards.".into(), cx);
+            self.warn("Columns can't be copied. Choose their cards.", cx);
         }
     }
 
