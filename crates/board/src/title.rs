@@ -7,7 +7,7 @@ use crate::create::{is_reserved, names_in};
 use crate::references::follow;
 use crate::trash::{board_dir, find_in_trash, is_plain};
 use crate::{
-    Card, Content, Error, Layout, Place, Shift, normalized, read_color, read_text, replace,
+    Card, Content, Error, Layout, Place, Shift, Where, normalized, read_color, read_text, replace,
 };
 
 const LONGEST_FOLDER: usize = 60;
@@ -24,7 +24,7 @@ pub struct Retitled {
     pub folder: String,
     pub title: String,
     pub before: Titled,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
 }
 
 fn standard_name(title: &str) -> String {

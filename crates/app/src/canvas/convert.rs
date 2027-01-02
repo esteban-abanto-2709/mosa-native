@@ -6,7 +6,7 @@ use gpui_kit::*;
 
 use super::history::{Step, Way};
 use super::{Canvas, Commented, TrashedCard};
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::icons;
 
 type Made<T> = Result<(T, Result<Contents, Error>), Error>;
@@ -72,7 +72,7 @@ impl Canvas {
                     Err(error) => {
                         this.waits_for_new = false;
                         this.put_down(lifted, cx);
-                        this.warn(tr!("warn-cant-convert", error = error.to_string()), cx);
+                        this.warn(tr!("warn-cant-convert", error = explain(&error)), cx);
                         None
                     }
                 };
@@ -162,7 +162,7 @@ impl Canvas {
                             Way::Redo => "redo",
                         };
                         this.warn(
-                            tr!("warn-cant", action = action, error = error.to_string()),
+                            tr!("warn-cant", action = action, error = explain(&error)),
                             cx,
                         );
                         None
@@ -202,7 +202,7 @@ impl Canvas {
                 let lines: Vec<_> = lines.into_iter().filter(is_new).collect();
                 self.lines.extend(lines);
             }
-            Err(error) => self.warn(tr!("warn-unread", error = error.to_string()), cx),
+            Err(error) => self.warn(tr!("warn-unread", error = explain(&error)), cx),
         }
     }
 }

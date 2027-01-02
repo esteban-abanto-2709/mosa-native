@@ -11,7 +11,7 @@ use super::draw::LINE_HALF;
 use super::history::Step;
 use super::import::is_zip;
 use super::{Canvas, Importing, OpenSwatch, columns, file_name};
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::images;
 use crate::note::editor::copied_note;
 use crate::toolbar::Kind;
@@ -47,7 +47,7 @@ impl Source {
                     tr!(
                         "warn-not-imported",
                         file = file_name(&zip),
-                        error = error.to_string()
+                        error = explain(&error)
                     )
                     .into()
                 });
@@ -65,10 +65,10 @@ impl Source {
             Source::Text(text) => {
                 let added = board::create_note(folder, &text, x, y);
                 return added
-                    .map_err(|error| tr!("warn-note-not-added", error = error.to_string()).into());
+                    .map_err(|error| tr!("warn-note-not-added", error = explain(&error)).into());
             }
         };
-        added.map_err(|error| tr!("warn-not-added", name = name, error = error.to_string()).into())
+        added.map_err(|error| tr!("warn-not-added", name = name, error = explain(&error)).into())
     }
 }
 
@@ -169,7 +169,7 @@ impl Canvas {
                     }
                     Err(error) => {
                         this.waits_for_new = false;
-                        this.warn(tr!("warn-not-created", error = error.to_string()), cx);
+                        this.warn(tr!("warn-not-created", error = explain(&error)), cx);
                         None
                     }
                 };

@@ -1,6 +1,6 @@
 use std::fs;
 
-use board::{Restored, rename_card, restore, trash, undo_trash};
+use board::{Restored, Where, rename_card, restore, trash, undo_trash};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -154,7 +154,7 @@ fn a_damaged_trash_does_not_stop_the_rest() {
         (".mosa/trash/index.json", "[{"),
     ]);
     let renamed = rename_card(dir.path(), &[], "Menu", "Food").unwrap();
-    assert_eq!(renamed.left, ["the trash"]);
+    assert_eq!(renamed.left, [Where::Trash]);
     assert_eq!(text(&dir, "Plan.md"), "[m](./Food)");
     assert_eq!(text(&dir, ".mosa/trash/index.json"), "[{");
 }

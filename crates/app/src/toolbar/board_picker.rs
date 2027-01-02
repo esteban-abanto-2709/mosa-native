@@ -6,6 +6,7 @@ use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use crate::boards::home;
 use crate::i18n::tr;
 use crate::images::Images;
 use crate::panels::search::{crumb_of, draw_board};
@@ -67,7 +68,7 @@ impl BoardPicker {
     fn found(&self, cx: &App) -> Vec<&About> {
         let typed = self.field.read(cx).value();
         let texts = self.texts.as_ref();
-        texts.map_or(Vec::new(), |texts| texts.named(&typed))
+        texts.map_or(Vec::new(), |texts| texts.named(&typed, &home()))
     }
 }
 

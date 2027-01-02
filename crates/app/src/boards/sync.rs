@@ -90,7 +90,7 @@ impl Boards {
                         }
                     }
                     Err(Error::Changed) => this.settle(true, PAUSE, window, cx),
-                    Err(error) => eprintln!("Could not follow the boards: {error}"),
+                    Err(error) => eprintln!("Could not follow the boards: {error:?}"),
                 }
                 this.look(Duration::ZERO, window, cx);
                 cx.notify();

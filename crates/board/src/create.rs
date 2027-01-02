@@ -10,7 +10,7 @@ use crate::references::{board_pointer, follow};
 use crate::title::free_folder;
 use crate::trash::board_dir;
 use crate::{
-    Card, Content, Error, IGNORED, LAYOUT_FILE, Layout, Style, link, normalized, read_note,
+    Card, Content, Error, IGNORED, LAYOUT_FILE, Layout, Style, Where, link, normalized, read_note,
     replace, shortcut, synced, temporary_beside, write_color,
 };
 
@@ -241,7 +241,7 @@ fn add_file(
 #[derive(Clone, Debug, PartialEq)]
 pub struct Renamed {
     pub name: String,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
 }
 
 pub fn rename_card(root: &Path, path: &[String], from: &str, to: &str) -> Result<Renamed, Error> {

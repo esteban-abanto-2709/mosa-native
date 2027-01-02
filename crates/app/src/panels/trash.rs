@@ -10,7 +10,7 @@ use jiff::tz::TimeZone;
 
 use crate::boards::{describe_left, home};
 use crate::canvas::Preview;
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::images::Images;
 use crate::saver::Saver;
 use crate::theme::palette;
@@ -78,7 +78,7 @@ impl TrashPanel {
                     }
                     Err(error) => {
                         this.cards = None;
-                        this.problem = Some(tr!("trash-unread", error = error.to_string()));
+                        this.problem = Some(tr!("trash-unread", error = explain(&error)));
                     }
                 }
                 cx.notify();
@@ -159,7 +159,7 @@ impl TrashPanel {
         };
         self.change(
             work,
-            |error| tr!("trash-cant-restore", error = error.to_string()),
+            |error| tr!("trash-cant-restore", error = explain(error)),
             done,
             window,
             cx,
@@ -207,7 +207,7 @@ impl TrashPanel {
             let work = move |root: PathBuf| board::delete_forever(&root, &id);
             this.change(
                 work,
-                |error| tr!("trash-cant-delete", error = error.to_string()),
+                |error| tr!("trash-cant-delete", error = explain(error)),
                 |_, (), _| {},
                 window,
                 cx,
@@ -229,7 +229,7 @@ impl TrashPanel {
             let work = |root: PathBuf| board::empty_trash(&root);
             this.change(
                 work,
-                |error| tr!("trash-cant-empty", error = error.to_string()),
+                |error| tr!("trash-cant-empty", error = explain(error)),
                 |_, (), _| {},
                 window,
                 cx,

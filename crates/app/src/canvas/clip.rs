@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use board::{
     Carried, CarriedCard, Column, Content, Contents, Copied, End, Error, Line, LineChange, Parcel,
+    Where,
 };
 use gpui_kit::*;
 
@@ -12,7 +13,7 @@ use super::history::{Changes, Doomed, Moved, Step, Way};
 use super::mouse::Grabbed;
 use super::{Canvas, Released};
 use crate::boards::describe_left;
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 
 const CARD_OFFSET: f64 = 30.0;
 const LINE_OFFSET: f64 = 20.0;
@@ -237,7 +238,7 @@ impl Canvas {
         if let Some((name, _)) = gone {
             let error = Error::Gone(name.clone());
             return self.warn(
-                tr!("warn-cant", action = "paste", error = error.to_string()),
+                tr!("warn-cant", action = "paste", error = explain(&error)),
                 cx,
             );
         }
@@ -413,7 +414,7 @@ impl Canvas {
                     }
                     Err(error) => {
                         this.put_down(lifted, cx);
-                        this.warn(tr!("warn-cant-move", error = error.to_string()), cx);
+                        this.warn(tr!("warn-cant-move", error = explain(&error)), cx);
                         None
                     }
                 };
@@ -453,7 +454,7 @@ impl Canvas {
             Err(error) => {
                 self.waits_for_new = false;
                 self.warn(
-                    tr!("warn-cant", action = action, error = error.to_string()),
+                    tr!("warn-cant", action = action, error = explain(&error)),
                     cx,
                 );
                 None
@@ -474,7 +475,7 @@ impl Canvas {
         &mut self,
         cards: &[CarriedCard],
         (from, to): (&Path, &Path),
-        left: &[String],
+        left: &[Where],
         cx: &mut Context<Self>,
     ) {
         for card in cards {
@@ -548,7 +549,7 @@ impl Canvas {
                             Way::Redo => "redo",
                         };
                         this.warn(
-                            tr!("warn-cant", action = action, error = error.to_string()),
+                            tr!("warn-cant", action = action, error = explain(&error)),
                             cx,
                         );
                         None
@@ -620,7 +621,7 @@ impl Canvas {
                 self.lines
                     .extend(lines.filter(|line| back.lines.contains(&line.id)));
             }
-            Err(error) => self.warn(tr!("warn-unread", error = error.to_string()), cx),
+            Err(error) => self.warn(tr!("warn-unread", error = explain(&error)), cx),
         }
     }
 
@@ -741,7 +742,7 @@ impl Canvas {
                     Err(error) => {
                         this.waits_for_new = false;
                         this.warn(
-                            tr!("warn-cant", action = action, error = error.to_string()),
+                            tr!("warn-cant", action = action, error = explain(&error)),
                             cx,
                         );
                         None
@@ -770,7 +771,7 @@ impl Canvas {
                 self.lines
                     .extend(lines.into_iter().filter(|it| ids.contains(&it.id)));
             }
-            Err(error) => self.warn(tr!("warn-unread", error = error.to_string()), cx),
+            Err(error) => self.warn(tr!("warn-unread", error = explain(&error)), cx),
         }
         if std::mem::take(&mut self.waits_for_new) {
             self.selected = names.iter().cloned().collect();

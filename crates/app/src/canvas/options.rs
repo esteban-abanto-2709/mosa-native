@@ -8,7 +8,7 @@ use super::card::Placed;
 use super::geometry::Spot;
 use super::history::{Changes, Covered, Dyed, Moved, Step, Way};
 use super::{Canvas, FindCard, file_name};
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::saver::File;
 use crate::toolbar::icon_picker::Choice;
 use crate::toolbar::{CardAction, CardTools};
@@ -99,7 +99,7 @@ impl Canvas {
                 String::from(tr!(
                     "warn-no-cover",
                     file = file_name(&picked),
-                    error = error.to_string()
+                    error = explain(&error)
                 ))
             })?;
             Ok(cover_all(folder, names, &[cover]))
@@ -145,7 +145,7 @@ impl Canvas {
                         }
                         Err(error) => {
                             this.warn(
-                                tr!("warn-cant-cover", board = name, error = error.to_string()),
+                                tr!("warn-cant-cover", board = name, error = explain(&error)),
                                 cx,
                             );
                         }
@@ -404,7 +404,7 @@ impl Canvas {
                                 this.cards[index].set_text(from.clone());
                             }
                         }
-                        this.warn(tr!("warn-cant-color", error = error.to_string()), cx);
+                        this.warn(tr!("warn-cant-color", error = explain(&error)), cx);
                         None
                     }
                 };

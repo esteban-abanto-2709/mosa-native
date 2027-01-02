@@ -9,7 +9,7 @@ use super::naming::Naming;
 use super::sheet::Title;
 use super::{Canvas, FollowLink};
 use crate::boards::is_missing;
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::note::Print;
 use crate::note::editor::{Editor, Follow};
 use crate::saver::File;
@@ -188,11 +188,8 @@ impl Canvas {
                     }
                     Some(Err(error)) => {
                         let name = file.name;
-                        this.notice = Some(tr!(
-                            "warn-cant-edit",
-                            note = name,
-                            error = error.to_string()
-                        ));
+                        this.notice =
+                            Some(tr!("warn-cant-edit", note = name, error = explain(&error)));
                     }
                 }
                 cx.notify();
@@ -376,7 +373,7 @@ impl Canvas {
                         this.notice = Some(tr!(
                             "warn-cant-read",
                             note = file.to_string(),
-                            error = error.to_string()
+                            error = explain(&error)
                         ));
                     }
                 }

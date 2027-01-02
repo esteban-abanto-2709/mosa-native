@@ -204,7 +204,7 @@ fn a_shift_writes_nothing_if_a_card_was_changed() {
     save_moves(dir.path(), &[move_to("Piñata.md", 840, 101)]).unwrap();
     let theirs = layout(&dir);
     let error = shift(dir.path(), &steps).unwrap_err();
-    assert!(error.to_string().starts_with("Piñata.md was changed"));
+    assert!(matches!(&error, Error::Moved(name) if name == "Piñata.md"));
     assert_eq!(layout(&dir), theirs);
 
     fs::remove_file(dir.path().join("Piñata.md")).unwrap();

@@ -533,3 +533,32 @@ image-zoom-in = Zoom in
 image-fit-to-the-window = Fit to the window
 image-edit = Edit
 image-edit-hint = Crop, rotate or flip
+
+## Reasons of an error. Most of them go after another sentence and a colon
+
+error-damaged = { $file } is damaged: { $reason }
+error-damaged-trash = the trash index is damaged: { $reason }
+error-not-object = it is not an object
+error-not-list = it is not a list
+error-key-not-list = "{ $key }" is not a list
+error-no-tag-list = it has no list of tags
+error-unreadable = nothing was changed, because the board.json of { $boards } can't be read
+error-in-trash = { $board } (in the trash)
+error-the-trash = the trash
+error-no-tag = there is no tag called "{ $tag }"
+error-tag-taken = there is already a tag called "{ $tag }"
+error-changed = the file was changed by another program
+error-moved = { $card } was changed or deleted by another program
+error-line-moved = the line was changed or deleted by another program
+error-column-moved = the column was changed or deleted by another program
+error-restacked = the order of the cards was changed by another program
+error-not-text = the file is not UTF-8 text
+error-bad-name = a name can't be empty, start or end with a dot, or have \ / : * ? " < > |
+error-taken = something with that name already exists
+error-gone = { $card } is no longer in its board
+error-inside-itself = a board can't go inside itself
+error-not-cover = it is not a PNG, JPG, GIF or WebP image that can be read
+error-zip-damaged = it is damaged
+error-zip-unsafe = it has files with names that are not safe
+error-zip-foreign = it was not exported from Mosa Native
+error-zip-too-big = it is too big for its size

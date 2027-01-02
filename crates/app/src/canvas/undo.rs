@@ -7,7 +7,7 @@ use super::history::{Changes, Moved, Seat, Step, Way};
 use super::naming::Dress;
 use super::options::cover_back;
 use super::{Canvas, Commented, Released};
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::saver::File;
 
 impl Canvas {
@@ -149,7 +149,7 @@ impl Canvas {
                             None => "line",
                         };
                         this.warn(
-                            tr!("warn-cant", action = action, error = error.to_string()),
+                            tr!("warn-cant", action = action, error = explain(&error)),
                             cx,
                         );
                         None

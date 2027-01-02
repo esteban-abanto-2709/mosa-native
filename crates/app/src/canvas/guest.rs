@@ -14,7 +14,7 @@ use super::tray::DROP_OFFSET;
 use super::{Canvas, SAME_HEIGHT, TrashedCard};
 use crate::boards::{DRAG_START, describe_left, is_missing};
 use crate::canvas::caption::draw_caption;
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::images::Want;
 
 pub struct Untrashed(pub Option<SharedString>);
@@ -126,7 +126,7 @@ impl Canvas {
                         let problem = if is_missing(&error) {
                             tr!("warn-cant-restore-here", card = title)
                         } else {
-                            tr!("warn-cant-restore", card = title, error = error.to_string())
+                            tr!("warn-cant-restore", card = title, error = explain(&error))
                         };
                         cx.emit(Untrashed(Some(problem)));
                         None
@@ -214,7 +214,7 @@ impl Canvas {
                     Err(error) => {
                         this.put_down(lifted, cx);
                         this.warn(
-                            tr!("warn-cant", action = "undo", error = error.to_string()),
+                            tr!("warn-cant", action = "undo", error = explain(&error)),
                             cx,
                         );
                         None

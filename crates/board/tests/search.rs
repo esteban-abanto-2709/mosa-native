@@ -159,7 +159,7 @@ fn cards_and_columns_are_found_by_their_tags() {
             .collect::<Vec<_>>()
     };
     let hit = |label: &str, tags: &str| (label.to_string(), tags.to_string());
-    let expected = [hit("note", "Idea"), hit("Untitled", "idéa")];
+    let expected = [hit("note", "Idea"), hit("", "idéa")];
     assert_eq!(found(find(dir.path(), "idea")), expected);
     let approve = [hit("note", "Por aprobár")];
     assert_eq!(found(find(dir.path(), "aprobar")), approve);
@@ -168,7 +168,7 @@ fn cards_and_columns_are_found_by_their_tags() {
     let tagged = Texts::read(dir.path()).tagged("IDEA");
     let around = tagged[0].hits[0].around.clone().unwrap();
     assert_eq!(around.text.chars().count(), 91);
-    assert_eq!(found(tagged), [hit("note", ""), hit("Untitled", "")]);
+    assert_eq!(found(tagged), [hit("note", ""), hit("", "")]);
     assert!(Texts::read(dir.path()).tagged("Ide").is_empty());
 }
 

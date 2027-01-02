@@ -10,7 +10,7 @@ use super::start::Start;
 use super::{instructions, recent};
 use crate::boards::viewed;
 use crate::boards::{Boards, is_missing, read_patiently};
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::icons::logo;
 use crate::saver::board_name;
 use crate::theme;
@@ -193,7 +193,7 @@ pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), Share
             tr!(
                 "project-unopened",
                 folder = shown.to_string(),
-                error = error.to_string()
+                error = explain(&error)
             )
         }
     })?;
@@ -214,7 +214,7 @@ pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), Share
         .map_err(|error| tr!("project-no-window", error = error.to_string()))?;
     cx.update(|cx| bring_to_front(window, cx));
     if let Err(error) = prepared {
-        let problem = tr!("project-unprepared", error = error.to_string());
+        let problem = tr!("project-unprepared", error = explain(&error));
         boards.update(cx, |boards, cx| boards.warn(problem, cx));
     }
     cx.background_spawn({

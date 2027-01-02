@@ -10,7 +10,7 @@ use super::sync::read_patiently;
 use super::trail::Level;
 use super::{Boards, PAUSE, Page, is_missing};
 use crate::canvas::{Canvas, RenamedBoard};
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::saver::moved_path;
 
 const RETRY: Duration = Duration::from_millis(500);
@@ -271,7 +271,7 @@ impl Boards {
             (Err(error), Some(canvas)) => {
                 is_fresh = false;
                 self.look(RETRY, window, cx);
-                let trouble = tr!("board-old", error = error.to_string());
+                let trouble = tr!("board-old", error = explain(&error));
                 (canvas, Some(trouble))
             }
         };
@@ -291,7 +291,7 @@ pub(super) fn describe(folder: &Path, error: &Error) -> SharedString {
         tr!(
             "project-unopened",
             folder = folder.display().to_string(),
-            error = error.to_string()
+            error = explain(error)
         )
     }
 }

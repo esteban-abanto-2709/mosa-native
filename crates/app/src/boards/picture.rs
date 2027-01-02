@@ -14,7 +14,7 @@ use image::{ImageFormat, Rgba, RgbaImage, imageops};
 use crate::boards::{is_missing, read_patiently};
 use crate::canvas::Canvas;
 use crate::canvas::geometry::{Area, Spot, View};
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::images::Images;
 use crate::saver::Saver;
 use crate::{icons, theme};
@@ -320,7 +320,7 @@ pub async fn draw_board(
             tr!(
                 "project-unopened",
                 folder = shown.as_str(),
-                error = error.to_string()
+                error = explain(&error)
             )
             .into()
         }

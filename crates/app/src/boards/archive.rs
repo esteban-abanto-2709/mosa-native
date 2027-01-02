@@ -11,7 +11,7 @@ use gpui_kit::*;
 use super::export::{wait_until_saved, with_ending};
 use super::picture;
 use super::{Boards, Page};
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::saver::{Saver, board_name};
 use crate::theme::palette;
 
@@ -269,7 +269,9 @@ impl Boards {
                 wait_until_saved(&saver, Saver::is_idle, cx).await?;
                 let packing =
                     cx.background_spawn(async move { board::export_zip(&root, &export, &file) });
-                packing.await.map_err(|error| format!("{error}."))?;
+                packing
+                    .await
+                    .map_err(|error| format!("{}.", explain(&error)))?;
                 Ok(Some(tr!("zip-zip-saved")))
             };
             let done = done.await;

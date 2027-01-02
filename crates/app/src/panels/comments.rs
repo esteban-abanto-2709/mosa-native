@@ -162,13 +162,16 @@ impl Render for CommentPanel {
 }
 
 #[cfg(test)]
+use crate::panels::search::label_of;
+
+#[cfg(test)]
 impl CommentPanel {
     pub fn rows(&self) -> Vec<String> {
         let rows = self.found.iter().flat_map(|group| {
             let path = group.about.path.join("/");
             group.hits.iter().map(move |hit| {
                 let comment = hit.comment.as_ref().map_or("", |it| &it.text);
-                format!("{path}:{}: {comment}", hit.label.text)
+                format!("{path}:{}: {comment}", label_of(hit).text)
             })
         });
         rows.collect()

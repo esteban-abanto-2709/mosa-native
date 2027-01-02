@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use board::search::Place;
-use board::{Error, Tags, tag_key};
+use board::{Error, Tags, Where, tag_key};
 use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -11,11 +11,11 @@ use super::card::{BOARD_WIDTH, Placed};
 use super::geometry::{Area, Spot};
 use super::history::{Changes, Step, TagChange, Way};
 use super::{Canvas, OpenTags, Released};
-use crate::i18n::tr;
+use crate::i18n::{self, explain, tr};
 use crate::tags::{TagList, TagNames};
 use crate::theme::palette;
 
-type Edited = (TagChange, Vec<String>);
+type Edited = (TagChange, Vec<Where>);
 
 pub(super) const SIZE: f64 = 24.0;
 pub(super) const OUT: f64 = 10.0;
@@ -190,14 +190,14 @@ impl Canvas {
                     Ok((back, left)) => {
                         this.follow_tag(&done_to);
                         if !left.is_empty() {
-                            let left = left.join(", ");
+                            let left = i18n::list(&left);
                             this.warn(tr!("warn-cant-tag-in", action = action, boards = left), cx);
                         }
                         Some(Step::Tag(back))
                     }
                     Err(error) => {
                         this.warn(
-                            tr!("warn-cant-tag", action = action, error = error.to_string()),
+                            tr!("warn-cant-tag", action = action, error = explain(&error)),
                             cx,
                         );
                         if let Some(way) = way {

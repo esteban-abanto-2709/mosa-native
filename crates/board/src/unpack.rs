@@ -14,12 +14,14 @@ use crate::tags::{TAGS_FILE, TagFile, add_tags};
 use crate::title::{free_folder, read_title};
 use crate::transfer::{put, remove};
 use crate::trash::board_dir;
-use crate::{Card, Error, IGNORED, LAYOUT_FILE, Layout, is_cover, replace, temporary_beside};
+use crate::{
+    Card, Error, IGNORED, LAYOUT_FILE, Layout, ZipFlaw, is_cover, replace, temporary_beside,
+};
 
 const FREE_SIZE: u64 = 128 << 20;
 const MOST_GROWTH: u64 = 100;
-const DAMAGED: Error = Error::BadZip("it is damaged");
-const UNSAFE: Error = Error::BadZip("it has files with names that are not safe");
+const DAMAGED: Error = Error::BadZip(ZipFlaw::Damaged);
+const UNSAFE: Error = Error::BadZip(ZipFlaw::UnsafeNames);
 
 pub fn is_exported(zip: &Path) -> bool {
     let archive = File::open(zip).ok().map(BufReader::new);
@@ -102,7 +104,7 @@ fn unpack(zip: &Path, to: &Path) -> Result<(), Error> {
     let mut left = FREE_SIZE.max(file.metadata()?.len().saturating_mul(MOST_GROWTH));
     let mut archive = ZipArchive::new(BufReader::new(file)).map_err(|_| DAMAGED)?;
     if archive.index_for_name(TAGS_FILE).is_none() {
-        return Err(Error::BadZip("it was not exported from Mosa Native"));
+        return Err(Error::BadZip(ZipFlaw::Foreign));
     }
     fs::create_dir(to)?;
     for index in 0..archive.len() {
@@ -138,7 +140,7 @@ fn unpack(zip: &Path, to: &Path) -> Result<(), Error> {
         })?;
         left = left
             .checked_sub(copied)
-            .ok_or(Error::BadZip("it is too big for its size"))?;
+            .ok_or(Error::BadZip(ZipFlaw::TooBig))?;
         drop(file);
         if parts.last() == Some(&LAYOUT_FILE) {
             Layout::read(target.parent().unwrap_or(to)).map_err(|_| DAMAGED)?;

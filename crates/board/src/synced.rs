@@ -13,8 +13,8 @@ use crate::title::read_titles;
 use crate::transfer::split_number;
 use crate::trash::{board_dir, find_in_trash, is_plain, rename_entry};
 use crate::{
-    Card, ColumnChange, Content, Error, Layout, LineChange, Place, Shift, entry_name, normalized,
-    replace,
+    Card, ColumnChange, Content, Error, Layout, LineChange, Place, Shift, Where, entry_name,
+    normalized, replace,
 };
 
 pub(crate) const EXTENSION: &str = ".synced";
@@ -31,13 +31,13 @@ pub struct Source {
 #[derive(Default)]
 pub(crate) struct Handed {
     pub(crate) copies: Vec<Vec<String>>,
-    pub(crate) left: Vec<String>,
+    pub(crate) left: Vec<Where>,
 }
 
 struct Taken {
     name: String,
     copy: String,
-    left: Vec<String>,
+    left: Vec<Where>,
 }
 
 pub(crate) fn is_synced(name: &str) -> bool {
@@ -263,7 +263,7 @@ pub(crate) fn reclaim(
     item: &[String],
     handed: Option<&Value>,
     is_undo: bool,
-    left: &mut Vec<String>,
+    left: &mut Vec<Where>,
 ) -> Option<String> {
     let handed: Vec<Vec<String>> = handed
         .and_then(|handed| serde_json::from_value(handed.clone()).ok())
@@ -285,7 +285,7 @@ pub(crate) fn reclaim(
                 }
             }
             Ok(None) => {}
-            Err(_) => left.push(at.join("/")),
+            Err(_) => left.push(Where::Inside(at.join("/"))),
         }
     }
     name

@@ -206,6 +206,9 @@ impl Render for TagPanel {
 }
 
 #[cfg(test)]
+use crate::panels::search::label_of;
+
+#[cfg(test)]
 impl TagPanel {
     pub fn rows(&self, cx: &App) -> Vec<String> {
         if self.current(cx).is_none() {
@@ -220,7 +223,7 @@ impl TagPanel {
             group
                 .hits
                 .iter()
-                .map(move |hit| format!("{path}:{}", hit.label.text))
+                .map(move |hit| format!("{path}:{}", label_of(hit).text))
         });
         hits.collect()
     }

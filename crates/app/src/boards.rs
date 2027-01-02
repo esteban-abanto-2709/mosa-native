@@ -19,7 +19,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use board::search::Place;
-use board::{Contents, Error};
+use board::{Contents, Error, Where};
 use gpui_kit::base::input::Escape;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, WindowExt};
@@ -36,7 +36,7 @@ use crate::canvas::{
     Canvas, Clip, Commented, CopyList, FindCard, FollowLink, Importing, Marked, OpenBoard,
     OpenImage, OpenSwatch, OpenTags, Released, TrashedCard, Untrashed, sheet,
 };
-use crate::i18n::tr;
+use crate::i18n::{locate, tr};
 use crate::images::Images;
 use crate::images::editor::{CloseImageEditor, ImageEditor};
 use crate::images::viewer::{CloseViewer, EditShown, Viewer};
@@ -414,11 +414,11 @@ impl Boards {
     }
 }
 
-pub fn describe_left(left: &[String]) -> Option<SharedString> {
+pub fn describe_left(left: &[Where]) -> Option<SharedString> {
     let (first, others) = left.split_first()?;
     Some(tr!(
         "board-links-left",
-        board = first.as_str(),
+        board = locate(first),
         more = others.len()
     ))
 }

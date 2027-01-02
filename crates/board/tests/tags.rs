@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use board::{
-    ColumnChange, Error, Place, Shift, change, clean_tag, find_tag, list_tags, open, read,
+    ColumnChange, Error, Place, Shift, Where, change, clean_tag, find_tag, list_tags, open, read,
     recolor_tag, remove_tag, rename_tag, restore_tag, tag_key, trash, undo_trash,
 };
 use serde_json::{Value, json};
@@ -216,7 +216,10 @@ fn nothing_changes_when_a_file_is_damaged() {
         rename_tag(root, "Idea", "Plan").unwrap_err(),
         remove_tag(root, "Idea").unwrap_err(),
     ] {
-        assert!(error.to_string().contains("A/B"), "{error}");
+        assert!(
+            matches!(&error, Error::Unreadable(left) if left.contains(&Where::Inside("A/B".into()))),
+            "{error:?}"
+        );
     }
     assert_eq!(fs::read(root.join(".mosa/tags.json")).unwrap(), before);
     assert_eq!(tags_of(&root.join("A"), "one.md"), ["Draft", "Idea"]);
@@ -225,7 +228,7 @@ fn nothing_changes_when_a_file_is_damaged() {
         write(root, ".mosa/tags.json", broken);
         let tags = list_tags(root);
         assert_eq!(tags.list.len(), 2);
-        assert!(tags.problem.unwrap().contains(".mosa/tags.json is damaged"));
+        assert!(matches!(*tags.problem.unwrap(), Error::DamagedTags(_)));
         assert!(rename_tag(root, "Idea", "Plan").is_err());
         assert!(recolor_tag(root, "Idea", 0).is_err());
         assert!(remove_tag(root, "Idea").is_err());

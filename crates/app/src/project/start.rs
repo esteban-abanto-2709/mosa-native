@@ -11,7 +11,7 @@ use gpui_kit::*;
 
 use super::create_folder::{create_folder, new_folder};
 use super::{recent, windows};
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::icons::logo;
 use crate::saver::board_name;
 use crate::theme::{self, Palette, palette};
@@ -223,7 +223,7 @@ impl Start {
             if let Some(zip) = zip {
                 board::open_zip(&zip, &folder).map_err(|error| {
                     let _ = fs::remove_dir(&folder);
-                    tr!("start-zip-unopened", error = error.to_string())
+                    tr!("start-zip-unopened", error = explain(&error))
                 })?;
             }
             match board::prepare_project(&folder) {

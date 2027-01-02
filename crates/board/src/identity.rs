@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::references::{Trip, arrives, follow, read_pointer, write_pointer};
 use crate::shortcut::is_shortcut;
 use crate::trash::board_dir;
-use crate::{Error, Layout, entry_name, is_card, normalized};
+use crate::{Error, Layout, Where, entry_name, is_card, normalized};
 
 const DEEPEST: usize = 100;
 
@@ -19,7 +19,7 @@ pub(crate) fn new_id() -> String {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Settled {
     pub moved: Vec<Trip>,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
 }
 
 struct Found {
@@ -74,7 +74,7 @@ pub fn settle(root: &Path) -> Result<Settled, Error> {
         if let Some((target, id)) = project.lead(way)
             && write_pointer(&way.file, &target, &id).is_err()
         {
-            left.push(target.join("/"));
+            left.push(Where::Inside(target.join("/")));
         }
     }
     changed.sort_by_key(|board| !board.receives);

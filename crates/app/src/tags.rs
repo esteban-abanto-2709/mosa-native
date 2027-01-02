@@ -10,7 +10,7 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::theme::tag_ink;
 
 const PAUSE: Duration = Duration::from_millis(100);
@@ -38,7 +38,7 @@ impl TagList {
 
     pub fn problem(&self) -> Option<SharedString> {
         let problem = self.tags.problem.as_ref()?;
-        Some(tr!("tags-unsaved", error = problem.to_string()))
+        Some(tr!("tags-unsaved", error = explain(problem)))
     }
 
     pub fn look(&self, name: &str) -> (String, u32) {
@@ -62,7 +62,8 @@ impl TagList {
     }
 
     pub fn show(&mut self, tags: Tags, cx: &mut Context<Self>) {
-        if self.tags != tags {
+        let told = |tags: &Tags| tags.problem.as_deref().map(explain);
+        if self.tags.list != tags.list || told(&self.tags) != told(&tags) {
             self.tags = tags;
             cx.notify();
         }

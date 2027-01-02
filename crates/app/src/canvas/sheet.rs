@@ -12,7 +12,7 @@ use super::card::Placed;
 use super::history::{Step, Way};
 use super::{Canvas, Released};
 use crate::boards::describe_left;
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 use crate::note::editor::Editor;
 use crate::panels::header_button;
 use crate::project::windows::TITLE_BAR;
@@ -202,7 +202,7 @@ impl Canvas {
                     Err(error) => {
                         let typed = document_name(&typed);
                         this.warn(
-                            tr!("warn-cant-rename", name = typed, error = error.to_string()),
+                            tr!("warn-cant-rename", name = typed, error = explain(&error)),
                             cx,
                         );
                         None

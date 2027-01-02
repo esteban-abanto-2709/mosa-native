@@ -12,7 +12,7 @@ use async_channel::Receiver;
 use board::{Error, Move, Note};
 use gpui_kit::*;
 
-use crate::i18n::tr;
+use crate::i18n::{explain, tr};
 
 const RETRY: Duration = Duration::from_secs(1);
 const LAST_RETRY: Duration = Duration::from_millis(if cfg!(test) { 1 } else { 200 });
@@ -436,7 +436,7 @@ impl Saver {
     fn keep_both(&mut self) {
         for (file, text) in mem::take(&mut self.conflicts) {
             if let Err(error) = board::keep_my_version(&file.folder, &file.name, &text) {
-                self.problem = Some(format!("{file}: {error}").into());
+                self.problem = Some(format!("{file}: {}", explain(&error)).into());
                 self.conflicts.insert(file, text);
             }
         }
@@ -503,7 +503,8 @@ impl Saver {
         };
         for (folder, moves, result) in outcome.moves {
             if let Err(error) = result {
-                self.problem = Some(format!("{}: {error}", board::board_title(&folder)).into());
+                self.problem =
+                    Some(format!("{}: {}", board::board_title(&folder), explain(&error)).into());
                 again.moves.insert(folder, moves);
             }
         }
@@ -519,7 +520,7 @@ impl Saver {
                     self.conflicts.insert(file, text);
                 }
                 Err(error) => {
-                    self.problem = Some(format!("{file}: {error}").into());
+                    self.problem = Some(format!("{file}: {}", explain(&error)).into());
                     again.texts.insert(file, text);
                 }
             }

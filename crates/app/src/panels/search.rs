@@ -628,6 +628,14 @@ pub fn draw_board(
         )
 }
 
+pub fn label_of(hit: &Hit) -> Marked {
+    let mut label = hit.label.clone();
+    if label.text.is_empty() {
+        label.text = tr!("column-untitled").into();
+    }
+    label
+}
+
 pub fn draw_hit(
     id: SharedString,
     hit: &Hit,
@@ -637,6 +645,7 @@ pub fn draw_hit(
 ) -> Stateful<Div> {
     let colors = palette(cx);
     let hover = cx.theme().accent;
+    let label = label_of(hit);
     let icon = match hit.kind {
         Kind::Note => "icons/sticky-note.svg",
         Kind::Board => "icons/layout-dashboard.svg",
@@ -679,7 +688,7 @@ pub fn draw_hit(
     });
     div()
         .id(id)
-        .aria_label(hit.label.text.clone())
+        .aria_label(label.text.clone())
         .relative()
         .flex()
         .gap(px(10.))
@@ -711,7 +720,7 @@ pub fn draw_hit(
                         .truncate()
                         .text_size(px(14.))
                         .line_height(px(20.))
-                        .child(draw_marked(&hit.label, colors.found)),
+                        .child(draw_marked(&label, colors.found)),
                 )
                 .children(chips)
                 .children(comment)
@@ -853,7 +862,7 @@ impl SearchPanel {
 
     pub fn labels(&self) -> Vec<String> {
         let hits = self.groups().flat_map(|(_, hits)| hits);
-        hits.map(|hit| hit.label.text.clone()).collect()
+        hits.map(|hit| label_of(hit).text).collect()
     }
 
     pub fn type_and_enter(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
