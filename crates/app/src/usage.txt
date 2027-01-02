@@ -1,1 +1,2 @@
 Usage: mosa picture <project folder> <image.png> [--board "Menu/Drinks"] [--area "x,y,width,height"]
+       mosa mcp, in the folder of a project: a server for an AI, over MCP

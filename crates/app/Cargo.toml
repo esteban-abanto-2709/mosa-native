@@ -20,6 +20,7 @@ image = { version = "0.25", default-features = false, features = ["bmp", "gif", 
 interprocess = "2"
 jiff = "1"
 markup5ever_rcdom = "0.3"
+mcp = { path = "../mcp" }
 note = { path = "../note" }
 notify = "9"
 rodio = { version = "0.23", default-features = false, features = ["playback", "flac", "mp3", "mp4", "vorbis", "wav"] }
