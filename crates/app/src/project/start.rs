@@ -405,7 +405,7 @@ impl Start {
                     this.open(folder.clone(), window, cx);
                 }))
             });
-        let (start, folder) = (cx.weak_entity(), folder.clone());
+        let (start, folder, is_missing) = (cx.weak_entity(), folder.clone(), *is_missing);
         let more = Button::new("more")
             .ghost()
             .size(px(28.))
@@ -419,7 +419,7 @@ impl Start {
                     PopupMenuItem::new("Remove from list").on_click(move |_, window, cx| {
                         let _ = start.update(cx, |start, cx| start.forget(&removed, window, cx));
                     });
-                menu.item(show).item(remove)
+                menu.when(!is_missing, |menu| menu.item(show)).item(remove)
             });
         div()
             .id(("project", row))
@@ -798,6 +798,15 @@ mod tests {
         cx.update(|window, _| window.find_by_label(label));
     }
 
+    fn options(row: usize, cx: &mut VisualTestContext) -> [bool; 2] {
+        cx.update(|window, cx| window.within(("project", row)).click("more", cx));
+        settle(cx);
+        let shown = ["Show in File Explorer", "Remove from list"]
+            .map(|label| cx.update(|window, _| window.try_find_by_label(label).is_some()));
+        press("escape", cx);
+        shown
+    }
+
     fn will_create(folder: &Path) -> String {
         format!("Your project will be created in {}", folder.display())
     }
@@ -879,14 +888,30 @@ mod tests {
         assert_eq!(rows(&start, cx), 3);
         assert_eq!(chosen(&start, cx).unwrap(), "Garden Party");
         let label = format!("Año 1, Folder not found: {}", folder.display());
-        cx.update(|window, _| window.find_by_label(&label));
+        shows(&label, cx);
+        assert_eq!(options(0, cx), [false, true]);
 
         fs::rename(dir.path().join("Moved"), &folder).unwrap();
         start.update(cx, |start, cx| start.find_missing(cx));
         settle(cx);
+        assert_eq!(options(0, cx), [true, true]);
         assert_eq!(chosen(&start, cx).unwrap(), "Año 1");
         press("enter", cx);
         assert!(is_open(cx));
+    }
+
+    #[gpui_kit::test]
+    fn a_missing_project_can_be_removed(cx: &mut TestAppContext) {
+        let (dir, file) = prepare();
+        fs::remove_dir_all(dir.path().join(NAMES[0])).unwrap();
+        let (start, cx) = start(&file, cx);
+        cx.update(|window, cx| window.within(("project", 0usize)).click("more", cx));
+        settle(cx);
+        press("down", cx);
+        press("enter", cx);
+        assert_eq!(rows(&start, cx), 2);
+        let left = NAMES[1..].iter().map(|name| dir.path().join(name));
+        assert_eq!(recent::read(&file).unwrap(), left.collect::<Vec<_>>());
     }
 
     #[gpui_kit::test]
