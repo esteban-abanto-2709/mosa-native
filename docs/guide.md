@@ -32,6 +32,7 @@ Everything Mosa Native does, and how it keeps your ideas in files. To get the ap
 - [Audio](#audio)
 - [Markdown in notes](#markdown-in-notes)
 - [Exporting an image](#exporting-an-image)
+- [Sharing a board or a project](#sharing-a-board-or-a-project)
 - [Picture of a board](#picture-of-a-board)
 - [Working with an AI](#working-with-an-ai)
 - [Size, speed and memory](#size-speed-and-memory)
@@ -151,6 +152,7 @@ it.
 | Click the dots under Board       | Offers a color, a document and a heading    |
 | Click Upload                     | Chooses files from the computer             |
 | Drop files on the board          | Adds them where they are dropped            |
+| Drop a ZIP made by this app      | Asks to import it or keep it as a file      |
 | `Ctrl` + `V`                     | Adds the copied image, files or web address |
 | `Ctrl` + `V`                     | Creates a note with the copied text         |
 | `Ctrl` + `C`, `X`                | Copies the selected cards, or cuts them     |
@@ -479,6 +481,32 @@ in use. It does not show the dots, the selection or the cards in Unsorted. An im
 pixels, and 16,384 on each side: a board that needs more is made smaller, and the app says so.
 
 It can't be saved inside the project, where it would become a card. Exporting changes nothing on the board.
+
+## Sharing a board or a project
+
+**Export as ZIP**, in the **Export** menu, puts a board in one file that you can give to someone else.
+
+- **This board** has the open board and the boards inside it, with its title, icon, color and cover. **Whole
+  project** has every board.
+- **Tags** and **Comments** go in unless you turn them off. A board takes only the tags that it uses.
+- A shortcut or a synced copy that leads outside the board goes in as a note: the synced copy with its text, and
+  the shortcut with the title of its board. A link to a board or note outside goes in as plain text.
+- What you don't see on the boards stays out: the trash, hidden files, and the instructions for an AI in
+  `.claude`, `CLAUDE.md` and `CLAUDE.local.md`.
+
+It can't be saved inside the project. Exporting changes nothing in it.
+
+There are two ways to use a ZIP, and both work with a board and with a whole project:
+
+- **As one more board of an open project:** choose **Import a ZIP** in the **Export** menu, or drop the file on the
+  board. If you drop it, the app asks if you want the board or only the file. The board keeps its title, and
+  importing the same ZIP again makes another board. Nothing that was there changes: when a tag is in both, it keeps
+  the color of the project. `Ctrl` + `Z` moves the imported board to the trash.
+- **As a new project:** on the start screen, **Open ZIP as project** asks for a name and a location.
+
+The ZIP is a normal one, with the folder of a project inside. The app refuses a ZIP that is damaged, that was not
+made by it or that tries to write outside its folder, and leaves nothing behind. It also ignores instructions for an
+AI that come in a ZIP.
 
 ## Picture of a board
 
