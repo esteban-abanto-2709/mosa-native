@@ -15,13 +15,16 @@ hand. What was changed:
 - `src/events.rs`: a hand is shown, and taken away, at once. Windows only asks for a new cursor when
   the mouse moves with no button pressed, so without this the closed hand appeared after the drag.
   The other cursors work as before.
+- `src/window.rs`: the title of a question of Windows is the name of the app. The published version
+  writes `Warning`, in English in every language.
 
 ### When GPUI is updated
 
 A copy of another version is not used, and Cargo only gives a warning. So, when `Cargo.lock` asks for
 a new version of `gpui_platform_windows`:
 
-1. Check if the new version already shows the hands. If it does, delete this folder and its lines in
-   `Cargo.toml`.
+1. Check if the new version already shows the hands, and lets the app choose that title. If it
+   does both, delete this folder and its lines in `Cargo.toml`.
 2. If not, replace the copy with the new version and make the same changes.
 3. Move the board with the middle button: the hand must be closed until the button is released.
+4. Open a card of a `.bat` file: the title of the question must be `Mosa Native`.

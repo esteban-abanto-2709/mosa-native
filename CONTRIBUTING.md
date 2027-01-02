@@ -82,7 +82,8 @@ cargo test -p mosa-native every_translation -- --nocapture
 The same command says if something in a file is badly written, and near which line.
 
 **To see it,** [run the app](#run-the-app) and choose the language in **View**, or at the bottom right of
-the start window. The list appears when there is more than one language.
+the start window. Look at the toolbar, the menus and the panels, also with a low window: if a text is cut
+off or touches an edge, look for a shorter one.
 
 The files use [Fluent](https://projectfluent.org/fluent/guide/):
 
@@ -99,7 +100,11 @@ The files use [Fluent](https://projectfluent.org/fluent/guide/):
       }
   ```
 
-- Leave shortcuts such as `Ctrl+0`, and names of files such as `board.json`, as they are.
+- Leave shortcuts such as `Ctrl+0`, and names of files such as `board.json`, as they are. The exception is
+  `card-key-delete`: write the name that the `Delete` key has on keyboards in your language.
+- Always use the same word for the same thing, such as board, card or tag. Choose those words first.
+- The texts that start with `error-` go after another sentence and a colon, so they start in lower case and
+  have no final dot.
 
 **If you write code,** no text that people read goes in it. Add it to the English file and use it with
 `tr!("its-name")`. Write whole sentences, never parts that the code joins: other languages have
