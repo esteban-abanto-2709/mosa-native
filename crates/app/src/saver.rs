@@ -76,6 +76,7 @@ impl Changes {
 }
 
 struct Job {
+    root: Option<PathBuf>,
     moves: BTreeMap<PathBuf, Moves>,
     texts: Vec<(File, Option<Note>, String)>,
     work: Vec<Work>,
@@ -90,6 +91,7 @@ struct Outcome {
 
 impl Job {
     fn run(self) -> Outcome {
+        let _lock = self.root.as_deref().map(board::lock);
         let place = |(folder, moves): (PathBuf, Moves)| {
             let list: Vec<_> = moves.values().cloned().collect();
             let result = if folder.is_dir() {
@@ -160,6 +162,7 @@ impl Running {
 
 #[derive(Default)]
 pub struct Saver {
+    root: Option<PathBuf>,
     waiting: VecDeque<Changes>,
     notes: HashMap<File, Note>,
     saving: BTreeMap<File, String>,
@@ -174,6 +177,13 @@ pub struct Saver {
 }
 
 impl Saver {
+    pub fn new(root: PathBuf) -> Self {
+        Self {
+            root: Some(root),
+            ..Self::default()
+        }
+    }
+
     pub fn problem(&self) -> Option<SharedString> {
         self.problem.clone()
     }
@@ -434,6 +444,8 @@ impl Saver {
     }
 
     fn keep_both(&mut self) {
+        let root = self.root.as_deref().filter(|_| !self.conflicts.is_empty());
+        let _lock = root.map(board::lock);
         for (file, text) in mem::take(&mut self.conflicts) {
             if let Err(error) = board::keep_my_version(&file.folder, &file.name, &text) {
                 self.problem = Some(format!("{file}: {}", explain(&error)).into());
@@ -486,6 +498,7 @@ impl Saver {
             (file, before, text)
         });
         Job {
+            root: self.root.clone(),
             moves: waiting.moves,
             texts: texts.collect(),
             work: waiting.work,
