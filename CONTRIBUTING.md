@@ -48,6 +48,7 @@ Only one copy of the app runs at a time. To try a change in the code, close the 
 | -------------- | ------------------------------------------------- |
 | `crates/app`   | The app: window, canvas and mouse                 |
 | `crates/board` | Reads and saves boards, without any interface     |
+| `crates/mcp`   | The server that gives an AI tools for the boards  |
 | `crates/note`  | Reads and edits the Markdown of a note            |
 | `docs`         | The guide, how to publish a version, and images   |
 | `scripts`      | What the release needs besides Cargo              |

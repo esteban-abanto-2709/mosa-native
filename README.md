@@ -49,14 +49,15 @@ arranges the cards, and they show up while you watch.
 
 <img src="docs/images/with-an-ai.gif" alt="An empty board fills with a storyboard, arrows and notes while an AI writes its files" width="100%">
 
-**With [Claude Code](https://claude.com/claude-code) there is nothing to set up.** Open a folder in Mosa
+**With [Claude Code](https://claude.com/claude-code) there is almost nothing to set up.** Open a folder in Mosa
 Native, start Claude Code in that folder and ask:
 
 > Turn the story into a trailer of thirty seconds. Six shots, with arrows between them.
 
-The app leaves instructions in the folder, so it already knows how cards are stored, how to place them
-without overlaps, and how to look at a picture of the board to check its work. With another AI, ask it to
-read `.claude/rules/mosa-native.md` first. [More about working with an AI](docs/guide.md#working-with-an-ai).
+Accept the `mosa` server when it asks: with it, the AI adds and moves cards without undoing what you move at
+the same time. The app also leaves instructions in the folder, so it already knows how cards are stored, how
+to place them without overlaps, and how to look at a picture of the board to check its work. With another AI,
+ask it to read `.claude/rules/mosa-native.md` first. [More about working with an AI](docs/guide.md#working-with-an-ai).
 
 ## Your ideas are yours
 
