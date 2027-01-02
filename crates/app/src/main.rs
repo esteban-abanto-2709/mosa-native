@@ -6,7 +6,6 @@ mod boards;
 mod canvas;
 mod colors;
 mod comment_panel;
-mod create;
 mod editor;
 mod format_bar;
 mod geometry;
@@ -16,17 +15,14 @@ mod icon_picker;
 mod icons;
 mod image_editor;
 mod images;
-mod instructions;
 mod lines;
 mod note;
 mod picture;
 mod previews;
-mod recent;
+mod project;
 mod saver;
 mod search;
 mod side_panel;
-mod single;
-mod start;
 mod tag_menu;
 mod tag_panel;
 mod tags;
@@ -38,14 +34,14 @@ mod view_menu;
 mod viewed;
 mod viewer;
 mod watcher;
-mod windows;
 
 use std::env;
 use std::path::{PathBuf, absolute};
 
 use gpui_kit::*;
 
-use crate::single::Copy;
+use crate::project::single::{self, Copy};
+use crate::project::{recent, windows};
 
 fn main() {
     if env::args_os()

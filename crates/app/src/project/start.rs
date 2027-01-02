@@ -9,11 +9,11 @@ use gpui_kit::component::{Icon, IconName, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use crate::create::create_folder;
+use super::create_folder::create_folder;
+use super::{recent, windows};
 use crate::icons::logo;
 use crate::saver::board_name;
 use crate::theme::{self, Palette, palette};
-use crate::{recent, windows};
 
 const NO_BREAK_COLON: &str = ":\u{2060}";
 

@@ -29,6 +29,7 @@ use crate::history::Way;
 use crate::icon_picker::{IconEvent, IconPicker};
 use crate::image_editor::{CloseImageEditor, ImageEditor};
 use crate::images::Images;
+use crate::project::windows;
 use crate::saver::{Saver, moved_path};
 use crate::search::{SearchEvent, SearchPanel};
 use crate::side_panel::PanelEvent;
@@ -43,7 +44,6 @@ use crate::view_menu;
 use crate::viewed::{self, Viewed};
 use crate::viewer::{CloseViewer, EditShown, Viewer};
 use crate::watcher::{self, Change};
-use crate::windows;
 
 mod archive;
 mod export;

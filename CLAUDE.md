@@ -35,7 +35,7 @@ board; then images, nested boards, lines and columns.
 - **Moving never waits for the disk:** while the app is open, what is on screen is the truth.
   Files are written in the background, and an older read never moves a card back.
 - **Testing:** always on a copy of the boards, never on the originals.
-- **Instructions for the AI:** the app writes `crates/app/src/instructions.md` in each folder it
+- **Instructions for the AI:** the app writes `crates/app/src/project/instructions.md` in each folder it
   opens, as `.claude/rules/mosa-native.md`. Whoever changes the file format, or what the app can
   show, updates it in the same pull request.
 - **Structure:** a Cargo workspace, with each part in its own folder inside `crates/`.
