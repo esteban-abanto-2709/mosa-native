@@ -44,6 +44,7 @@ use crate::viewer::{CloseViewer, EditShown, Viewer};
 use crate::watcher::{self, Change};
 use crate::windows;
 
+mod archive;
 mod export;
 
 const PATH_HEIGHT: Pixels = px(44.);
@@ -2073,6 +2074,7 @@ impl Render for Boards {
 
 #[cfg(test)]
 mod tests {
+    mod archive;
     mod card_menu;
     mod clip;
     mod convert;

@@ -24,6 +24,7 @@ const NOTE_PAINT: Duration = Duration::from_millis(50);
 const NOTE_TIME: Duration = Duration::from_secs(3);
 const LONG_NOTE_TIME: Duration = Duration::from_secs(8);
 const HINT: &str = "Drag over the part to export. Press Escape to cancel.";
+const IMAGE: &str = "png";
 const WORKING: &str = "Exporting the image...";
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
 
@@ -132,35 +133,49 @@ impl Boards {
                 let file = match asked {
                     None => None,
                     Some(asked) => match asked.await {
-                        Ok(Ok(Some(file))) => Some(choose_file(file, &order.root)?),
+                        Ok(Ok(Some(file))) => Some(choose_image(file, &order.root)?),
                         Ok(Err(error)) => return Err(error.to_string()),
                         _ => return Ok(None),
                     },
                 };
-                let _ = this.update(cx, |this, cx| {
-                    this.exporting.hiding = None;
-                    this.exporting.note = Some(WORKING.into());
-                    cx.notify();
-                });
+                let _ = this.update(cx, |this, cx| this.show_working(WORKING, cx));
                 cx.background_executor().timer(NOTE_PAINT).await;
-                wait_until_saved(&saver, &order, cx).await?;
+                let mut folder = order.root.clone();
+                folder.extend(&order.path);
+                let is_saved = |saver: &Saver| saver.settled(&folder).is_some();
+                wait_until_saved(&saver, is_saved, cx).await?;
                 order.fill(file, cx).await.map(Some)
             };
             let done = done.await;
-            let _ = this.update(cx, |this, cx| {
-                this.exporting.is_busy = false;
-                this.exporting.note = None;
-                if let Ok(Some(note)) = &done {
-                    this.tell(note.clone(), cx);
-                }
-                cx.notify();
-            });
-            if let Err(problem) = done {
-                let problem = format!("The image was not exported. {problem}");
-                let _ = canvas.update(cx, |canvas, cx| canvas.warn(problem, cx));
-            }
+            let done = done.map_err(|problem| format!("The image was not exported. {problem}"));
+            let _ = this.update(cx, |this, cx| this.end_export(&canvas, done, cx));
         })
         .detach();
+    }
+
+    pub(super) fn show_working(&mut self, note: &'static str, cx: &mut Context<Self>) {
+        self.exporting.is_busy = true;
+        self.exporting.hiding = None;
+        self.exporting.note = Some(note.into());
+        cx.notify();
+    }
+
+    pub(super) fn end_export(
+        &mut self,
+        canvas: &WeakEntity<Canvas>,
+        done: Result<Option<SharedString>, String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.exporting.is_busy = false;
+        self.exporting.note = None;
+        match done {
+            Ok(Some(note)) => self.tell(note, cx),
+            Ok(None) => {}
+            Err(problem) => {
+                let _ = canvas.update(cx, |canvas, cx| canvas.warn(problem, cx));
+            }
+        }
+        cx.notify();
     }
 
     pub(super) fn image_name(&self, cx: &App) -> String {
@@ -254,6 +269,15 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
         };
         draw_item(id, label, icon, is_empty, on_click, cx)
     };
+    let zip = {
+        let (popover, boards) = (popover.clone(), boards.clone());
+        let on_click = move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+            popover.update(cx, |popover, cx| popover.dismiss(window, cx));
+            boards.update(cx, |boards, cx| boards.ask_to_export(window, cx));
+        };
+        let icon = "icons/file-archive.svg";
+        draw_item("export-zip", "Export as ZIP...", icon, false, on_click, cx)
+    };
     let items = |ids: [&'static str; 2], is_part| {
         let (image, copy) = ("icons/file-image.svg", "icons/copy.svg");
         [
@@ -299,9 +323,14 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
                 .child("Transparent background")
                 .child(switch),
         )
+        .child(
+            draw_section("Share as a ZIP", [zip])
+                .border_t_1()
+                .border_color(cx.theme().border),
+        )
 }
 
-fn draw_section(title: &'static str, items: [AnyElement; 2]) -> Div {
+fn draw_section<const N: usize>(title: &'static str, items: [AnyElement; N]) -> Div {
     div()
         .pt_6()
         .pb(px(13.))
@@ -358,37 +387,38 @@ fn draw_item(
         .into_any_element()
 }
 
-fn choose_file(chosen: PathBuf, root: &Path) -> Result<PathBuf, String> {
-    let is_png = chosen
-        .extension()
-        .is_some_and(|end| end.eq_ignore_ascii_case("png"));
-    let file = if is_png {
-        chosen
-    } else {
-        let name = board_name(&chosen);
-        let file = chosen.with_file_name(format!("{name}.png"));
-        if file.exists() {
-            return Err(format!(
-                "There is already an image called {name}.png in that folder."
-            ));
-        }
-        file
-    };
+fn choose_image(chosen: PathBuf, root: &Path) -> Result<PathBuf, String> {
+    let file = with_ending(chosen, IMAGE, "an image")?;
     picture::check_image(&file, root)?;
     Ok(file)
 }
 
-async fn wait_until_saved(
+pub(super) fn with_ending(chosen: PathBuf, ending: &str, what: &str) -> Result<PathBuf, String> {
+    let has_ending = chosen
+        .extension()
+        .is_some_and(|end| end.eq_ignore_ascii_case(ending));
+    if has_ending {
+        return Ok(chosen);
+    }
+    let name = board_name(&chosen);
+    let file = chosen.with_file_name(format!("{name}.{ending}"));
+    if file.exists() {
+        return Err(format!(
+            "There is already {what} called {name}.{ending} in that folder."
+        ));
+    }
+    Ok(file)
+}
+
+pub(super) async fn wait_until_saved(
     saver: &Entity<Saver>,
-    order: &Order,
+    is_saved: impl Fn(&Saver) -> bool,
     cx: &mut AsyncApp,
 ) -> Result<(), String> {
-    let mut folder = order.root.clone();
-    folder.extend(&order.path);
     loop {
         let (is_stuck, is_saved) = saver.read_with(cx, |saver, _| {
             let is_stuck = saver.problem().is_some() || saver.conflict().is_some();
-            (is_stuck, saver.settled(&folder).is_some())
+            (is_stuck, is_saved(saver))
         });
         if is_stuck {
             return Err("Your last changes are not saved yet.".into());
@@ -444,7 +474,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("Story");
         fs::create_dir(&root).unwrap();
-        let choose = |name: &str| choose_file(dir.path().join(name), &root);
+        let choose = |name: &str| choose_image(dir.path().join(name), &root);
         let found = |name: &str| Ok(dir.path().join(name));
         assert_eq!(choose("Act 1.5"), found("Act 1.5.png"));
         assert_eq!(choose("a.PNG"), found("a.PNG"));

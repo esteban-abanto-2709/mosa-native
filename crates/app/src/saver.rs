@@ -247,6 +247,13 @@ impl Saver {
         (!busy).then_some(self.changes)
     }
 
+    pub fn is_idle(&self) -> bool {
+        !self.working
+            && self.moving.is_empty()
+            && self.saving.is_empty()
+            && self.waiting.iter().all(Changes::is_empty)
+    }
+
     pub fn opened(&mut self, file: File, note: Note) {
         self.notes.insert(file, note);
     }
