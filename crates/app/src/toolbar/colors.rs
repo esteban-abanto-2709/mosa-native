@@ -5,22 +5,25 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use crate::i18n::tr;
 use crate::theme::palette;
 
-const COLORS: [(&str, u32); 12] = [
-    ("Light grey", 0xbbbec3),
-    ("Grey", 0x5f6672),
-    ("Teal", 0x62dbc8),
-    ("Green", 0x7cd651),
-    ("Brown", 0xd58558),
-    ("Yellow", 0xffd14d),
-    ("Orange", 0xff8d48),
-    ("Red", 0xff5757),
-    ("Pink", 0xff6ed4),
-    ("Purple", 0xad6fff),
-    ("Blue", 0x4ebafd),
-    ("Dark blue", 0x5882f8),
-];
+fn colors() -> [(&'static str, SharedString, u32); 12] {
+    [
+        ("Light grey", tr!("color-light-grey"), 0xbbbec3),
+        ("Grey", tr!("color-grey"), 0x5f6672),
+        ("Teal", tr!("color-teal"), 0x62dbc8),
+        ("Green", tr!("color-green"), 0x7cd651),
+        ("Brown", tr!("color-brown"), 0xd58558),
+        ("Yellow", tr!("color-yellow"), 0xffd14d),
+        ("Orange", tr!("color-orange"), 0xff8d48),
+        ("Red", tr!("color-red"), 0xff5757),
+        ("Pink", tr!("color-pink"), 0xff6ed4),
+        ("Purple", tr!("color-purple"), 0xad6fff),
+        ("Blue", tr!("color-blue"), 0x4ebafd),
+        ("Dark blue", tr!("color-dark-blue"), 0x5882f8),
+    ]
+}
 const CELL: Pixels = px(24.);
 const GAP: Pixels = px(8.);
 const PADDING: Pixels = px(16.);
@@ -102,7 +105,8 @@ impl ColorPanel {
 
     fn render_cell(
         &self,
-        name: &'static str,
+        id: &'static str,
+        name: SharedString,
         color: Option<u32>,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
@@ -114,10 +118,10 @@ impl ColorPanel {
             ]
         };
         let cell = div()
-            .id(name)
+            .id(id)
             .test_support()
             .role(Role::Button)
-            .aria_label(name)
+            .aria_label(name.clone())
             .tab_index(0)
             .size(CELL)
             .rounded(px(3.))
@@ -126,7 +130,7 @@ impl ColorPanel {
                 let ring = ring(2.);
                 move |cell| cell.shadow(ring)
             })
-            .tooltip(move |window, cx| Tooltip::new(name).build(window, cx))
+            .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
             .on_click(cx.listener(move |_, _, _, cx| cx.emit(ColorEvent::Pick(color))));
         match color {
             Some(color) if self.current == Some(color) => cell.bg(rgb(color)).shadow(ring(2.)),
@@ -167,13 +171,15 @@ fn read_hex(typed: &str) -> Option<u32> {
 impl Render for ColorPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let sample = self.typed(cx).or(self.current);
-        let clear = self.can_clear.then_some(("No color", None));
+        let clear = self
+            .can_clear
+            .then_some(("No color", tr!("color-no-color"), None));
         let cells = clear
             .into_iter()
-            .chain(COLORS.map(|(name, color)| (name, Some(color))));
+            .chain(colors().map(|(id, name, color)| (id, name, Some(color))));
         let field = Input::new(&self.field)
             .id("hex")
-            .aria_label("Hex code of the color")
+            .aria_label(tr!("color-hex"))
             .h(px(28.))
             .text_size(px(12.))
             .font_family(cx.theme().mono_font_family.clone())
@@ -181,7 +187,7 @@ impl Render for ColorPanel {
         div()
             .id("colors")
             .role(Role::Group)
-            .aria_label("Colors")
+            .aria_label(tr!("color-group"))
             .on_action(cx.listener(|_, _: &Escape, _, cx| cx.emit(ColorEvent::Close)))
             .flex()
             .flex_col()
@@ -193,7 +199,7 @@ impl Render for ColorPanel {
                     .flex()
                     .flex_wrap()
                     .gap(GAP)
-                    .children(cells.map(|(name, color)| self.render_cell(name, color, cx))),
+                    .children(cells.map(|(id, name, color)| self.render_cell(id, name, color, cx))),
             )
             .child(
                 div()
@@ -217,7 +223,7 @@ impl Render for ColorPanel {
                         .text_size(px(12.))
                         .line_height(px(16.))
                         .text_color(palette(cx).error)
-                        .child("Write a hex code, such as #5882F8."),
+                        .child(tr!("color-wrong", example = "#5882F8")),
                 )
             })
     }

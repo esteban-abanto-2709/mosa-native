@@ -6,6 +6,7 @@ use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use crate::i18n::tr;
 use crate::images::Images;
 use crate::panels::search::{crumb_of, draw_board};
 
@@ -28,7 +29,7 @@ impl EventEmitter<PickBoard> for BoardPicker {}
 impl BoardPicker {
     pub fn new(root: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let field = cx.new(|cx| {
-            let field = InputState::new(window, cx).placeholder("Search boards");
+            let field = InputState::new(window, cx).placeholder(tr!("board-picker-search-boards"));
             field.focus(window, cx);
             field
         });
@@ -93,8 +94,8 @@ impl Render for BoardPicker {
             .collect();
         let notice = rows.is_empty().then(|| {
             let text = match &self.texts {
-                Some(_) => "No results.",
-                None => "Loading\u{2026}",
+                Some(_) => tr!("board-picker-no-results"),
+                None => tr!("board-picker-loading"),
             };
             div()
                 .px(px(12.))
@@ -127,14 +128,14 @@ impl Render for BoardPicker {
                         Input::new(&self.field)
                             .id("board-search")
                             .appearance(false)
-                            .aria_label("Search boards"),
+                            .aria_label(tr!("board-picker-search-boards")),
                     ),
             )
             .child(
                 div()
                     .id("board-list")
                     .role(Role::ListBox)
-                    .aria_label("Boards")
+                    .aria_label(tr!("board-picker-boards"))
                     .max_h(LIST_HEIGHT)
                     .overflow_y_scroll()
                     .py(px(4.))
