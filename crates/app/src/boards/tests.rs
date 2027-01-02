@@ -32,11 +32,14 @@ use tempfile::TempDir;
 
 use std::path::Path;
 
+use super::trail::Level;
 use super::travel::Visit;
 use super::*;
+use crate::canvas::Crumb;
 use crate::canvas::RenamedBoard;
 use crate::canvas::geometry::{Spot, View};
 use crate::canvas::grid::snap;
+use crate::canvas::history::Way;
 use crate::theme::{self, Choice};
 
 fn copy(from: &Path, to: &Path) {
