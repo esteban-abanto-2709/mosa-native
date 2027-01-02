@@ -9,12 +9,14 @@ use gpui_kit::component::{Icon, IconName, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use super::create_folder::create_folder;
+use super::create_folder::{create_folder, new_folder};
 use super::{recent, windows};
 use crate::icons::logo;
 use crate::saver::board_name;
 use crate::theme::{self, Palette, palette};
 
+const CREATE: &str = "Create new project";
+const OPEN_ZIP: &str = "Open ZIP as project";
 const NO_BREAK_COLON: &str = ":\u{2060}";
 
 struct Project {
@@ -73,10 +75,10 @@ impl Start {
             _ => {}
         })
         .detach();
-        cx.subscribe_in(&name, window, |this, _, event, window, cx| {
-            if matches!(event, InputEvent::PressEnter { .. }) {
-                this.create(window, cx);
-            }
+        cx.subscribe_in(&name, window, |this, _, event, window, cx| match event {
+            InputEvent::Change => cx.notify(),
+            InputEvent::PressEnter { .. } => this.create(window, cx),
+            _ => {}
         })
         .detach();
         cx.observe_window_activation(window, |this, window, cx| {
@@ -444,7 +446,7 @@ impl Start {
             .child(
                 row(colors)
                     .child(about(
-                        "Create new project",
+                        CREATE,
                         "Create a new Mosa project under a folder.",
                         colors,
                     ))
@@ -464,7 +466,7 @@ impl Start {
                 row(colors)
                     .border_t_1()
                     .child(about(
-                        "Open ZIP as project",
+                        OPEN_ZIP,
                         "Choose a ZIP exported from Mosa Native.",
                         colors,
                     ))
@@ -472,7 +474,7 @@ impl Start {
             )
     }
 
-    fn render_form(&self, colors: &Palette, cx: &Context<Self>) -> Div {
+    fn render_form(&self, colors: &Palette, cx: &Context<Self>) -> AnyElement {
         let name = Input::new(&self.name)
             .id("name")
             .aria_label("Project name")
@@ -481,7 +483,11 @@ impl Start {
             .text_size(px(13.));
         let browse =
             button("pick-parent", "Browse").on_click(cx.listener(|this, _, window, cx| {
-                this.pick(false, |this, folder, _, _| this.parent = folder, window, cx);
+                let picked = |this: &mut Self, folder, _: &mut Window, cx: &mut Context<Self>| {
+                    this.parent = folder;
+                    cx.notify();
+                };
+                this.pick(false, picked, window, cx);
             }));
         let back = button("back", "Back").on_click(cx.listener(|this, _, window, cx| {
             this.zip = None;
@@ -490,31 +496,76 @@ impl Start {
         let create = button("create", "Create")
             .primary()
             .on_click(cx.listener(|this, _, window, cx| this.create(window, cx)));
-        let parent = self.parent.display().to_string();
+        let title = if self.zip.is_some() { OPEN_ZIP } else { CREATE };
+        let parent = SharedString::from(self.parent.display().to_string());
+        let location = div()
+            .id("location")
+            .test_support()
+            .role(Role::Group)
+            .aria_label(format!("Location: {parent}"))
+            .flex_1()
+            .min_w_0()
+            .h(px(30.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(10.))
+            .rounded(px(6.))
+            .border_1()
+            .border_color(colors.button_edge)
+            .bg(colors.page)
+            .child(
+                Icon::new(IconName::Folder)
+                    .small()
+                    .flex_none()
+                    .text_color(colors.muted),
+            )
+            .child(div().min_w_0().truncate().child(parent));
+        let result = SharedString::from(self.result(cx));
         panel(colors)
+            .id("form")
+            .test_support()
+            .role(Role::Group)
+            .aria_label(title)
+            .py(px(20.))
             .child(
-                row(colors)
-                    .child(about(
-                        "Project name",
-                        "The new folder will have this name.",
-                        colors,
-                    ))
-                    .child(div().flex_none().w(px(200.)).child(name)),
+                div()
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            )
+            .child(div().mt(px(16.)).mb(px(6.)).child("Project name"))
+            .child(name)
+            .child(div().mt(px(16.)).mb(px(6.)).child("Location"))
+            .child(div().flex().gap(px(8.)).child(location).child(browse))
+            .child(
+                div()
+                    .id("result")
+                    .test_support()
+                    .role(Role::Status)
+                    .aria_label(result.clone())
+                    .mt(px(10.))
+                    .text_size(px(12.))
+                    .text_color(colors.muted)
+                    .child(result.replace(':', NO_BREAK_COLON)),
             )
             .child(
-                row(colors)
-                    .border_t_1()
-                    .child(about("Location", parent, colors))
-                    .child(browse),
-            )
-            .child(
-                row(colors)
-                    .border_t_1()
+                div()
+                    .mt(px(20.))
+                    .flex()
                     .justify_end()
                     .gap(px(8.))
                     .child(back)
                     .child(create),
             )
+            .into_any_element()
+    }
+
+    fn result(&self, cx: &App) -> String {
+        match new_folder(&self.parent, &self.name.read(cx).value()) {
+            Ok(folder) => format!("Your project will be created in {}", folder.display()),
+            Err(_) => "A new folder with this name will be created there.".to_string(),
+        }
     }
 }
 
@@ -606,7 +657,7 @@ impl Render for Start {
         let panel = if self.is_creating {
             self.render_form(&colors, cx)
         } else {
-            self.render_actions(&colors, cx)
+            self.render_actions(&colors, cx).into_any_element()
         };
         let problem = self.problem.clone().map(|problem| {
             div()
@@ -743,6 +794,14 @@ mod tests {
         settle(cx);
     }
 
+    fn shows(label: &str, cx: &mut VisualTestContext) {
+        cx.update(|window, _| window.find_by_label(label));
+    }
+
+    fn will_create(folder: &Path) -> String {
+        format!("Your project will be created in {}", folder.display())
+    }
+
     fn chosen(start: &Entity<Start>, cx: &mut VisualTestContext) -> Option<String> {
         start.read_with(cx, |start, cx| {
             let folder = start.chosen(&start.found(cx))?;
@@ -837,17 +896,24 @@ mod tests {
         click("new", cx);
         click("back", cx);
         click("new", cx);
+        shows(CREATE, cx);
+        write("Story", cx);
         click("pick-parent", cx);
         let parent = dir.path().to_path_buf();
         cx.simulate_path_prompt_response(|_| Some(vec![parent]));
         settle(cx);
-        write("Story", cx);
+        shows(&format!("Location: {}", dir.path().display()), cx);
+        shows(&will_create(&dir.path().join("Story")), cx);
         press("enter", cx);
         assert!(!is_open(cx));
-        write(" two", cx);
+        write("/", cx);
+        shows("A new folder with this name will be created there.", cx);
+        press("backspace", cx);
+        write(" two ", cx);
+        let folder = dir.path().join("Story two");
+        shows(&will_create(&folder), cx);
         click("create", cx);
         assert!(is_open(cx));
-        let folder = dir.path().join("Story two");
         assert!(board::read(&folder).unwrap().is_empty());
         assert_eq!(recent::read(&file).unwrap()[0], folder);
     }
@@ -901,13 +967,15 @@ mod tests {
                 !is_shown
             );
         }
+        shows(OPEN_ZIP, cx);
         click("pick-parent", cx);
         let parent = dir.path().to_path_buf();
         cx.simulate_path_prompt_response(|_| Some(vec![parent]));
         settle(cx);
+        let folder = dir.path().join("Shared");
+        shows(&will_create(&folder), cx);
         click("create", cx);
         assert!(is_open(cx));
-        let folder = dir.path().join("Shared");
         assert_eq!(fs::read_to_string(folder.join("Note.md")).unwrap(), "text");
         assert_eq!(recent::read(&file).unwrap()[0], folder);
     }
