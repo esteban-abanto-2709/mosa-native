@@ -27,6 +27,13 @@ The user thinks out loud. Turn it into cards on a board, not into a long answer 
   than about 25 cards, asks for a board inside.
 - **Say little in the chat:** which board, what you added, and the next question.
 
+## Tools
+
+If you have the tools of the `mosa` server, use them instead of writing `board.json` by hand:
+`read_board`, `add_cards`, `move_cards`, `edit_card` and `look_at_board`. They never undo what the user
+moves at the same time. Write the files yourself, as explained below, only for what the tools can't do,
+such as lines, columns, tags or comments, or if you don't have them.
+
 ## Files
 
 - **Board:** a folder. Its title is in its own `board.json`, as `"title"`: any text, also with symbols, and

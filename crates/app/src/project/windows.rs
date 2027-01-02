@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use super::start::Start;
-use super::{instructions, recent};
+use super::{instructions, mcp_config, recent};
 use crate::boards::viewed;
 use crate::boards::{Boards, is_missing, read_patiently};
 use crate::i18n::{explain, tr};
@@ -222,6 +222,9 @@ pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), Share
         async move {
             if let Err(error) = instructions::write(&root) {
                 eprintln!("Could not write the instructions for the AI: {error}");
+            }
+            if let Err(error) = mcp_config::write(&root) {
+                eprintln!("Could not set up the MCP server: {error}");
             }
         }
     })
