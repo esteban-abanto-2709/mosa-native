@@ -7,7 +7,8 @@ use std::thread;
 use board::{Edit, Image, Link};
 use gpui_kit::*;
 
-use super::{Canvas, Placed};
+use super::Canvas;
+use super::card::Placed;
 use crate::images::{Picture, Want};
 
 pub(super) const SHAPE: f64 = 1.91;

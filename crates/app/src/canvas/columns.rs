@@ -8,15 +8,17 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::card::{Placed, count_label};
 use super::comments::{column_bubble, column_padlock};
+use super::draw::{EDGE, GRIP, GRIP_SIZE, MIN_GRIP, SELECTION_WIDTH};
 use super::geometry::{Area, Spot, reading_order};
 use super::grid::snap;
 use super::history::{Changes, Moved, Seat};
 use super::pan::keep_presses;
 use super::tags::column_badge;
 use super::{
-    Action, CLICK_DISTANCE, Canvas, DOUBLE_CLICK_WAIT, Drag, EDGE, GRIP, GRIP_SIZE, Grabbed,
-    MIN_GRIP, Placed, Pressed, SELECTION_WIDTH, adds_to_selection, count_label, tray,
+    Action, CLICK_DISTANCE, Canvas, DOUBLE_CLICK_WAIT, Drag, Grabbed, Pressed, adds_to_selection,
+    tray,
 };
 use crate::theme::{HEADING_FONT, Paper, palette};
 

@@ -10,8 +10,9 @@ use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::card::Placed;
 use super::geometry::Area;
-use super::{Canvas, FindCard, Placed};
+use super::{Canvas, FindCard};
 use crate::boards::{CRUMB, HOME};
 use crate::images::Want;
 use crate::panels::search::crumb_of;

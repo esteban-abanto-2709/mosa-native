@@ -5,9 +5,10 @@ use gpui_kit::component::{ActiveTheme, Sizable, Size};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::card::Placed;
 use super::lines::FIELD_MARGIN;
 use super::pan::keep_presses;
-use super::{Canvas, Placed, adds_to_selection};
+use super::{Canvas, adds_to_selection};
 use crate::note::{LINE_HEIGHT, TEXT_SIZE};
 
 pub(super) const SIDE: f64 = 24.0;

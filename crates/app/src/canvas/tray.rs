@@ -2,13 +2,13 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::card::Placed;
 use super::clip::FADED;
 use super::columns::Slot;
+use super::draw::{SELECTION_WIDTH, draw_still, selection_ring};
+use super::files::draw_link;
 use super::geometry::Spot;
-use super::{
-    Action, Canvas, Drag, Grabbed, Placed, Pressed, SELECTION_WIDTH, adds_to_selection, draw_link,
-    draw_still, selection_ring,
-};
+use super::{Action, Canvas, Drag, Grabbed, Pressed, adds_to_selection};
 use crate::panels::{draw_header, draw_panel, header_button, title};
 use crate::theme::palette;
 

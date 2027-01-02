@@ -6,9 +6,10 @@ use board::{
 };
 use gpui_kit::*;
 
+use super::card::{Placed, count_label};
 use super::geometry::{Spot, reading_order};
 use super::history::{Changes, Doomed, Moved, Step, Way};
-use super::{Canvas, Grabbed, Placed, Released, count_label};
+use super::{Canvas, Grabbed, Released};
 use crate::boards::describe_left;
 
 const CARD_OFFSET: f64 = 30.0;

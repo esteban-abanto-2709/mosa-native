@@ -9,10 +9,11 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::Canvas;
+use super::card::{BOARD_WIDTH, Placed};
 use super::geometry::{Area, Spot};
 use super::history::Changes;
 use super::tags::{OUT, SIZE};
-use super::{BOARD_WIDTH, Canvas, Placed};
 use crate::theme::palette;
 use crate::toolbar::popover;
 
@@ -399,7 +400,7 @@ mod tests {
     use std::fs;
     use std::prelude::v1::test;
 
-    use super::super::Slot;
+    use super::super::columns::Slot;
     use super::*;
 
     fn placed(name: &str, style: &str) -> Placed {

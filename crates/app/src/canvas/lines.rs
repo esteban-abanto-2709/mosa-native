@@ -10,16 +10,16 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use self::curve::{Badge, Curve, Path, Shape, Stroke, Tip, bend_through};
+use super::card::{BOARD_TILE, Placed};
 use super::clip::{FADED, shifted};
+use super::columns::Layer;
 use super::comments::{column_bubble, column_padlock};
+use super::draw::{LINE_HALF, SELECTION_WIDTH};
 use super::geometry::{Area, Spot};
 use super::history::Doomed;
 use super::pan::keep_presses;
 use super::tags::column_badge;
-use super::{
-    Action, BOARD_TILE, CARET_WIDTH, CLICK_DISTANCE, Canvas, Grabbed, LINE_HALF, Layer, Placed,
-    Pressed, SELECTION_WIDTH, adds_to_selection,
-};
+use super::{Action, CARET_WIDTH, CLICK_DISTANCE, Canvas, Grabbed, Pressed, adds_to_selection};
 use crate::theme::{KNOB, KNOB_INK, Paper, palette};
 use crate::toolbar::{CardTools, LineEdit, LineTools};
 
@@ -111,7 +111,7 @@ struct Drawn {
 
 struct Pen {
     origin: Point<Pixels>,
-    view: super::View,
+    view: super::geometry::View,
 }
 
 impl Pen {

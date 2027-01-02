@@ -7,6 +7,7 @@ mod view;
 
 use gpui_kit::test::TestWindowExt;
 
+use super::card::{CARD_WIDTH, PADDING, SWATCH_WIDTH};
 use super::*;
 
 impl Canvas {

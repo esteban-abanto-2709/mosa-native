@@ -3,9 +3,12 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::Canvas;
+use super::card::{PADDING, Placed};
+use super::draw::BORDER;
 use super::previews::SHAPE;
-use super::{BORDER, Canvas, LINE_HEIGHT, PADDING, Placed, TEXT_SIZE};
 use crate::images::{self, Picture};
+use crate::note::{LINE_HEIGHT, TEXT_SIZE};
 use crate::theme::palette;
 
 const GAP: f64 = 12.0;

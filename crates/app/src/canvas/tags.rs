@@ -7,9 +7,10 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::card::{BOARD_WIDTH, Placed};
 use super::geometry::{Area, Spot};
 use super::history::{Changes, Step, TagChange, Way};
-use super::{BOARD_WIDTH, Canvas, OpenTags, Placed, Released};
+use super::{Canvas, OpenTags, Released};
 use crate::tags::{TagList, TagNames};
 use crate::theme::palette;
 
@@ -378,7 +379,7 @@ mod tests {
         assert_eq!(note.badge_area().x, 24.0);
 
         let mut heading = placed("a.md", r#", "style": "heading", "tags": ["x"]"#, "Hi");
-        heading.set_slot(Some(super::super::Slot {
+        heading.set_slot(Some(super::super::columns::Slot {
             width: 300.0,
             is_hidden: false,
             is_in_tray: false,
