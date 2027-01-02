@@ -5,7 +5,7 @@ use gpui_kit::*;
 
 use super::Canvas;
 use super::columns::Layer;
-use crate::history::Changes;
+use super::history::Changes;
 
 impl Canvas {
     pub(super) fn can_restack(&self) -> bool {

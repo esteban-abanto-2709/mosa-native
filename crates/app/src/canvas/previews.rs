@@ -1,3 +1,5 @@
+mod fetch;
+
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -7,7 +9,6 @@ use gpui_kit::*;
 
 use super::{Canvas, Placed};
 use crate::images::{Picture, Want};
-use crate::previews;
 
 pub(super) const SHAPE: f64 = 1.91;
 const MOST_AT_ONCE: usize = 4;
@@ -36,7 +37,7 @@ impl Canvas {
     }
 
     fn preview(&self, card: &Placed) -> Option<(PathBuf, &Image)> {
-        let file = previews::picture_file(&self.root, card.link.as_ref()?)?;
+        let file = fetch::picture_file(&self.root, card.link.as_ref()?)?;
         let image = self.previews.images.get(&file)?;
         Some((file, image))
     }
@@ -71,7 +72,7 @@ impl Canvas {
             self.previews.checking += 1;
             let (root, checked) = (self.root.clone(), link.clone());
             let checking = cx.background_spawn(async move {
-                let is_complete = previews::is_complete(&root, &checked);
+                let is_complete = fetch::is_complete(&root, &checked);
                 (is_complete, read_image(&root, &checked))
             });
             cx.spawn(async move |this, cx| {
@@ -112,7 +113,7 @@ impl Canvas {
             let (sender, found) = async_channel::bounded(1);
             let asked = link.clone();
             thread::spawn(move || {
-                let link = previews::complete(&root, &file, &asked);
+                let link = fetch::complete(&root, &file, &asked);
                 let image = read_image(&root, &link);
                 let _ = sender.send_blocking((link, image));
             });
@@ -140,7 +141,7 @@ impl Canvas {
 }
 
 fn read_image(root: &Path, link: &Link) -> Option<(PathBuf, Image)> {
-    let file = previews::picture_file(root, link)?;
+    let file = fetch::picture_file(root, link)?;
     let image = board::read_image(&file, None, Edit::default())?;
     Some((file, image))
 }
@@ -171,7 +172,7 @@ mod tests {
         fs::write(folder.join("Alone.link"), "URL=https://b.com/").unwrap();
         let layout = r#"{ "cards": [{ "name": "Saved.link", "x": 0, "y": 0 }, { "name": "Alone.link", "x": 400, "y": 0 }] }"#;
         fs::write(folder.join("board.json"), layout).unwrap();
-        let saved = previews::picture_file(&root, &link).unwrap();
+        let saved = fetch::picture_file(&root, &link).unwrap();
         fs::create_dir_all(saved.parent().unwrap()).unwrap();
         image::RgbImage::new(400, 100).save(&saved).unwrap();
 

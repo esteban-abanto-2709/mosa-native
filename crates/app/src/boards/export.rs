@@ -11,7 +11,7 @@ use gpui_kit::*;
 use super::picture::{self, Options};
 use super::{Boards, Page};
 use crate::canvas::Canvas;
-use crate::geometry::Area;
+use crate::canvas::geometry::Area;
 use crate::saver::{Saver, board_name};
 use crate::theme::palette;
 use crate::{images, toolbar};

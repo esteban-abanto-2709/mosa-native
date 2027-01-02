@@ -3,8 +3,8 @@ use std::mem;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::geometry::Area;
 use super::{Action, Canvas};
-use crate::geometry::Area;
 
 pub struct Marked(pub Option<Area>);
 

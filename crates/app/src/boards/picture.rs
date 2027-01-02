@@ -13,7 +13,7 @@ use image::{ImageFormat, Rgba, RgbaImage, imageops};
 
 use crate::boards::{is_missing, read_patiently};
 use crate::canvas::Canvas;
-use crate::geometry::{Area, Spot, View};
+use crate::canvas::geometry::{Area, Spot, View};
 use crate::images::Images;
 use crate::saver::Saver;
 use crate::{icons, theme};

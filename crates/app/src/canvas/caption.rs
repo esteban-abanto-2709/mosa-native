@@ -189,7 +189,7 @@ mod tests {
 
     use super::super::OpenImage;
     use super::*;
-    use crate::geometry::View;
+    use crate::canvas::geometry::View;
     use crate::images::Images;
     use crate::saver::Saver;
 
@@ -385,7 +385,9 @@ mod tests {
             fs::read_to_string(dir.path().join("board.json")).unwrap(),
             BOARD
         );
-        assert!(!canvas.read_with(cx, |canvas, _| canvas.can_travel(crate::history::Way::Undo)));
+        assert!(!canvas.read_with(cx, |canvas, _| {
+            canvas.can_travel(crate::canvas::history::Way::Undo)
+        }));
 
         double_click(on_caption(&canvas, "A.png", cx), cx);
         keys("secondary-a", cx);

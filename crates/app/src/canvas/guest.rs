@@ -5,6 +5,7 @@ use board::{Contents, Dropped, Error, Returned, Trashed};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::history::{Landing, Step, Way};
 use super::tray::DROP_OFFSET;
 use super::{
     BOARD_TILE, Canvas, Placed, SAME_HEIGHT, TrashedCard, board_names, card_box, draw_compact,
@@ -12,7 +13,6 @@ use super::{
 };
 use crate::boards::{DRAG_START, describe_left, is_missing};
 use crate::canvas::caption::draw_caption;
-use crate::history::{Landing, Step, Way};
 use crate::images::Want;
 
 pub struct Untrashed(pub Option<String>);

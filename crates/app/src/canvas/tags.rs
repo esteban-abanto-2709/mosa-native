@@ -7,9 +7,9 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::geometry::{Area, Spot};
+use super::history::{Changes, Step, TagChange, Way};
 use super::{BOARD_WIDTH, Canvas, OpenTags, Placed, Released};
-use crate::geometry::{Area, Spot};
-use crate::history::{Changes, Step, TagChange, Way};
 use crate::tags::{TagList, TagNames};
 use crate::theme::palette;
 

@@ -1,17 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod audio;
 mod boards;
 mod canvas;
-mod geometry;
-mod grid;
-mod history;
 mod icons;
 mod images;
-mod lines;
 mod note;
 mod panels;
-mod previews;
 mod project;
 mod saver;
 mod tags;

@@ -9,10 +9,10 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::geometry::{Area, Spot};
+use super::history::Changes;
 use super::tags::{OUT, SIZE};
 use super::{BOARD_WIDTH, Canvas, Placed};
-use crate::geometry::{Area, Spot};
-use crate::history::Changes;
 use crate::theme::palette;
 use crate::toolbar::popover;
 

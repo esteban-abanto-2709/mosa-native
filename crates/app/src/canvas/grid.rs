@@ -3,7 +3,7 @@ use std::sync::Arc;
 use gpui_kit::*;
 use image::{Frame, RgbaImage};
 
-use crate::geometry::{Spot, View};
+use super::geometry::{Spot, View};
 use crate::theme::palette;
 
 const GAP: f64 = 10.0;

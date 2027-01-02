@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use crate::history::TagChange;
+use crate::canvas::history::TagChange;
 use crate::tags::{TagList, chip};
 use crate::theme::palette;
 use crate::toolbar::colors::{ColorEvent, ColorPanel};

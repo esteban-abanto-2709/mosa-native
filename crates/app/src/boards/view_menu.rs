@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::canvas::Canvas;
-use crate::geometry::{MAX_ZOOM, MIN_ZOOM};
+use crate::canvas::geometry::{MAX_ZOOM, MIN_ZOOM};
 use crate::theme::{self, Choice, palette};
 use crate::toolbar;
 

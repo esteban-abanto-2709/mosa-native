@@ -5,7 +5,7 @@ use board::{
     RemovedTag, Restack, Shift, Titled,
 };
 
-use crate::geometry::Spot;
+use super::geometry::Spot;
 use crate::saver::File;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

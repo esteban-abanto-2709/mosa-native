@@ -9,7 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::canvas::Canvas;
-use crate::geometry::{Area, Spot};
+use crate::canvas::geometry::{Area, Spot};
 use crate::images::{self, Images, Picture, Want};
 use crate::theme::SCRIM;
 

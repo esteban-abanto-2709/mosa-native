@@ -8,9 +8,9 @@ use gpui_kit::*;
 
 use board::{Error, Renamed};
 
+use super::history::{Step, Way};
 use super::{Canvas, Placed, Released};
 use crate::boards::describe_left;
-use crate::history::{Step, Way};
 use crate::note::editor::Editor;
 use crate::panels::header_button;
 use crate::project::windows::TITLE_BAR;

@@ -4,11 +4,11 @@ use gpui_kit::*;
 
 use super::clip::FADED;
 use super::columns::Slot;
+use super::geometry::Spot;
 use super::{
     Action, Canvas, Drag, Grabbed, Placed, Pressed, SELECTION_WIDTH, adds_to_selection, draw_link,
     draw_still, selection_ring,
 };
-use crate::geometry::Spot;
 use crate::panels::{draw_header, draw_panel, header_button, title};
 use crate::theme::palette;
 

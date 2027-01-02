@@ -19,12 +19,12 @@ use note::Format;
 use self::trail::{Hop, Level};
 use self::viewed::Viewed;
 use self::watcher::Change;
+use crate::canvas::history::Way;
 use crate::canvas::{
     Canvas, Clip, Commented, CopyList, Crumb, FindCard, FollowLink, Importing, Marked, OpenBoard,
     OpenImage, OpenSwatch, OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
     sheet,
 };
-use crate::history::Way;
 use crate::images::Images;
 use crate::images::editor::{CloseImageEditor, ImageEditor};
 use crate::images::viewer::{CloseViewer, EditShown, Viewer};
@@ -2120,8 +2120,8 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::geometry::{Spot, View};
-    use crate::grid::snap;
+    use crate::canvas::geometry::{Spot, View};
+    use crate::canvas::grid::snap;
     use crate::theme::{self, Choice};
 
     fn copy(from: &Path, to: &Path) {

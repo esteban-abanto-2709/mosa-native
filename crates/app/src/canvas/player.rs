@@ -1,3 +1,5 @@
+mod audio;
+
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -6,9 +8,9 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use self::audio::{Sound, Speaker, clock};
 use super::files::{about, inks, paper_box};
 use super::{Action, Canvas, Placed};
-use crate::audio::{self, Sound, Speaker, clock};
 use crate::theme::palette;
 
 pub(super) const WIDTH: f64 = 338.0;

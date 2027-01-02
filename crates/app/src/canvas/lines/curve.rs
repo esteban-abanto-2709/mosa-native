@@ -1,6 +1,6 @@
 use board::{Arrow, Bend};
 
-use crate::geometry::{Area, Spot};
+use crate::canvas::geometry::{Area, Spot};
 
 const HALVINGS: usize = 20;
 const PIECES: usize = 48;
