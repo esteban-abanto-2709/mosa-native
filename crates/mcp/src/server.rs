@@ -1,19 +1,22 @@
 use std::path::PathBuf;
 
 use rmcp::handler::server::wrapper::Parameters;
+use rmcp::model::{CallToolResult, ContentBlock};
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 
 use crate::cards::{self, AddCards, MoveCards};
 use crate::edit::{self, EditCard};
+use crate::picture::{self, LookAtBoard};
 use crate::read::{self, ReadBoard};
 
 pub struct Server {
     folder: PathBuf,
+    app: PathBuf,
 }
 
 impl Server {
-    pub fn new(folder: PathBuf) -> Self {
-        Self { folder }
+    pub fn new(folder: PathBuf, app: PathBuf) -> Self {
+        Self { folder, app }
     }
 }
 
@@ -60,6 +63,23 @@ impl Server {
     )]
     fn edit_card(&self, Parameters(asked): Parameters<EditCard>) -> Result<String, String> {
         edit::edit_card(&self.folder, &asked)
+    }
+
+    #[tool(
+        description = "Look at a picture of a board, as the user sees it. Use it after you add or move \
+            cards, to check that nothing overlaps or is cut. It changes nothing.",
+        annotations(read_only_hint = true)
+    )]
+    fn look_at_board(
+        &self,
+        Parameters(asked): Parameters<LookAtBoard>,
+    ) -> Result<CallToolResult, String> {
+        let (image, told) = picture::look_at_board(&self.folder, &self.app, &asked)?;
+        let image = ContentBlock::image(image, "image/png");
+        Ok(CallToolResult::success(vec![
+            image,
+            ContentBlock::text(told),
+        ]))
     }
 }
 

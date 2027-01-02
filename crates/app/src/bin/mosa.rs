@@ -17,6 +17,7 @@ fn main() -> ExitCode {
 }
 
 fn run() -> io::Result<ExitCode> {
+    let app = env::current_exe()?.with_file_name(format!("mosa-native{EXE_SUFFIX}"));
     let mut args = env::args_os().skip(1).peekable();
     let picture = args.peek().is_some_and(|arg| arg == PICTURE);
     if picture {
@@ -24,7 +25,7 @@ fn run() -> io::Result<ExitCode> {
     }
     if args.len() == 1 {
         if !picture && args.peek().is_some_and(|arg| arg == MCP) {
-            return mcp::run(env::current_dir()?)
+            return mcp::run(env::current_dir()?, app)
                 .map(|()| ExitCode::SUCCESS)
                 .map_err(io::Error::other);
         }
@@ -40,7 +41,6 @@ fn run() -> io::Result<ExitCode> {
             _ => {}
         }
     }
-    let app = env::current_exe()?.with_file_name(format!("mosa-native{EXE_SUFFIX}"));
     let mut command = Command::new(app);
     command.arg(PICTURE).stdin(Stdio::null());
     if picture {
