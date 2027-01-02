@@ -216,9 +216,104 @@ pub fn draw_choice(
 
 #[cfg(test)]
 mod tests {
+    use std::borrow::Cow;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::prelude::v1::test;
 
+    use fluent_syntax::ast::Entry;
+    use fluent_syntax::parser;
+    use fluent_syntax::serializer::serialize;
+    use i18n_embed_fl::fl;
+
     use super::*;
+
+    type Messages = BTreeMap<String, BTreeSet<String>>;
+
+    struct Partial;
+
+    impl I18nAssets for Partial {
+        fn get_files(&self, path: &str) -> Vec<Cow<'_, [u8]>> {
+            match path.strip_prefix("eo/") {
+                Some(_) => vec![Cow::Borrowed(b"view = Vido\ntool-note =\n")],
+                None => Files.get_files(path),
+            }
+        }
+
+        fn filenames_iter(&self) -> Box<dyn Iterator<Item = String> + '_> {
+            Files.filenames_iter()
+        }
+    }
+
+    fn messages(path: &str) -> Messages {
+        let file = Files::get(path).unwrap();
+        let text = String::from_utf8(file.data.into_owned()).unwrap();
+        let text = text.replace("\r\n", "\n");
+        let resource = parser::parse(text.as_str()).unwrap_or_else(|(_, errors)| {
+            let error = &errors[0];
+            let line = text[..error.pos.start].lines().count().max(1);
+            panic!("{path}, near line {line}: {}", error.kind)
+        });
+        let mut found = Messages::new();
+        for entry in resource.body {
+            let Entry::Message(message) = &entry else {
+                continue;
+            };
+            let id = message.id.name.to_string();
+            let written = serialize(&fluent_syntax::ast::Resource { body: vec![entry] });
+            let names = written.split('$').skip(1).map(|rest| {
+                let is_part = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+                rest.chars().take_while(|c| is_part(*c)).collect()
+            });
+            let names = names.collect();
+            assert!(
+                found.insert(id.clone(), names).is_none(),
+                "{path}: {id} is twice"
+            );
+        }
+        found
+    }
+
+    #[test]
+    fn every_translation_is_well_written() {
+        let english = messages("en/mosa_native.ftl");
+        for path in Files::iter() {
+            let (folder, file) = path.split_once('/').unwrap();
+            assert!(
+                folder.parse::<LanguageIdentifier>().is_ok(),
+                "{folder} is not a language"
+            );
+            assert_eq!(file, TEXTS.language_file_name(), "{path}");
+            let translated = messages(&path);
+            assert!(
+                translated.contains_key("language-name"),
+                "{path}: add language-name"
+            );
+            for (id, names) in &translated {
+                let Some(known) = english.get(id) else {
+                    panic!("{path}: {id} is not in the English file");
+                };
+                let extra: Vec<_> = names.difference(known).collect();
+                assert!(extra.is_empty(), "{path}: {id} does not have {extra:?}");
+            }
+            let missing: Vec<_> = english
+                .keys()
+                .filter(|id| !translated.contains_key(*id))
+                .collect();
+            println!("{path}: {} texts to translate {missing:#?}", missing.len());
+        }
+    }
+
+    #[test]
+    fn what_is_not_translated_is_in_english() {
+        let texts = fluent_language_loader!();
+        load(&texts, &Partial, &"eo".parse().unwrap()).unwrap();
+        assert_eq!(fl!(texts, "view"), "Vido");
+        assert_eq!(fl!(texts, "tool-note"), "Note");
+        let current = fl!(texts, "language-current", language = "Esperanto");
+        assert_eq!(current, "Language: Esperanto");
+        load(&texts, &Partial, &"en".parse().unwrap()).unwrap();
+        assert_eq!(fl!(texts, "view"), "View");
+    }
 
     fn ids(names: &[&str]) -> Vec<LanguageIdentifier> {
         names.iter().map(|name| name.parse().unwrap()).collect()

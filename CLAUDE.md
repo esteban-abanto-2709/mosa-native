@@ -28,8 +28,9 @@ board; then images, nested boards, lines and columns.
 
 ## Decisions
 
-- **Language:** everything in the repo is in English: code, interface, docs, commits, issues
-  and pull requests.
+- **Language:** everything in the repo is in English: code, docs, commits, issues and pull requests.
+  Only the translations of the app, in `crates/app/locales`, are in other languages. No text that
+  people read goes in the code: `CONTRIBUTING.md` says how to add one.
 - **Data:** the same folders and `board.json` format as Mosa, the web version. Whatever this
   app does not understand in a `board.json` is kept when saving.
 - **Moving never waits for the disk:** while the app is open, what is on screen is the truth.

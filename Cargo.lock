@@ -4782,6 +4782,7 @@ dependencies = [
  "async-channel",
  "board",
  "dirs 6.0.0",
+ "fluent-syntax",
  "gpui-kit",
  "html5ever 0.27.0",
  "i18n-embed",
