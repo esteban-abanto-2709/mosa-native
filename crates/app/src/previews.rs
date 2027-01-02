@@ -27,17 +27,13 @@ enum Answer<T> {
     Silence,
 }
 
-fn key(address: &str) -> String {
-    let mix = |hash: u64, byte: u8| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
-    format!("{:016x}", address.bytes().fold(0xcbf2_9ce4_8422_2325, mix))
-}
-
 fn saved(root: &Path, address: &str) -> PathBuf {
-    root.join(board::PREVIEWS).join(key(address) + ".jpg")
+    root.join(board::PREVIEWS)
+        .join(board::preview_name(address))
 }
 
 fn nothing(root: &Path, address: &str) -> PathBuf {
-    root.join(board::PREVIEWS).join(key(address) + ".none")
+    saved(root, address).with_extension("none")
 }
 
 pub fn picture_file(root: &Path, link: &Link) -> Option<PathBuf> {

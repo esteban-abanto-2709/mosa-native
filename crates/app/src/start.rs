@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::base::input::{MoveDown, MoveUp};
@@ -32,6 +33,7 @@ pub struct Start {
     recent_file: Option<PathBuf>,
     opening: Option<(PathBuf, Task<()>)>,
     creating: Option<Task<()>>,
+    zip: Option<PathBuf>,
     pub problem: Option<SharedString>,
 }
 
@@ -96,6 +98,7 @@ impl Start {
             recent_file,
             opening: None,
             creating: None,
+            zip: None,
             problem: problem.or(unread),
         };
         this.find_missing(cx);
@@ -211,11 +214,19 @@ impl Start {
             return;
         }
         let (parent, name) = (self.parent.clone(), self.name.read(cx).value());
+        let zip = self.zip.clone();
+        self.problem = None;
         let creating = cx.background_spawn(async move {
             let folder = create_folder(&parent, &name)?;
+            if let Some(zip) = zip {
+                board::open_zip(&zip, &folder).map_err(|error| {
+                    let _ = fs::remove_dir(&folder);
+                    format!("The ZIP could not be opened: {error}")
+                })?;
+            }
             match board::prepare_project(&folder) {
                 Ok(()) => Ok(folder),
-                Err(_) => Err("The project can't be created in that location."),
+                Err(_) => Err("The project can't be created in that location.".to_string()),
             }
         });
         self.creating = Some(cx.spawn_in(window, async move |this, cx| {
@@ -228,17 +239,42 @@ impl Start {
                 }
             });
         }));
+        cx.notify();
     }
 
-    fn pick_folder(
+    fn choose_zip(&mut self, zip: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let looking = cx.background_spawn({
+            let zip = zip.clone();
+            async move { board::is_exported(&zip) }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let is_exported = looking.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if !is_exported {
+                    let name = zip.file_name().unwrap_or_default().to_string_lossy();
+                    return this.fail(format!("{name} was not exported from Mosa Native."), cx);
+                }
+                let name = zip.file_stem().unwrap_or_default().to_string_lossy();
+                let name = name.into_owned();
+                this.zip = Some(zip);
+                this.show_form(true, window, cx);
+                this.name
+                    .update(cx, |field, cx| field.set_value(name, window, cx));
+            });
+        })
+        .detach();
+    }
+
+    fn pick(
         &mut self,
+        is_file: bool,
         picked: fn(&mut Self, PathBuf, &mut Window, &mut Context<Self>),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let answer = cx.prompt_for_paths(PathPromptOptions {
-            files: false,
-            directories: true,
+            files: is_file,
+            directories: !is_file,
             multiple: false,
             prompt: Some("Choose".into()),
         });
@@ -251,7 +287,7 @@ impl Start {
                         picked(this, folder, window, cx);
                     }
                 }
-                Ok(Err(error)) => this.fail(format!("Could not choose a folder: {error}"), cx),
+                Ok(Err(error)) => this.fail(format!("Could not open the picker: {error}"), cx),
                 _ => {}
             });
         })
@@ -400,7 +436,10 @@ impl Start {
             .primary()
             .on_click(cx.listener(|this, _, window, cx| this.show_form(true, window, cx)));
         let open = button("browse", "Open")
-            .on_click(cx.listener(|this, _, window, cx| this.pick_folder(Self::open, window, cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.pick(false, Self::open, window, cx)));
+        let open_zip = button("browse-zip", "Open").on_click(cx.listener(|this, _, window, cx| {
+            this.pick(true, Self::choose_zip, window, cx);
+        }));
         panel(colors)
             .child(
                 row(colors)
@@ -421,6 +460,16 @@ impl Start {
                     ))
                     .child(open),
             )
+            .child(
+                row(colors)
+                    .border_t_1()
+                    .child(about(
+                        "Open ZIP as project",
+                        "Choose a ZIP exported from Mosa Native.",
+                        colors,
+                    ))
+                    .child(open_zip),
+            )
     }
 
     fn render_form(&self, colors: &Palette, cx: &Context<Self>) -> Div {
@@ -432,10 +481,12 @@ impl Start {
             .text_size(px(13.));
         let browse =
             button("pick-parent", "Browse").on_click(cx.listener(|this, _, window, cx| {
-                this.pick_folder(|this, folder, _, _| this.parent = folder, window, cx);
+                this.pick(false, |this, folder, _, _| this.parent = folder, window, cx);
             }));
-        let back = button("back", "Back")
-            .on_click(cx.listener(|this, _, window, cx| this.show_form(false, window, cx)));
+        let back = button("back", "Back").on_click(cx.listener(|this, _, window, cx| {
+            this.zip = None;
+            this.show_form(false, window, cx);
+        }));
         let create = button("create", "Create")
             .primary()
             .on_click(cx.listener(|this, _, window, cx| this.create(window, cx)));
@@ -564,6 +615,13 @@ impl Render for Start {
                 .text_color(colors.error)
                 .child(problem)
         });
+        let opens_zip = self.zip.is_some() && self.creating.is_some();
+        let working = opens_zip.then(|| {
+            div()
+                .mt(px(16.))
+                .text_color(colors.muted)
+                .child("Opening the ZIP...")
+        });
         let main = div()
             .flex_1()
             .min_w_0()
@@ -588,6 +646,7 @@ impl Render for Start {
                     .child(concat!("Version ", env!("CARGO_PKG_VERSION"))),
             )
             .child(panel)
+            .children(working)
             .children(problem);
         let handle = div()
             .absolute()
@@ -615,7 +674,6 @@ impl Render for Start {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
     use std::prelude::v1::test;
 
     use gpui_kit::component::Root;
@@ -823,5 +881,34 @@ mod tests {
         settle(cx);
         assert!(is_open(cx));
         assert_eq!(recent::read(&file).unwrap(), [folder]);
+    }
+
+    #[gpui_kit::test]
+    fn a_zip_opens_as_a_project(cx: &mut TestAppContext) {
+        let (dir, file) = prepare();
+        let story = dir.path().join("Story");
+        let [zip, other] = ["Shared.zip", "Other.zip"].map(|name| dir.path().join(name));
+        board::export_zip(&story, &board::Export::default(), &zip).unwrap();
+        fs::write(&other, "not a ZIP").unwrap();
+        let (start, cx) = start(&file, cx);
+        for (chosen, is_shown) in [(other, false), (zip, true)] {
+            click("browse-zip", cx);
+            cx.simulate_path_prompt_response(|_| Some(vec![chosen]));
+            settle(cx);
+            assert_eq!(start.read_with(cx, |start, _| start.is_creating), is_shown);
+            assert_eq!(
+                start.read_with(cx, |start, _| start.problem.is_some()),
+                !is_shown
+            );
+        }
+        click("pick-parent", cx);
+        let parent = dir.path().to_path_buf();
+        cx.simulate_path_prompt_response(|_| Some(vec![parent]));
+        settle(cx);
+        click("create", cx);
+        assert!(is_open(cx));
+        let folder = dir.path().join("Shared");
+        assert_eq!(fs::read_to_string(folder.join("Note.md")).unwrap(), "text");
+        assert_eq!(recent::read(&file).unwrap()[0], folder);
     }
 }

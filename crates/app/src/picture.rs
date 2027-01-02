@@ -176,17 +176,23 @@ pub fn check_image(image: &Path, project: &Path) -> Result<(), String> {
     if !is_png {
         return Err(format!("The image must end in .png: {}", image.display()));
     }
+    check_outside(image, project, "image")
+}
+
+pub fn check_outside(file: &Path, project: &Path, what: &str) -> Result<(), String> {
     let real = |path: &Path| absolute(path)?.canonicalize();
-    let parent = absolute(image).ok().and_then(|path| {
+    let parent = absolute(file).ok().and_then(|path| {
         let parent = path.parent()?;
         real(parent).ok()
     });
     let Some(parent) = parent else {
-        let image = image.display();
-        return Err(format!("The folder for the image does not exist: {image}"));
+        let file = file.display();
+        return Err(format!("The folder for the {what} does not exist: {file}"));
     };
     if real(project).is_ok_and(|project| parent.starts_with(project)) {
-        return Err("Save the image outside the project, or it would become a card.".into());
+        return Err(format!(
+            "Save the {what} outside the project, or it would become a card."
+        ));
     }
     Ok(())
 }

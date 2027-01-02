@@ -7,6 +7,7 @@ mod convert;
 mod copies;
 mod files;
 mod guest;
+mod import;
 mod layers;
 mod lines;
 mod link_form;
@@ -70,6 +71,7 @@ use crate::saver::{File, Saver, moved_path};
 use crate::tags::TagList;
 use crate::theme::{self, HEADING_FONT, Paper, ink_on, palette};
 use crate::toolbar::{CardAction, CardTools, Kind};
+use import::is_zip;
 
 const CARD_WIDTH: f64 = 300.0;
 const BOARD_WIDTH: f64 = 144.0;
@@ -544,6 +546,8 @@ pub struct Released;
 
 pub struct TrashedCard(pub PathBuf);
 
+pub struct Importing(pub bool);
+
 pub struct RenamedBoard {
     pub before: PathBuf,
     pub after: PathBuf,
@@ -595,6 +599,7 @@ struct Restoring {
 
 enum Source {
     File(PathBuf),
+    Zip(PathBuf),
     Pasted(gpui_kit::Image),
     Address(String),
     Text(String),
@@ -607,6 +612,12 @@ impl Source {
             .fold(root.to_path_buf(), |it, name| it.join(name));
         let (name, added) = match self {
             Source::File(file) => (file_name(&file), board::copy_file(root, path, &file, x, y)),
+            Source::Zip(zip) => {
+                let added = board::import_zip(root, path, &zip, x, y);
+                return added.map_err(|error| {
+                    format!("{} could not be imported: {error}", file_name(&zip))
+                });
+            }
             Source::Pasted(image) => {
                 let (name, bytes) =
                     images::pasted(image).ok_or("The image could not be pasted.")?;
@@ -1541,6 +1552,10 @@ impl Canvas {
         let folders: Vec<_> = folders.iter().map(|folder| file_name(folder)).collect();
         let refused = (!folders.is_empty())
             .then(|| format!("Folders can't be added. Left out: {}", folders.join(", ")));
+        let (zips, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_zip(file));
+        if !zips.is_empty() {
+            self.sort_zips(zips, at, window, cx);
+        }
         let files = files.into_iter().map(Source::File).collect();
         self.add_sources(files, refused, at, window, cx);
     }
@@ -1596,16 +1611,20 @@ impl Canvas {
         }
         self.waits_for_new = true;
         let spot = self.view.to_canvas(self.on_canvas(at));
-        let (left, top) = FILE_DROP_OFFSET;
+        let has_zips = sources.iter().any(|it| matches!(it, Source::Zip(_)));
+        if has_zips {
+            cx.emit(Importing(true));
+        }
         let (root, path, this) = (self.root.clone(), self.path(), cx.weak_entity());
         let work = move || {
             let add = |(index, source): (usize, Source)| {
-                let x = spot.x - left + index as f64 * FILE_STEP;
-                let top = match source {
-                    Source::Address(_) => LINK_DROP_TOP,
-                    Source::Text(_) => NOTE_DROP_OFFSET.1,
-                    _ => top,
+                let (left, top) = match source {
+                    Source::Address(_) => (FILE_DROP_OFFSET.0, LINK_DROP_TOP),
+                    Source::Text(_) => (FILE_DROP_OFFSET.0, NOTE_DROP_OFFSET.1),
+                    Source::Zip(_) => drop_offset(Kind::Board),
+                    _ => FILE_DROP_OFFSET,
                 };
+                let x = spot.x - left + index as f64 * FILE_STEP;
                 let y = (spot.y - top).round() as i64;
                 source.add(&root, &path, x.round() as i64, y)
             };
@@ -1613,6 +1632,9 @@ impl Canvas {
         };
         let done = move |added: Vec<Result<Card, String>>, window: &mut Window, cx: &mut App| {
             let _ = this.update(cx, |this, cx| {
+                if has_zips {
+                    cx.emit(Importing(false));
+                }
                 let mut problems = Vec::from_iter(refused);
                 let mut names = Vec::new();
                 for card in added {
@@ -4592,6 +4614,7 @@ impl EventEmitter<Commented> for Canvas {}
 impl EventEmitter<Released> for Canvas {}
 impl EventEmitter<RenamedBoard> for Canvas {}
 impl EventEmitter<TrashedCard> for Canvas {}
+impl EventEmitter<Importing> for Canvas {}
 
 #[cfg(test)]
 impl Canvas {

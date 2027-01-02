@@ -456,7 +456,7 @@ fn copy_all(from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn remove(path: &Path) -> io::Result<()> {
+pub(crate) fn remove(path: &Path) -> io::Result<()> {
     if fs::symlink_metadata(path)?.is_dir() {
         fs::remove_dir_all(path)
     } else {
@@ -464,7 +464,7 @@ fn remove(path: &Path) -> io::Result<()> {
     }
 }
 
-fn put(from: &Path, dir: &Path, wanted: &str) -> Result<String, Error> {
+pub(crate) fn put(from: &Path, dir: &Path, wanted: &str) -> Result<String, Error> {
     let is_dir = fs::symlink_metadata(from)?.is_dir();
     loop {
         let is_taken =
