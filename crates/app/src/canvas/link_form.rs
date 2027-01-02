@@ -52,8 +52,7 @@ impl Canvas {
         match board::web_address(&field.read(cx).value()) {
             Some(url) => self.add_sources(vec![Source::Address(url)], None, at, window, cx),
             None => {
-                let problem =
-                    "That link isn't valid. Use an address that starts with http:// or https://.";
+                let problem = tr!("warn-bad-link");
                 self.warn(problem, cx);
             }
         }

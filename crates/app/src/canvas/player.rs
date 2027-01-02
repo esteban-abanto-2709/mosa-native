@@ -187,8 +187,9 @@ impl Canvas {
             let (speaker, mixer) = match mixer {
                 Some(mixer) => (None, mixer),
                 None => {
-                    let speaker = Speaker::open()
-                        .map_err(|error| format!("The sound could not be played: {error}"))?;
+                    let speaker = Speaker::open().map_err(|error| {
+                        String::from(tr!("player-failed", error = error.to_string()))
+                    })?;
                     let mixer = speaker.mixer();
                     (Some(speaker), mixer)
                 }
@@ -211,7 +212,10 @@ impl Canvas {
                         this.tick(cx);
                     }
                     Ok((_, Err(error))) => {
-                        this.warn(format!("{name} could not be played: {error}"), cx);
+                        this.warn(
+                            tr!("player-file-failed", file = name, error = error.to_string()),
+                            cx,
+                        );
                     }
                     Err(problem) => this.warn(problem, cx),
                 }
@@ -260,7 +264,7 @@ impl Canvas {
             self.start_sound(&name, cx);
         }
         if is_lost {
-            self.warn("The sound stopped: the speaker is no longer there.", cx);
+            self.warn(tr!("player-lost"), cx);
         }
         let goes_on = self.players.tracks.values().any(Track::is_playing);
         if !goes_on || is_lost {

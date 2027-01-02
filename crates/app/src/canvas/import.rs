@@ -10,6 +10,8 @@ use gpui_kit::*;
 use super::create::Source;
 use super::{Canvas, file_name};
 
+use crate::i18n::tr;
+
 const WIDTH: Pixels = px(380.);
 
 pub(super) fn is_zip(file: &Path) -> bool {
@@ -74,22 +76,16 @@ impl Canvas {
     ) {
         let (title, text, keep, import) = match &zips[..] {
             [zip] => (
-                "Import this ZIP?",
-                format!(
-                    "{} has a board of Mosa Native. It can be added here as one more board, or kept as a file.",
-                    file_name(zip)
-                ),
-                "Add as a file",
-                "Import board",
+                tr!("import-title"),
+                tr!("import-detail", file = file_name(zip)),
+                tr!("import-add-as-a-file"),
+                tr!("import-import-board"),
             ),
             _ => (
-                "Import these ZIPs?",
-                format!(
-                    "{} of these files have boards of Mosa Native. They can be added here as more boards, or kept as files.",
-                    zips.len()
-                ),
-                "Add as files",
-                "Import boards",
+                tr!("import-title-many"),
+                tr!("import-detail-many", count = zips.len()),
+                tr!("import-add-as-files"),
+                tr!("import-import-boards"),
             ),
         };
         let this = cx.weak_entity();
@@ -110,18 +106,19 @@ impl Canvas {
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (kept, imported, confirmed) = (run.clone(), run.clone(), run.clone());
             let cancel = Button::new("cancel")
-                .label("Cancel")
+                .label(tr!("import-cancel"))
                 .on_click(|_, window, cx| window.close_dialog(cx));
-            let keep = Button::new("keep-zip")
-                .label(keep)
-                .on_click(move |_, window, cx| {
-                    window.close_dialog(cx);
-                    kept(Self::keep_zips, window, cx);
-                });
+            let keep =
+                Button::new("keep-zip")
+                    .label(keep.clone())
+                    .on_click(move |_, window, cx| {
+                        window.close_dialog(cx);
+                        kept(Self::keep_zips, window, cx);
+                    });
             let import = Button::new("import-board")
                 .primary()
                 .track_focus(&import_focus)
-                .label(import)
+                .label(import.clone())
                 .on_click(move |_, window, cx| {
                     window.close_dialog(cx);
                     imported(Self::import_zips, window, cx);
@@ -129,7 +126,7 @@ impl Canvas {
             dialog
                 .width(WIDTH)
                 .centered()
-                .title(title)
+                .title(title.clone())
                 .description(text.clone())
                 .footer(DialogFooter::new().child(cancel).child(keep).child(import))
                 .on_ok(move |_, window, cx| {

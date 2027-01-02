@@ -11,6 +11,7 @@ use super::history::{Changes, Doomed, Gone, Step, Way};
 use super::naming::board_names;
 use super::{Canvas, Released, TrashedCard};
 use crate::boards::{describe_left, is_missing};
+use crate::i18n::tr;
 
 struct Trashing {
     pub(super) loosened: Result<(), Error>,
@@ -61,7 +62,7 @@ impl Canvas {
         let mut files = files.into_iter();
         let has_conflict = files.any(|file| saver.has_conflict_in(&file));
         if has_conflict {
-            self.warn("Choose first which version of the note stays.", cx);
+            self.warn(tr!("warn-choose-version"), cx);
         }
         has_conflict
     }
@@ -114,7 +115,7 @@ impl Canvas {
                 if let Err(error) = trashed.loosened {
                     this.refuse_lines(&lines);
                     lines.clear();
-                    this.warn(format!("Couldn't change the lines: {error}"), cx);
+                    this.warn(tr!("warn-cant-lines", error = error.to_string()), cx);
                 }
                 let mut kept = Vec::new();
                 let mut gone = Vec::new();
@@ -138,12 +139,12 @@ impl Canvas {
                         Err(error) => {
                             this.cards.extend(card);
                             kept.push(name);
-                            this.warn(format!("Couldn't move to trash: {error}"), cx);
+                            this.warn(tr!("warn-cant-trash", error = error.to_string()), cx);
                         }
                     }
                 }
                 if kept.is_empty() && !trashed.left.is_empty() {
-                    let problem = "A column was not deleted: another program changed it.";
+                    let problem = tr!("warn-column-stays");
                     this.warn(problem, cx);
                 }
                 this.take_back(&trashed.left, &kept);
@@ -222,7 +223,10 @@ impl Canvas {
                             if new_name != name {
                                 this.history.renamed(way, &this.path(), &name, &new_name);
                                 if !boards.contains(&new_name) {
-                                    this.warn(format!("{name} came back as {new_name}"), cx);
+                                    this.warn(
+                                        tr!("warn-renamed", name = name, new = new_name.as_str()),
+                                        cx,
+                                    );
                                 }
                             }
                             if let Some(problem) = describe_left(&restored.left) {
@@ -231,12 +235,12 @@ impl Canvas {
                             names.push(new_name);
                         }
                         Err(error) => {
-                            let reason = if is_missing(&error) {
-                                "it is no longer in the trash".into()
+                            let problem = if is_missing(&error) {
+                                tr!("warn-not-in-trash", card = title)
                             } else {
-                                error.to_string()
+                                tr!("warn-cant-restore", card = title, error = error.to_string())
                             };
-                            this.warn(format!("Couldn't restore {title}: {reason}"), cx);
+                            this.warn(problem, cx);
                         }
                     }
                 }
@@ -254,13 +258,16 @@ impl Canvas {
                         });
                         this.take_back(&all, &names);
                     }
-                    Err(error) => this.warn(format!("Couldn't read the board: {error}"), cx),
+                    Err(error) => this.warn(tr!("warn-unread", error = error.to_string()), cx),
                 }
                 for LineChange { from, to } in &lines {
                     this.show_line(from.as_ref(), to.as_ref());
                 }
                 if let Err(error) = restored.result {
-                    this.warn(format!("Couldn't restore a column or a line: {error}"), cx);
+                    this.warn(
+                        tr!("warn-cant-restore-column", error = error.to_string()),
+                        cx,
+                    );
                 }
                 let deleted = lines.iter().filter(|line| line.from.is_none());
                 let deleted: Vec<_> = deleted.map(|line| line.id().to_string()).collect();

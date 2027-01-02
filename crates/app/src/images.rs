@@ -20,6 +20,8 @@ use image::{
     AnimationDecoder, DynamicImage, Frame, ImageDecoder, ImageReader, RgbaImage, imageops,
 };
 
+use crate::i18n::tr;
+
 const LOADERS: usize = 3;
 const CACHE: usize = if cfg!(test) { 1 << 20 } else { 64 << 20 };
 const MAX_SIDE: f64 = 8192.0;
@@ -384,7 +386,7 @@ pub fn pasted(image: gpui_kit::Image) -> Option<(String, Vec<u8>)> {
 }
 
 pub fn copy(path: &Path, image: &Image, renderer: &SvgRenderer) -> Result<(), String> {
-    copy_pixels(whole(path, image, renderer).ok_or("it could not be read")?)
+    copy_pixels(whole(path, image, renderer).ok_or_else(|| String::from(tr!("image-unread")))?)
 }
 
 pub fn copy_pixels(pixels: RgbaImage) -> Result<(), String> {

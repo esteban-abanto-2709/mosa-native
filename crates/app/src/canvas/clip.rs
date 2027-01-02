@@ -12,6 +12,7 @@ use super::history::{Changes, Doomed, Moved, Step, Way};
 use super::mouse::Grabbed;
 use super::{Canvas, Released};
 use crate::boards::describe_left;
+use crate::i18n::tr;
 
 const CARD_OFFSET: f64 = 30.0;
 const LINE_OFFSET: f64 = 20.0;
@@ -166,12 +167,12 @@ impl Canvas {
         cx: &mut Context<Self>,
     ) {
         if mark.root != self.root.to_string_lossy() {
-            let problem = "Cards can only be pasted in the project they were copied from.";
+            let problem = tr!("warn-other-project");
             return self.warn(problem, cx);
         }
         let clip = self.clip.clone();
         let Some(held) = clip.read(cx).held.as_ref().filter(|it| it.id == mark.id) else {
-            let problem = "These cards can't be pasted any more. Copy them again.";
+            let problem = tr!("warn-stale-copy");
             return self.warn(problem, cx);
         };
         let is_here = held.folder == self.folder;
@@ -235,7 +236,10 @@ impl Canvas {
             .find(|(name, _)| self.index_of(name).is_none());
         if let Some((name, _)) = gone {
             let error = Error::Gone(name.clone());
-            return self.warn(format!("Couldn't paste: {error}"), cx);
+            return self.warn(
+                tr!("warn-cant", action = "paste", error = error.to_string()),
+                cx,
+            );
         }
         let ids = self
             .columns
@@ -347,7 +351,9 @@ impl Canvas {
 
     pub(super) fn boards_to_go(&self) -> Vec<(String, Vec<String>)> {
         let mut parent = self.path();
-        let parent = parent.pop().map(|_| ("Parent board".into(), parent));
+        let parent = parent
+            .pop()
+            .map(|_| (tr!("card-parent-board").into(), parent));
         let mut boards = Vec::from_iter(parent);
         let (inside, shortcuts): (Vec<_>, _) = { self.cards.iter() }.partition(|it| it.is_board());
         for card in inside.into_iter().chain::<Vec<_>>(shortcuts) {
@@ -407,7 +413,7 @@ impl Canvas {
                     }
                     Err(error) => {
                         this.put_down(lifted, cx);
-                        this.warn(format!("Couldn't move to the board: {error}"), cx);
+                        this.warn(tr!("warn-cant-move", error = error.to_string()), cx);
                         None
                     }
                 };
@@ -436,7 +442,7 @@ impl Canvas {
         }
     }
 
-    fn arrived(&mut self, made: Brought, verb: &str, cx: &mut Context<Self>) -> Option<Step> {
+    fn arrived(&mut self, made: Brought, action: &str, cx: &mut Context<Self>) -> Option<Step> {
         match made {
             Ok((carried, contents)) => {
                 let names: Vec<_> = carried.cards.iter().map(|it| it.name.clone()).collect();
@@ -446,7 +452,10 @@ impl Canvas {
             }
             Err(error) => {
                 self.waits_for_new = false;
-                self.warn(format!("Couldn't {verb}: {error}"), cx);
+                self.warn(
+                    tr!("warn-cant", action = action, error = error.to_string()),
+                    cx,
+                );
                 None
             }
         }
@@ -513,7 +522,14 @@ impl Canvas {
                                     this.history.renamed(way, &path, wanted, &card.name);
                                 }
                                 if !card.is_board {
-                                    this.warn(format!("{wanted} came back as {}", card.name), cx);
+                                    this.warn(
+                                        tr!(
+                                            "warn-renamed",
+                                            name = wanted.as_str(),
+                                            new = card.name.as_str()
+                                        ),
+                                        cx,
+                                    );
                                 }
                             }
                         }
@@ -527,11 +543,14 @@ impl Canvas {
                         if let Some(lifted) = lifted {
                             this.put_down(lifted, cx);
                         }
-                        let verb = match way {
+                        let action = match way {
                             Way::Undo => "undo",
                             Way::Redo => "redo",
                         };
-                        this.warn(format!("Couldn't {verb}: {error}"), cx);
+                        this.warn(
+                            tr!("warn-cant", action = action, error = error.to_string()),
+                            cx,
+                        );
                         None
                     }
                 };
@@ -601,7 +620,7 @@ impl Canvas {
                 self.lines
                     .extend(lines.filter(|line| back.lines.contains(&line.id)));
             }
-            Err(error) => self.warn(format!("Couldn't read the board: {error}"), cx),
+            Err(error) => self.warn(tr!("warn-unread", error = error.to_string()), cx),
         }
     }
 
@@ -685,14 +704,14 @@ impl Canvas {
 
     fn warn_of_columns(&mut self, cx: &mut Context<Self>) {
         if !self.selected_columns.is_empty() {
-            self.warn("Columns can't be copied. Choose their cards.", cx);
+            self.warn(tr!("warn-columns"), cx);
         }
     }
 
     fn copy_in(
         &mut self,
         parcel: Parcel,
-        verb: &'static str,
+        action: &'static str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -721,7 +740,10 @@ impl Canvas {
                     }
                     Err(error) => {
                         this.waits_for_new = false;
-                        this.warn(format!("Couldn't {verb}: {error}"), cx);
+                        this.warn(
+                            tr!("warn-cant", action = action, error = error.to_string()),
+                            cx,
+                        );
                         None
                     }
                 };
@@ -748,7 +770,7 @@ impl Canvas {
                 self.lines
                     .extend(lines.into_iter().filter(|it| ids.contains(&it.id)));
             }
-            Err(error) => self.warn(format!("Couldn't read the board: {error}"), cx),
+            Err(error) => self.warn(tr!("warn-unread", error = error.to_string()), cx),
         }
         if std::mem::take(&mut self.waits_for_new) {
             self.selected = names.iter().cloned().collect();

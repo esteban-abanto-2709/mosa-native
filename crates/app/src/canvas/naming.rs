@@ -154,7 +154,11 @@ impl Canvas {
                 let (retitled, look) = match named {
                     Ok(named) => named,
                     Err(error) => {
-                        let problem = format!("Couldn't rename to \"{typed}\": {error}");
+                        let problem = tr!(
+                            "warn-cant-rename",
+                            name = typed.to_string(),
+                            error = error.to_string()
+                        );
                         this.warn(problem, cx);
                         if let Some(card) = this.cards.iter_mut().find(|card| card.name == from) {
                             card.text = was;

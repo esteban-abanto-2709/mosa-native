@@ -14,6 +14,8 @@ use super::{
     OpenSwatch,
 };
 
+use crate::i18n::tr;
+
 pub(super) struct Drag {
     pub(super) from: Spot,
     pub(super) pressed_at: Point<Pixels>,
@@ -130,7 +132,7 @@ impl Canvas {
                     path,
                     by_shortcut: !is_board,
                 }),
-                None => self.warn("This board no longer exists.", cx),
+                None => self.warn(tr!("board-gone"), cx),
             }
         } else if event.click_count == 2 && self.opens_outside(index) {
             window.prevent_default();

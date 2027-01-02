@@ -170,11 +170,11 @@ impl Canvas {
         cx: &mut Context<Self>,
     ) {
         let (root, this, tags) = (self.root.clone(), cx.weak_entity(), self.tags.clone());
-        let verb = match &change {
-            TagChange::Rename { .. } => "rename the tag",
-            TagChange::Recolor { .. } => "change the color of the tag",
-            TagChange::Remove(_) => "delete the tag",
-            TagChange::Restore(_) => "bring the tag back",
+        let action = match &change {
+            TagChange::Rename { .. } => "rename",
+            TagChange::Recolor { .. } => "color",
+            TagChange::Remove(_) => "delete",
+            TagChange::Restore(_) => "restore",
         };
         let done_to = change.clone();
         let work = move || {
@@ -191,12 +191,15 @@ impl Canvas {
                         this.follow_tag(&done_to);
                         if !left.is_empty() {
                             let left = left.join(", ");
-                            this.warn(format!("Couldn't {verb} in {left}"), cx);
+                            this.warn(tr!("warn-cant-tag-in", action = action, boards = left), cx);
                         }
                         Some(Step::Tag(back))
                     }
                     Err(error) => {
-                        this.warn(format!("Couldn't {verb}: {error}"), cx);
+                        this.warn(
+                            tr!("warn-cant-tag", action = action, error = error.to_string()),
+                            cx,
+                        );
                         if let Some(way) = way {
                             this.history.keep(way, Step::Tag(done_to));
                         }

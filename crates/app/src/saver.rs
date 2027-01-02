@@ -12,6 +12,8 @@ use async_channel::Receiver;
 use board::{Error, Move, Note};
 use gpui_kit::*;
 
+use crate::i18n::tr;
+
 const RETRY: Duration = Duration::from_secs(1);
 const LAST_RETRY: Duration = Duration::from_millis(if cfg!(test) { 1 } else { 200 });
 const LAST_RETRIES: usize = 10;
@@ -469,7 +471,7 @@ impl Saver {
     fn unsaved(&self) -> Option<SharedString> {
         let conflict = || {
             let file = self.conflict()?;
-            Some(format!("{file} was also changed by another program.").into())
+            Some(tr!("save-changed-outside", note = file.to_string()))
         };
         self.problem().or_else(conflict)
     }
@@ -545,9 +547,12 @@ impl Saver {
         self.closing = false;
         let answer = window.prompt(
             PromptLevel::Warning,
-            "Your last changes are not saved",
+            tr!("save-unsaved").as_ref(),
             self.unsaved().as_ref().map(SharedString::as_ref),
-            &["Keep open", "Close without saving"],
+            &[
+                tr!("save-keep-open").as_ref(),
+                tr!("save-close-without-saving").as_ref(),
+            ],
             cx,
         );
         cx.spawn_in(window, async move |_, cx| {

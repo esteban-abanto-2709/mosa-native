@@ -14,6 +14,7 @@ use super::tray::DROP_OFFSET;
 use super::{Canvas, SAME_HEIGHT, TrashedCard};
 use crate::boards::{DRAG_START, describe_left, is_missing};
 use crate::canvas::caption::draw_caption;
+use crate::i18n::tr;
 use crate::images::Want;
 
 pub struct Untrashed(pub Option<SharedString>);
@@ -122,14 +123,12 @@ impl Canvas {
                     }
                     Err(error) => {
                         this.waits_for_new = false;
-                        let reason = if is_missing(&error) {
-                            "it or this board is no longer there".into()
+                        let problem = if is_missing(&error) {
+                            tr!("warn-cant-restore-here", card = title)
                         } else {
-                            error.to_string()
+                            tr!("warn-cant-restore", card = title, error = error.to_string())
                         };
-                        cx.emit(Untrashed(Some(
-                            format!("Couldn't restore {title}: {reason}").into(),
-                        )));
+                        cx.emit(Untrashed(Some(problem)));
                         None
                     }
                 };
@@ -156,7 +155,10 @@ impl Canvas {
                 self.history.renamed(way, &path, name, &dropped.name);
             }
             if !board_names(&contents).contains(&dropped.name) {
-                self.warn(format!("{name} came back as {}", dropped.name), cx);
+                self.warn(
+                    tr!("warn-renamed", name = name, new = dropped.name.as_str()),
+                    cx,
+                );
             }
         }
         let lines = contents.iter().flat_map(|contents| &contents.lines);
@@ -211,7 +213,10 @@ impl Canvas {
                     }
                     Err(error) => {
                         this.put_down(lifted, cx);
-                        this.warn(format!("Couldn't undo: {error}"), cx);
+                        this.warn(
+                            tr!("warn-cant", action = "undo", error = error.to_string()),
+                            cx,
+                        );
                         None
                     }
                 };

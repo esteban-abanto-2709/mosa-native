@@ -11,6 +11,7 @@ use super::draw::LINE_HALF;
 use super::history::Step;
 use super::import::is_zip;
 use super::{Canvas, Importing, OpenSwatch, columns, file_name};
+use crate::i18n::tr;
 use crate::images;
 use crate::note::editor::copied_note;
 use crate::toolbar::Kind;
@@ -43,12 +44,17 @@ impl Source {
             Source::Zip(zip) => {
                 let added = board::import_zip(root, path, &zip, x, y);
                 return added.map_err(|error| {
-                    format!("{} could not be imported: {error}", file_name(&zip))
+                    tr!(
+                        "warn-not-imported",
+                        file = file_name(&zip),
+                        error = error.to_string()
+                    )
+                    .into()
                 });
             }
             Source::Pasted(image) => {
                 let (name, bytes) =
-                    images::pasted(image).ok_or("The image could not be pasted.")?;
+                    images::pasted(image).ok_or_else(|| String::from(tr!("warn-not-pasted")))?;
                 let added = board::save_image(folder, &name, &bytes, x, y);
                 (name, added)
             }
@@ -58,10 +64,11 @@ impl Source {
             }
             Source::Text(text) => {
                 let added = board::create_note(folder, &text, x, y);
-                ("The note".into(), added)
+                return added
+                    .map_err(|error| tr!("warn-note-not-added", error = error.to_string()).into());
             }
         };
-        added.map_err(|error| format!("{name} could not be added: {error}"))
+        added.map_err(|error| tr!("warn-not-added", name = name, error = error.to_string()).into())
     }
 }
 
@@ -162,7 +169,7 @@ impl Canvas {
                     }
                     Err(error) => {
                         this.waits_for_new = false;
-                        this.warn(format!("The card could not be created: {error}"), cx);
+                        this.warn(tr!("warn-not-created", error = error.to_string()), cx);
                         None
                     }
                 };
@@ -184,8 +191,8 @@ impl Canvas {
         let is_folder = |file: &PathBuf| file.is_dir();
         let (folders, files): (Vec<_>, Vec<_>) = files.into_iter().partition(is_folder);
         let folders: Vec<_> = folders.iter().map(|folder| file_name(folder)).collect();
-        let refused = (!folders.is_empty())
-            .then(|| format!("Folders can't be added. Left out: {}", folders.join(", ")));
+        let refused =
+            (!folders.is_empty()).then(|| tr!("warn-folders", folders = folders.join(", ")).into());
         let (zips, files): (Vec<_>, Vec<_>) = files.into_iter().partition(|file| is_zip(file));
         if !zips.is_empty() {
             self.sort_zips(zips, at, window, cx);

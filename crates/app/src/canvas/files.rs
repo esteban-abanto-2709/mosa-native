@@ -153,13 +153,13 @@ impl Canvas {
         if let Some(link) = &card.link {
             match &link.url {
                 Some(url) => cx.open_url(url),
-                None => self.warn("This link has no web address that can be opened.", cx),
+                None => self.warn(tr!("warn-no-address"), cx),
             }
             return;
         }
         let (name, file) = (card.name.clone(), self.folder.join(&card.name));
         if !file.is_file() {
-            self.warn(format!("{name} is no longer in the folder."), cx);
+            self.warn(tr!("warn-file-gone", file = name), cx);
             return;
         }
         if !runs_programs(&name) {
@@ -168,9 +168,9 @@ impl Canvas {
         }
         let answer = window.prompt(
             PromptLevel::Warning,
-            &format!("{name} can run a program"),
-            Some("Open it only if you trust where it came from."),
-            &["Cancel", "Open"],
+            &tr!("card-runs", file = name),
+            Some(&tr!("card-runs-detail")),
+            &[tr!("card-cancel").as_ref(), tr!("card-open").as_ref()],
             cx,
         );
         cx.spawn(async move |_, cx| {

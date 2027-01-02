@@ -201,7 +201,10 @@ impl Canvas {
                     }
                     Err(error) => {
                         let typed = document_name(&typed);
-                        this.warn(format!("Couldn't rename to \"{typed}\": {error}"), cx);
+                        this.warn(
+                            tr!("warn-cant-rename", name = typed, error = error.to_string()),
+                            cx,
+                        );
                         None
                     }
                 };

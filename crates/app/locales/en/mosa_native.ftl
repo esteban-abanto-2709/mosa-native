@@ -425,3 +425,111 @@ card-tags = Tags: { $tags }
 tray-hint = This board's cards are in Unsorted. Drag them onto the board to place them.
 card-add-a-caption = Add a caption
 card-image-caption = Image caption
+
+## Messages of the board
+
+warn-other-project = Cards can only be pasted in the project they were copied from.
+warn-stale-copy = These cards can't be pasted any more. Copy them again.
+warn-cant =
+    { $action ->
+        [undo] Couldn't undo: { $error }
+        [redo] Couldn't redo: { $error }
+        [paste] Couldn't paste: { $error }
+        [duplicate] Couldn't duplicate: { $error }
+        [layers] Couldn't change the layers: { $error }
+        [card] Couldn't change the card: { $error }
+        [column] Couldn't change the column: { $error }
+       *[line] Couldn't change the line: { $error }
+    }
+card-parent-board = Parent board
+warn-cant-move = Couldn't move to the board: { $error }
+warn-renamed = { $name } came back as { $new }
+warn-unread = Couldn't read the board: { $error }
+warn-columns = Columns can't be copied. Choose their cards.
+warn-cant-convert = Couldn't convert the column: { $error }
+warn-board-stays = { $board } stays above the column, because it has something new.
+warn-not-imported = { $file } could not be imported: { $error }
+warn-not-pasted = The image could not be pasted.
+warn-note-not-added = The note could not be added: { $error }
+warn-not-added = { $name } could not be added: { $error }
+warn-not-created = The card could not be created: { $error }
+warn-folders = Folders can't be added. Left out: { $folders }
+warn-no-address = This link has no web address that can be opened.
+warn-file-gone = { $file } is no longer in the folder.
+card-runs = { $file } can run a program
+card-runs-detail = Open it only if you trust where it came from.
+card-cancel = Cancel
+card-open = Open
+warn-cant-restore-here = Couldn't restore { $card }: it or this board is no longer there
+warn-cant-restore = Couldn't restore { $card }: { $error }
+import-title = Import this ZIP?
+import-title-many = Import these ZIPs?
+import-detail = { $file } has a board of Mosa Native. It can be added here as one more board, or kept as a file.
+import-detail-many = { $count } of these files have boards of Mosa Native. They can be added here as more boards, or kept as files.
+import-add-as-a-file = Add as a file
+import-add-as-files = Add as files
+import-import-board = Import board
+import-import-boards = Import boards
+import-cancel = Cancel
+warn-bad-link = That link isn't valid. Use an address that starts with http:// or https://.
+warn-cant-rename = Couldn't rename to "{ $name }": { $error }
+warn-no-cover = { $file } can't be a cover: { $error }
+warn-cant-cover = Couldn't change the cover of { $board }: { $error }
+warn-cant-color = Couldn't change the color: { $error }
+player-failed = The sound could not be played: { $error }
+player-file-failed = { $file } could not be played: { $error }
+player-lost = The sound stopped: the speaker is no longer there.
+warn-cant-tag =
+    { $action ->
+        [rename] Couldn't rename the tag: { $error }
+        [color] Couldn't change the color of the tag: { $error }
+        [delete] Couldn't delete the tag: { $error }
+       *[restore] Couldn't bring the tag back: { $error }
+    }
+warn-cant-tag-in =
+    { $action ->
+        [rename] Couldn't rename the tag in { $boards }
+        [color] Couldn't change the color of the tag in { $boards }
+        [delete] Couldn't delete the tag in { $boards }
+       *[restore] Couldn't bring the tag back in { $boards }
+    }
+warn-choose-version = Choose first which version of the note stays.
+warn-cant-lines = Couldn't change the lines: { $error }
+warn-cant-trash = Couldn't move to trash: { $error }
+warn-column-stays = A column was not deleted: another program changed it.
+warn-cant-restore-column = Couldn't restore a column or a line: { $error }
+warn-not-in-trash = Couldn't restore { $card }: it is no longer in the trash
+warn-cant-edit = { $note } cannot be edited: { $error }
+warn-cant-read = { $note } cannot be read: { $error }
+save-failed = Your last changes are not saved. { $problem }
+save-conflict = { $note } was also changed by another program. Which one stays?
+save-keep-mine = Keep mine
+save-use-the-file = Use the file
+save-changed-outside = { $note } was also changed by another program.
+save-unsaved = Your last changes are not saved
+save-keep-open = Keep open
+save-close-without-saving = Close without saving
+
+## Images
+
+image-unread = it could not be read
+image-crop = Crop
+image-rotate-left = Rotate left
+image-flip-horizontal = Flip horizontal
+image-flip-vertical = Flip vertical
+image-edit-image = Edit image
+image-discard = Discard
+image-cancel = Cancel
+image-save = Save
+image-edit-named = Edit { $image }
+image-copying = Copying the image…
+image-uncopied = The image could not be copied: { $error }
+image-copied = Image copied
+image-copy-image = Copy image
+image-large-image = Large image
+image-zoom-out = Zoom out
+image-real-size = Real size
+image-zoom-in = Zoom in
+image-fit-to-the-window = Fit to the window
+image-edit = Edit
+image-edit-hint = Crop, rotate or flip
