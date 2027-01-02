@@ -25,6 +25,7 @@ const NOTE_TIME: Duration = Duration::from_secs(3);
 const LONG_NOTE_TIME: Duration = Duration::from_secs(8);
 const HINT: &str = "Drag over the part to export. Press Escape to cancel.";
 const IMAGE: &str = "png";
+pub(super) const IMPORTING: &str = "Importing the ZIP...";
 const WORKING: &str = "Exporting the image...";
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
 
@@ -269,15 +270,29 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
         };
         draw_item(id, label, icon, is_empty, on_click, cx)
     };
-    let zip = {
+    type Act = fn(&mut Boards, &mut Window, &mut Context<Boards>);
+    let zip = |id, label, icon, act: Act| {
         let (popover, boards) = (popover.clone(), boards.clone());
         let on_click = move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
             popover.update(cx, |popover, cx| popover.dismiss(window, cx));
-            boards.update(cx, |boards, cx| boards.ask_to_export(window, cx));
+            boards.update(cx, |boards, cx| act(boards, window, cx));
         };
-        let icon = "icons/file-archive.svg";
-        draw_item("export-zip", "Export as ZIP...", icon, false, on_click, cx)
+        draw_item(id, label, icon, false, on_click, cx)
     };
+    let zips = [
+        zip(
+            "export-zip",
+            "Export as ZIP...",
+            "icons/file-archive.svg",
+            Boards::ask_to_export,
+        ),
+        zip(
+            "import-zip",
+            "Import a ZIP...",
+            "icons/import.svg",
+            Boards::choose_zip,
+        ),
+    ];
     let items = |ids: [&'static str; 2], is_part| {
         let (image, copy) = ("icons/file-image.svg", "icons/copy.svg");
         [
@@ -324,7 +339,7 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
                 .child(switch),
         )
         .child(
-            draw_section("Share as a ZIP", [zip])
+            draw_section("Share as a ZIP", zips)
                 .border_t_1()
                 .border_color(cx.theme().border),
         )

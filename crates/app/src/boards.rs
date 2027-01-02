@@ -18,8 +18,9 @@ use note::Format;
 
 use crate::board_picker::{BoardPicker, PickBoard};
 use crate::canvas::{
-    Canvas, Clip, Commented, CopyList, Crumb, FindCard, FollowLink, Marked, OpenBoard, OpenImage,
-    OpenSwatch, OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft, sheet,
+    Canvas, Clip, Commented, CopyList, Crumb, FindCard, FollowLink, Importing, Marked, OpenBoard,
+    OpenImage, OpenSwatch, OpenTags, Released, RenamedBoard, TrashedCard, Untrashed, draw_draft,
+    sheet,
 };
 use crate::colors::{ColorEvent, ColorPanel};
 use crate::comment_panel::CommentPanel;
@@ -309,6 +310,11 @@ impl Boards {
             } else if let Some(problem) = problem {
                 canvas.update(cx, |canvas, cx| canvas.warn(problem, cx));
             }
+        })
+        .detach();
+        cx.subscribe(&canvas, |this, canvas, Importing(is_on), cx| match is_on {
+            true => this.show_working(export::IMPORTING, cx),
+            false => this.end_export(&canvas.downgrade(), Ok(None), cx),
         })
         .detach();
         cx.subscribe(&canvas, |this, _, TrashedCard(file), cx| {
@@ -1302,6 +1308,20 @@ impl Boards {
     }
 
     fn choose_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pick_files("Upload", Canvas::add_files, window, cx);
+    }
+
+    fn choose_zip(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pick_files("Import", Canvas::import_zips, window, cx);
+    }
+
+    fn pick_files(
+        &mut self,
+        prompt: &'static str,
+        add: fn(&mut Canvas, Vec<PathBuf>, Point<Pixels>, &mut Window, &mut Context<Canvas>),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.leave(window, cx);
         self.trash = None;
         let Page::Board(canvas) = &self.page else {
@@ -1312,12 +1332,12 @@ impl Boards {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Upload".into()),
+            prompt: Some(prompt.into()),
         });
         cx.spawn_in(window, async move |_, cx| {
             let answer = answer.await;
             let _ = canvas.update_in(cx, |canvas, window, cx| match answer {
-                Ok(Ok(Some(files))) => canvas.add_files(files, canvas.center(), window, cx),
+                Ok(Ok(Some(files))) => add(canvas, files, canvas.center(), window, cx),
                 Ok(Err(error)) => canvas.warn(format!("Could not choose a file: {error}"), cx),
                 _ => {}
             });
