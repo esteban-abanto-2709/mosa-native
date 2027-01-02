@@ -30,7 +30,11 @@ use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
 use tempfile::TempDir;
 
+use std::path::Path;
+
+use super::travel::Visit;
 use super::*;
+use crate::canvas::RenamedBoard;
 use crate::canvas::geometry::{Spot, View};
 use crate::canvas::grid::snap;
 use crate::theme::{self, Choice};
