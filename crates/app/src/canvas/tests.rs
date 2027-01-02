@@ -8,7 +8,10 @@ mod view;
 use gpui_kit::test::TestWindowExt;
 
 use super::card::{CARD_WIDTH, PADDING, SWATCH_WIDTH};
+use board::Content;
+
 use super::*;
+use crate::note::LINE_HEIGHT;
 
 impl Canvas {
     pub fn shown(&self) -> (View, Vec<(String, Spot)>) {
