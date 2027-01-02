@@ -12,6 +12,7 @@ use super::card::Placed;
 use super::history::{Step, Way};
 use super::{Canvas, Released};
 use crate::boards::describe_left;
+use crate::i18n::tr;
 use crate::note::editor::Editor;
 use crate::panels::header_button;
 use crate::project::windows::TITLE_BAR;
@@ -324,7 +325,7 @@ impl Canvas {
             .occlude()
             .bg(SCRIM.opacity(0.7))
             .on_click(cx.listener(|this, _, window, cx| this.close_sheet(window, cx)));
-        let close = header_button("close-sheet", "Close", cx)
+        let close = header_button("close-sheet", tr!("panel-close"), cx)
             .test_support()
             .right(px(16.))
             .size(px(32.))

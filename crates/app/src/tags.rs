@@ -10,6 +10,7 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use crate::i18n::tr;
 use crate::theme::tag_ink;
 
 const PAUSE: Duration = Duration::from_millis(100);
@@ -37,7 +38,7 @@ impl TagList {
 
     pub fn problem(&self) -> Option<SharedString> {
         let problem = self.tags.problem.as_ref()?;
-        Some(format!("The colors and names of the tags can't be saved: {problem}").into())
+        Some(tr!("tags-unsaved", error = problem.to_string()))
     }
 
     pub fn look(&self, name: &str) -> (String, u32) {

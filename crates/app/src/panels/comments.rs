@@ -12,6 +12,7 @@ use super::{
     Chosen, PanelEvent, draw_group, draw_header, draw_list, draw_message, draw_panel,
     header_button, title,
 };
+use crate::i18n::tr;
 use crate::images::Images;
 use crate::tags::TagList;
 use crate::theme::palette;
@@ -39,7 +40,8 @@ impl CommentPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let field = cx.new(|cx| InputState::new(window, cx).placeholder("Search comments"));
+        let field =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr!("comments-search-comments")));
         let typing = cx.subscribe(&field, |this, _, event, cx| {
             if matches!(event, InputEvent::Change) {
                 this.list.set_offset(Point::default());
@@ -112,9 +114,9 @@ impl Render for CommentPanel {
         let is_empty = self.texts.is_some() && self.found.is_empty();
         let message = is_empty.then(|| {
             let message = if self.field.read(cx).value().trim().is_empty() {
-                "Select a card and choose Comment in the toolbar to add the first one"
+                tr!("comments-empty")
             } else {
-                "No results."
+                tr!("search-none")
             };
             draw_message(message, cx)
         });
@@ -128,21 +130,21 @@ impl Render for CommentPanel {
             draw_group(&self.root, group, &self.chosen, shared, on_pick, cx)
         });
         let groups: Vec<_> = groups.collect();
-        let close = header_button("close-comments", "Close", cx)
+        let close = header_button("close-comments", tr!("panel-close"), cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close)));
         let glass = Icon::new(IconName::Search)
             .size(px(16.))
             .text_color(palette(cx).subtle);
         let field = Input::new(&self.field)
             .id("search-comments")
-            .aria_label("Search comments")
+            .aria_label(tr!("comments-search-comments"))
             .appearance(false)
             .cleanable(true)
             .h_full()
             .text_size(px(14.))
             .prefix(glass);
-        draw_panel("comment-panel", "Comments", cx)
-            .child(draw_header(None::<Div>, title("Comments"), close, cx))
+        draw_panel("comment-panel", tr!("comments"), cx)
+            .child(draw_header(None::<Div>, title(tr!("comments")), close, cx))
             .child(
                 div()
                     .flex_none()

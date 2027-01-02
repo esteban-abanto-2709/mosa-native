@@ -16,7 +16,7 @@ use crate::boards::{DRAG_START, describe_left, is_missing};
 use crate::canvas::caption::draw_caption;
 use crate::images::Want;
 
-pub struct Untrashed(pub Option<String>);
+pub struct Untrashed(pub Option<SharedString>);
 
 impl EventEmitter<Untrashed> for Canvas {}
 
@@ -127,9 +127,9 @@ impl Canvas {
                         } else {
                             error.to_string()
                         };
-                        cx.emit(Untrashed(Some(format!(
-                            "Couldn't restore {title}: {reason}"
-                        ))));
+                        cx.emit(Untrashed(Some(
+                            format!("Couldn't restore {title}: {reason}").into(),
+                        )));
                         None
                     }
                 };

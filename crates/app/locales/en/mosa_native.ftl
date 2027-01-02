@@ -266,3 +266,101 @@ export-image-unsaved = Could not save { $file }: { $error }
 export-wrong-window = its window is not the expected one
 export-mark-hint = Drag over the part to export. Press Escape to cancel.
 import-working = Importing the ZIP...
+
+## Panels and search
+
+panel-close = Close
+panel-open-board = Open { $board }
+comments-search-comments = Search comments
+comments-empty = Select a card and choose Comment in the toolbar to add the first one
+search-none = No results.
+comments = Comments
+search-last-viewed = Last viewed
+search-last-modified = Last modified
+search-relevance = Relevance
+search = Search
+search-show-more = Show { $count } more
+search-more = + { $count } more
+search-cut = Only the first { $count } are shown.
+search-none-viewed = No boards viewed yet.
+search-recently-viewed = Recently viewed
+search-sort = Sort results: { $order }
+search-working = Searching…
+search-matches =
+    { $count ->
+        [one] { $count } match
+       *[other] { $count } matches
+    }
+search-all = Search all boards
+search-results = Results
+tags-unsaved = The colors and names of the tags can't be saved: { $error }
+
+## Trash
+
+trash-unread = Couldn't read the trash: { $error }
+trash-restored = Restored to { $place }
+trash-restored-as = Restored to { $place } as { $name }
+trash-board-gone = Its board no longer exists. { $restored }
+trash-cant-restore = Couldn't restore: { $error }
+trash-cant-delete = Couldn't delete: { $error }
+trash-cant-empty = Couldn't empty the trash: { $error }
+trash-cancel = Cancel
+trash-delete-board = { $name } and everything inside it will be deleted forever. This can't be undone.
+trash-delete-card = { $name } will be deleted forever. This can't be undone.
+trash-delete-title = Delete forever?
+trash-delete-forever = Delete forever
+trash-empty-title = Empty trash?
+trash-empty-trash = Empty trash
+trash-empty-detail = Everything in the trash will be deleted forever. This can't be undone.
+trash-from = From { $place }
+trash-restore = Restore
+trash-unknown-date = Unknown date
+trash-today = Today
+trash-yesterday = Yesterday
+trash-date =
+    { $month ->
+        [1] Jan { $day }, { $year }
+        [2] Feb { $day }, { $year }
+        [3] Mar { $day }, { $year }
+        [4] Apr { $day }, { $year }
+        [5] May { $day }, { $year }
+        [6] Jun { $day }, { $year }
+        [7] Jul { $day }, { $year }
+        [8] Aug { $day }, { $year }
+        [9] Sep { $day }, { $year }
+        [10] Oct { $day }, { $year }
+        [11] Nov { $day }, { $year }
+       *[12] Dec { $day }, { $year }
+    }
+trash-is-empty = The trash is empty
+trash = Trash
+
+## Tags
+
+tags-placeholder = Enter tag name…
+tags-edit-named = Edit tag { $tag }
+tags-edit-tag = Edit tag
+tags-cards =
+    { $count ->
+        [one] { $count } card
+       *[other] { $count } cards
+    }
+tags-show-cards =
+    { $count ->
+        [one] Show { $count } card
+       *[other] Show { $count } cards
+    }
+tags-back-to-tags = Back to tags
+tags-rename-tag = Rename tag
+tags-taken = There is already a tag with that name.
+tags-delete-tag = Delete tag
+tags-used-on = This tag is used on { $cards }
+tags-create = Create tag ‘{ $tag }’
+tags-hint = Tags let you mark cards and find them later in any board.
+tags = Tags
+tags-tag-name = Tag name
+tags-all-tags = All tags
+tags-empty = Select a card and choose Tags in the toolbar to add the first one
+tags-none = No cards have this tag
+tray-close-unsorted = Close Unsorted
+tray-unsorted = Unsorted

@@ -10,6 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use self::search::{draw_board, draw_hit, hit_id};
+use crate::i18n::tr;
 use crate::images::Images;
 use crate::tags::TagList;
 use crate::theme::{HEADING_FONT, palette};
@@ -23,7 +24,7 @@ pub enum PanelEvent {
     Close,
 }
 
-pub fn title(text: &'static str) -> Div {
+pub fn title(text: SharedString) -> Div {
     div()
         .font_family(HEADING_FONT)
         .font_weight(FontWeight::SEMIBOLD)
@@ -31,7 +32,7 @@ pub fn title(text: &'static str) -> Div {
         .child(text)
 }
 
-pub fn header_button(id: &'static str, label: &'static str, cx: &App) -> Stateful<Div> {
+pub fn header_button(id: &'static str, label: SharedString, cx: &App) -> Stateful<Div> {
     let (colors, hover) = (palette(cx), cx.theme().accent);
     div()
         .id(id)
@@ -60,7 +61,7 @@ pub fn draw_header(
         .py(px(3.))
         .text_size(px(14.))
         .line_height(px(20.))
-        .child("Close");
+        .child(tr!("panel-close"));
     div()
         .relative()
         .flex_none()
@@ -86,7 +87,7 @@ pub fn draw_group(
     cx: &App,
 ) -> Div {
     let (path, hover) = (&group.about.path, cx.theme().accent);
-    let label = format!("Open {}", group.about.titles.join(" / "));
+    let label = tr!("panel-open-board", board = group.about.titles.join(" / "));
     let board = draw_board(root, &group.about, true, images, cx);
     let board = board.when(!path.is_empty(), |board| {
         let (path, on_pick) = (path.clone(), on_pick.clone());
@@ -120,7 +121,7 @@ pub fn draw_group(
         .children(hits)
 }
 
-pub fn draw_message(message: &'static str, cx: &App) -> Div {
+pub fn draw_message(message: SharedString, cx: &App) -> Div {
     div()
         .px(px(40.))
         .py(px(24.))
@@ -143,7 +144,7 @@ pub fn draw_list(id: &'static str, scroll: &ScrollHandle) -> Stateful<Div> {
         .track_scroll(scroll)
 }
 
-pub fn draw_panel(id: &'static str, label: &'static str, cx: &App) -> Stateful<Div> {
+pub fn draw_panel(id: &'static str, label: SharedString, cx: &App) -> Stateful<Div> {
     div()
         .id(id)
         .role(Role::Complementary)

@@ -8,10 +8,12 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::canvas::history::TagChange;
+use crate::i18n::tr;
 use crate::tags::{TagList, chip};
 use crate::theme::palette;
 use crate::toolbar::colors::{ColorEvent, ColorPanel};
 
+const LINK: &str = "\u{1}";
 const WIDTH: Pixels = px(300.);
 const ROW: Pixels = px(36.);
 
@@ -50,7 +52,7 @@ impl TagMenu {
         cx: &mut Context<Self>,
     ) -> Self {
         let field = cx.new(|cx| {
-            let field = InputState::new(window, cx).placeholder("Enter tag name…");
+            let field = InputState::new(window, cx).placeholder(tr!("tags-placeholder"));
             field.focus(window, cx);
             field
         });
@@ -281,7 +283,7 @@ impl TagMenu {
             .id(SharedString::from(format!("edit {}", tag.name)))
             .test_support()
             .role(Role::Button)
-            .aria_label(format!("Edit tag {}", tag.name))
+            .aria_label(tr!("tags-edit-named", tag = tag.name.as_str()))
             .tab_index(0)
             .flex_none()
             .p(px(3.))
@@ -291,7 +293,7 @@ impl TagMenu {
             .focus_visible(move |dots| dots.border_color(colors.focus))
             .hover(move |dots| dots.bg(colors.tool_tile_open))
             .cursor_pointer()
-            .tooltip(|window, cx| Tooltip::new("Edit tag").build(window, cx))
+            .tooltip(|window, cx| Tooltip::new(tr!("tags-edit-tag")).build(window, cx))
             .on_click(cx.listener(move |this, _, window, cx| this.edit(&edited, window, cx)))
             .child(
                 Icon::default()
@@ -305,17 +307,13 @@ impl TagMenu {
         let (colors, hover) = (palette(cx), cx.theme().accent);
         let (name, color) = self.tags.read(cx).look(&editing.name);
         let count = find_tag(self.tags.read(cx).all(), &name).map_or(0, |tag| tag.count);
-        let label = if count == 1 {
-            "1 card".into()
-        } else {
-            format!("{count} cards")
-        };
+        let label = tr!("tags-cards", count = count);
         let (text, focus, browsed) = (colors.text, colors.focus, name.clone());
         let browse = div()
             .id("browse-tag")
             .test_support()
             .role(Role::Link)
-            .aria_label(format!("Show {label}"))
+            .aria_label(tr!("tags-show-cards", count = count))
             .tab_index(0)
             .underline()
             .cursor_pointer()
@@ -329,7 +327,7 @@ impl TagMenu {
             .id("back-to-tags")
             .test_support()
             .role(Role::Button)
-            .aria_label("Back to tags")
+            .aria_label(tr!("tags-back-to-tags"))
             .tab_index(0)
             .flex_none()
             .p(px(3.))
@@ -348,24 +346,26 @@ impl TagMenu {
             );
         let field = Input::new(&editing.field)
             .id("rename-tag")
-            .aria_label("Rename tag")
+            .aria_label(tr!("tags-rename-tag"))
             .h(px(40.))
             .text_size(px(14.))
             .when(editing.is_taken, |field| {
                 field.border_color(cx.theme().danger)
             });
+        let used = tr!("tags-used-on", cards = LINK);
+        let (before, after) = used.split_once(LINK).unwrap_or((&used, ""));
+        let around = |text: &str| SharedString::from(text.trim().to_string());
+        let (before, after) = (around(before), around(after));
         let small = || div().text_size(px(12.)).line_height(px(16.));
-        let taken = editing.is_taken.then(|| {
-            small()
-                .text_color(colors.error)
-                .child("There is already a tag with that name.")
-        });
+        let taken = editing
+            .is_taken
+            .then(|| small().text_color(colors.error).child(tr!("tags-taken")));
         let removed = name.clone();
         let delete = div()
             .id("delete-tag")
             .test_support()
             .role(Role::Button)
-            .aria_label("Delete tag")
+            .aria_label(tr!("tags-delete-tag"))
             .tab_index(0)
             .flex()
             .items_center()
@@ -385,11 +385,11 @@ impl TagMenu {
                 this.go_back(window, cx);
             }))
             .child(Icon::default().path("icons/trash.svg").size(px(16.)))
-            .child("Delete tag");
+            .child(tr!("tags-delete-tag"));
         div()
             .id("tag-editor")
             .role(Role::Group)
-            .aria_label("Edit tag")
+            .aria_label(tr!("tags-edit-tag"))
             .w(WIDTH)
             .p(px(12.))
             .flex()
@@ -415,14 +415,15 @@ impl TagMenu {
                     .border_t_1()
                     .border_color(cx.theme().border)
                     .text_color(colors.subtle)
-                    .child("This tag is used on")
-                    .child(browse),
+                    .child(before)
+                    .child(browse)
+                    .children((!after.is_empty()).then_some(after)),
             )
     }
 
     fn render_create(&self, name: &str, cx: &Context<Self>) -> impl IntoElement + use<> {
         let (colors, hover) = (palette(cx), cx.theme().accent);
-        let label = format!("Create tag ‘{name}’");
+        let label = tr!("tags-create", tag = name);
         div()
             .id("create-tag")
             .test_support()
@@ -470,7 +471,7 @@ impl Render for TagMenu {
                 .text_size(px(14.))
                 .line_height(px(20.))
                 .text_color(palette(cx).subtle)
-                .child("Tags let you mark cards and find them later in any board.")
+                .child(tr!("tags-hint"))
         });
         let shown = all.iter().filter(|tag| tag_key(&tag.name).contains(&key));
         let rows: Vec<_> = shown.map(|tag| self.render_row(tag, cx)).collect();
@@ -478,7 +479,7 @@ impl Render for TagMenu {
             div()
                 .id("tag-list")
                 .role(Role::Group)
-                .aria_label("Tags")
+                .aria_label(tr!("tags"))
                 .max_h(window.viewport_size().height * 0.5)
                 .flex()
                 .flex_col()
@@ -489,13 +490,13 @@ impl Render for TagMenu {
         });
         let field = Input::new(&self.field)
             .id("tag-name")
-            .aria_label("Tag name")
+            .aria_label(tr!("tags-tag-name"))
             .h(px(40.))
             .text_size(px(14.));
         div()
             .id("tag-menu")
             .role(Role::Group)
-            .aria_label("Tags")
+            .aria_label(tr!("tags"))
             .on_action(escape)
             .w(WIDTH)
             .flex()
