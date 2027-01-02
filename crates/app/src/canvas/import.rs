@@ -104,6 +104,8 @@ impl Canvas {
             let _ = this.update(cx, |this, cx| action(this, zips.clone(), at, window, cx));
         };
         let run = Rc::new(run);
+        let focus = cx.focus_handle();
+        let import_focus = focus.clone();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (kept, imported, confirmed) = (run.clone(), run.clone(), run.clone());
             let cancel = Button::new("cancel")
@@ -117,6 +119,7 @@ impl Canvas {
                 });
             let import = Button::new("import-board")
                 .primary()
+                .track_focus(&import_focus)
                 .label(import)
                 .on_click(move |_, window, cx| {
                     window.close_dialog(cx);
@@ -133,5 +136,6 @@ impl Canvas {
                     true
                 })
         });
+        focus.focus(window, cx);
     }
 }

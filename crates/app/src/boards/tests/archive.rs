@@ -1,5 +1,7 @@
 use std::prelude::v1::test;
 
+use gpui_kit::{KeyUpEvent, Keystroke};
+
 use super::*;
 
 fn outside(cx: &mut VisualTestContext, file: PathBuf) {
@@ -149,4 +151,11 @@ fn a_dropped_zip_asks_what_to_do(cx: &mut TestAppContext) {
         assert_eq!(dir.path().join("shared.zip").is_file(), file);
         assert_eq!(dir.path().join("characters").is_dir(), folder);
     }
+    drop(vec![zip], cx);
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke::parse("enter").unwrap(),
+    });
+    settle(cx);
+    assert!(dir.path().join("characters-2").is_dir());
 }
