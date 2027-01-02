@@ -227,9 +227,7 @@ impl Canvas {
                 .text_size(px(14.))
                 .line_height(px(20.))
                 .text_color(palette(cx).subtle)
-                .child(
-                    "This board's cards are in Unsorted. Drag them onto the board to place them.",
-                )
+                .child(tr!("tray-hint"))
         })
     }
 

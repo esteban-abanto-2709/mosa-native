@@ -5,6 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use super::Canvas;
+use crate::i18n::tr;
 use crate::theme::palette;
 use crate::toolbar::CardAction;
 
@@ -69,7 +70,7 @@ impl Canvas {
         cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
         let mut menu = menu
-            .accessibility_label("Card options")
+            .accessibility_label(tr!("card-card-options"))
             .action_context(self.focus.clone())
             .min_w(WIDTH)
             .max_w(WIDTH);
@@ -81,15 +82,15 @@ impl Canvas {
             };
             menu = menu
                 .item(
-                    with_keys("Cut", format!("{control} X"))
+                    with_keys(tr!("card-cut"), format!("{control} X"))
                         .on_click(run(&this, |this, window, cx| this.copy(true, window, cx))),
                 )
                 .item(
-                    with_keys("Copy", format!("{control} C"))
+                    with_keys(tr!("card-copy"), format!("{control} C"))
                         .on_click(run(&this, |this, window, cx| this.copy(false, window, cx))),
                 )
                 .item(
-                    with_keys("Duplicate", format!("{control} D"))
+                    with_keys(tr!("card-duplicate"), format!("{control} D"))
                         .on_click(run(&this, Self::duplicate)),
                 );
             if self.can_sync() {
@@ -100,7 +101,7 @@ impl Canvas {
             let boards = self.boards_to_go();
             if !self.selected.is_empty() && !boards.is_empty() {
                 let (this, focus) = (this.clone(), self.focus.clone());
-                menu = menu.submenu("Move to Board", window, cx, move |menu, _, _| {
+                menu = menu.submenu(tr!("card-move-to-board"), window, cx, move |menu, _, _| {
                     let menu = menu
                         .action_context(focus.clone())
                         .min_w(BOARDS_WIDTH)
@@ -116,7 +117,10 @@ impl Canvas {
                 });
             }
             menu = menu
-                .item(with_keys("Move to Trash", "Del").on_click(run(&this, Self::trash_selected)))
+                .item(
+                    with_keys(tr!("card-move-to-trash"), tr!("card-key-delete"))
+                        .on_click(run(&this, Self::trash_selected)),
+                )
                 .separator();
         }
         if self.can_restack() {
@@ -126,8 +130,8 @@ impl Canvas {
                 })
             };
             menu = menu
-                .item(PopupMenuItem::new("Bring to Front").on_click(restack(true)))
-                .item(PopupMenuItem::new("Send to Back").on_click(restack(false)))
+                .item(PopupMenuItem::new(tr!("card-bring-to-front")).on_click(restack(true)))
+                .item(PopupMenuItem::new(tr!("card-send-to-back")).on_click(restack(false)))
                 .separator();
         }
         let actions = self.card_actions();
@@ -142,9 +146,9 @@ impl Canvas {
             menu = menu.separator();
         }
         let label = if self.locks() == Some(true) {
-            "Unlock Position"
+            tr!("card-unlock-position")
         } else {
-            "Lock Position"
+            tr!("card-lock-position")
         };
         menu.item(PopupMenuItem::new(label).on_click(run(&this, Self::toggle_lock)))
     }
@@ -173,8 +177,8 @@ fn run(
     }
 }
 
-fn with_keys(label: &'static str, keys: impl Into<SharedString>) -> PopupMenuItem {
-    let keys = keys.into();
+fn with_keys(label: SharedString, keys: impl Into<SharedString>) -> PopupMenuItem {
+    let (keys, name) = (keys.into(), label.clone());
     let draw = move |_: &mut Window, cx: &mut App| {
         let keys = div()
             .flex_none()
@@ -191,8 +195,8 @@ fn with_keys(label: &'static str, keys: impl Into<SharedString>) -> PopupMenuIte
             .flex()
             .items_center()
             .justify_between()
-            .child(label)
+            .child(label.clone())
             .child(keys)
     };
-    PopupMenuItem::element(draw).accessibility_label(label)
+    PopupMenuItem::element(draw).accessibility_label(name)
 }

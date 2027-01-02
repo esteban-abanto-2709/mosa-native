@@ -6,6 +6,8 @@ use gpui_kit::*;
 use super::Canvas;
 use super::create::Source;
 
+use crate::i18n::tr;
+
 const WIDTH: Pixels = px(320.);
 
 pub(super) struct LinkForm {
@@ -82,9 +84,13 @@ impl Canvas {
                     .line_height(px(16.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(cx.theme().muted_foreground)
-                    .child("Paste a link"),
+                    .child(tr!("card-paste-a-link")),
             )
-            .child(Input::new(field).id("link-address").aria_label("Address"));
+            .child(
+                Input::new(field)
+                    .id("link-address")
+                    .aria_label(tr!("card-link-address")),
+            );
         Some(deferred(form))
     }
 }

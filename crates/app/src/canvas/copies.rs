@@ -14,6 +14,7 @@ use super::card::Placed;
 use super::geometry::Area;
 use super::{Canvas, FindCard};
 use crate::boards::{CRUMB, home};
+use crate::i18n::tr;
 use crate::images::Want;
 use crate::panels::search::crumb_of;
 use crate::saver::File;
@@ -165,9 +166,11 @@ impl Canvas {
                 .id("copies")
                 .test_support()
                 .role(Role::Button)
-                .aria_label("Synced copies")
+                .aria_label(tr!("card-synced-copies"))
                 .when(!is_open, |button| {
-                    button.tooltip(|window, cx| Tooltip::new("Synced copies").build(window, cx))
+                    button.tooltip(|window, cx| {
+                        Tooltip::new(tr!("card-synced-copies")).build(window, cx)
+                    })
                 })
                 .absolute()
                 .left(scaled(area.x))
@@ -191,10 +194,10 @@ impl Canvas {
         let (total, boards) = self.other_boards(cx)?;
         let card = &self.cards[self.index_of(self.showing_copies.as_ref()?)?];
         let button = self.badge_bounds(card.spot, card.copies_area());
-        let place = if boards.is_empty() {
-            " on the current board"
+        let about = if boards.is_empty() {
+            tr!("card-copies-here", count = total)
         } else {
-            ""
+            tr!("card-copies", count = total)
         };
         let height = TEXT_HEIGHT + (ROW_HEIGHT * boards.len() as f32).min(HEIGHT);
         let bottom = self.bounds.bottom() - GAP;
@@ -270,9 +273,7 @@ impl Canvas {
                     .text_size(px(13.))
                     .line_height(px(17.))
                     .text_color(cx.theme().muted_foreground)
-                    .child(format!(
-                        "There are {total} synced copies of this card{place}"
-                    )),
+                    .child(about),
             )
             .children(list);
         let popover = anchored()

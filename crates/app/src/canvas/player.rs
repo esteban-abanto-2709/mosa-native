@@ -13,6 +13,7 @@ use super::Canvas;
 use super::card::Placed;
 use super::files::{about, inks, paper_box};
 use super::mouse::Action;
+use crate::i18n::tr;
 use crate::theme::palette;
 
 pub(super) const WIDTH: f64 = 338.0;
@@ -382,7 +383,11 @@ impl Canvas {
         div()
             .id("mute")
             .role(Role::Button)
-            .aria_label(if is_silent { "Unmute" } else { "Mute" })
+            .aria_label(if is_silent {
+                tr!("player-unmute")
+            } else {
+                tr!("player-mute")
+            })
             .flex_none()
             .py(scaled(8.0))
             .cursor_pointer()
@@ -411,7 +416,7 @@ impl Canvas {
             let slider = div()
                 .id("volume")
                 .role(Role::Slider)
-                .aria_label("Volume")
+                .aria_label(tr!("player-volume"))
                 .relative()
                 .flex()
                 .justify_center()
@@ -497,7 +502,7 @@ impl Canvas {
         div()
             .id("position")
             .role(Role::Slider)
-            .aria_label("Position")
+            .aria_label(tr!("player-position"))
             .relative()
             .flex()
             .flex_1()
@@ -540,7 +545,11 @@ impl Canvas {
             let button = div()
                 .id("play")
                 .role(Role::Button)
-                .aria_label(if is_playing { "Pause" } else { "Play" })
+                .aria_label(if is_playing {
+                    tr!("player-pause")
+                } else {
+                    tr!("player-play")
+                })
                 .flex()
                 .flex_none()
                 .items_center()

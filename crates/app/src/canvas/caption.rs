@@ -10,6 +10,7 @@ use super::card::Placed;
 use super::lines::FIELD_MARGIN;
 use super::mouse::adds_to_selection;
 use super::pan::keep_presses;
+use crate::i18n::tr;
 use crate::note::{LINE_HEIGHT, TEXT_SIZE};
 
 pub(super) const SIDE: f64 = 24.0;
@@ -53,7 +54,7 @@ impl Canvas {
         self.select_only(index);
         let title = self.cards[index].place.title.clone().unwrap_or_default();
         let field = cx.new(|cx| {
-            let field = TextareaState::new(window, cx).placeholder("Add a caption");
+            let field = TextareaState::new(window, cx).placeholder(tr!("card-add-a-caption"));
             let mut field = field.auto_grow(1, NO_LIMIT);
             field.set_value(title.clone(), window, cx);
             field.focus(window, cx);
@@ -130,7 +131,7 @@ impl Canvas {
         };
         let scaled = |length: f64| px((length * zoom) as f32);
         let typed = Textarea::new(field)
-            .aria_label("Image caption")
+            .aria_label(tr!("card-image-caption"))
             .appearance(false)
             .with_size(FIELD_SIZE)
             .p_0()

@@ -21,6 +21,7 @@ use super::mouse::{Action, Grabbed, Pressed, adds_to_selection};
 use super::pan::keep_presses;
 use super::tags::column_badge;
 use super::{CARET_WIDTH, CLICK_DISTANCE, Canvas};
+use crate::i18n::tr;
 use crate::theme::{KNOB, KNOB_INK, Paper, palette};
 use crate::toolbar::{CardTools, LineEdit, LineTools};
 
@@ -1189,7 +1190,7 @@ impl Canvas {
         };
         let space = scaled(side) - FIELD_SIZE.input_px();
         let typed = Textarea::new(field)
-            .aria_label("Line label")
+            .aria_label(tr!("card-line-label"))
             .appearance(false)
             .with_size(FIELD_SIZE)
             .p_0()

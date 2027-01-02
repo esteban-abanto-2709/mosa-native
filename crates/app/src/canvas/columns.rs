@@ -18,6 +18,7 @@ use super::mouse::{Action, Drag, Grabbed, Pressed, adds_to_selection};
 use super::pan::keep_presses;
 use super::tags::column_badge;
 use super::{CLICK_DISTANCE, Canvas, DOUBLE_CLICK_WAIT, tray};
+use crate::i18n::tr;
 use crate::theme::{HEADING_FONT, Paper, palette};
 
 const WIDTH: f64 = 338.0;
@@ -133,7 +134,7 @@ pub(super) fn draw_draft(zoom: f64, cx: &App) -> Div {
         .text_size(scaled(TITLE_SIZE))
         .line_height(scaled(TITLE_HEIGHT))
         .text_color(palette(cx).placeholder)
-        .child("Untitled")
+        .child(tr!("column-untitled"))
 }
 
 pub(super) fn area_of(column: &Column, heights: &HashMap<String, f64>) -> Area {
@@ -610,7 +611,7 @@ impl Canvas {
             return;
         };
         let field = cx.new(|cx| {
-            let mut field = InputState::new(window, cx).placeholder("Untitled");
+            let mut field = InputState::new(window, cx).placeholder(tr!("column-untitled"));
             field.set_value(title, window, cx);
             field.focus(window, cx);
             field.select_all(window, cx);
@@ -655,7 +656,7 @@ impl Canvas {
         self.change_column(id, toggle, window, cx);
     }
 
-    fn count(&self, column: &Column) -> String {
+    fn count(&self, column: &Column) -> SharedString {
         let cards = column.cards.iter().filter_map(|name| self.index_of(name));
         let (mut boards, mut plain, mut documents) = (0, 0, 0);
         for card in cards.map(|index| &self.cards[index]) {
@@ -669,7 +670,7 @@ impl Canvas {
     }
 
     #[cfg(test)]
-    pub fn column_count(&self, id: &str) -> String {
+    pub fn column_count(&self, id: &str) -> SharedString {
         let column = self.columns.iter().find(|column| column.id == id);
         self.count(column.unwrap())
     }
@@ -702,7 +703,7 @@ impl Canvas {
             Some(titling) => {
                 let field = Input::new(&titling.field)
                     .id("column-title")
-                    .aria_label("Column title")
+                    .aria_label(tr!("column-column-title"))
                     .appearance(false)
                     .p_0()
                     .text_center()
@@ -714,9 +715,9 @@ impl Canvas {
             }
             None => {
                 let (color, text) = if column.title.is_empty() {
-                    (faint(colors.placeholder), "Untitled".into())
+                    (faint(colors.placeholder), tr!("column-untitled"))
                 } else {
-                    (ink, column.title.clone())
+                    (ink, column.title.clone().into())
                 };
                 let id = id.clone();
                 div()
@@ -744,10 +745,10 @@ impl Canvas {
                     .text_size(scaled(TITLE_SIZE))
                     .line_height(scaled(TITLE_HEIGHT)),
             )
-            .child(small(self.count(column).into()));
+            .child(small(self.count(column)));
         let is_empty = !column.is_collapsed && column.cards.is_empty();
         let hint = is_empty.then(|| {
-            small("Drag cards here".into())
+            small(tr!("column-drag-cards-here"))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -806,16 +807,16 @@ impl Canvas {
 
     fn render_toggle(&self, column: &Column, ink: Hsla, cx: &Context<Self>) -> impl IntoElement {
         let scaled = |length: f64| px((length * self.view.zoom) as f32);
-        let (label, icon) = if column.is_collapsed {
-            ("Expand", "icons/chevrons-up-down.svg")
+        let (action, label, icon) = if column.is_collapsed {
+            ("Expand", tr!("column-expand"), "icons/chevrons-up-down.svg")
         } else {
-            ("Collapse", "icons/minus.svg")
+            ("Collapse", tr!("column-collapse"), "icons/minus.svg")
         };
         let id = column.id.clone();
         let tint = palette(cx).tint;
         let accent = cx.theme().accent;
         div()
-            .id(format!("{label}-{id}"))
+            .id(format!("{action}-{id}"))
             .test_support()
             .role(Role::Button)
             .aria_label(format!("{label} column"))
@@ -837,7 +838,7 @@ impl Canvas {
                     .group_hover("column", |toggle| toggle.opacity(1.))
                     .hover(move |toggle| toggle.bg(tint))
             })
-            .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
+            .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.toggle_column(id.clone(), window, cx);

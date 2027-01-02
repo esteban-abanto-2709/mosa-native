@@ -6,7 +6,7 @@ use board::{
 };
 use gpui_kit::*;
 
-use super::card::{Placed, count_label};
+use super::card::Placed;
 use super::geometry::{Spot, reading_order};
 use super::history::{Changes, Doomed, Moved, Step, Way};
 use super::mouse::Grabbed;
@@ -431,7 +431,7 @@ impl Canvas {
             if let Some(board) = board
                 && let Some(look) = index.and_then(|index| self.cards[index].look.as_mut())
             {
-                look.count = count_label(board.boards, board.cards, 0).into();
+                look.count = Some((board.boards, board.cards));
             }
         }
     }

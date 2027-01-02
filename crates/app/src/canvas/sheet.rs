@@ -268,7 +268,7 @@ impl Canvas {
         let is_focused = field.focus_handle(cx).is_focused(window);
         let input = Input::new(field)
             .id("document-name")
-            .aria_label("Document name")
+            .aria_label(tr!("card-document-name"))
             .appearance(false)
             .p_0()
             .text_center()

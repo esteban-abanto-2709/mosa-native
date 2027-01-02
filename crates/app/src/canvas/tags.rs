@@ -11,6 +11,7 @@ use super::card::{BOARD_WIDTH, Placed};
 use super::geometry::{Area, Spot};
 use super::history::{Changes, Step, TagChange, Way};
 use super::{Canvas, OpenTags, Released};
+use crate::i18n::tr;
 use crate::tags::{TagList, TagNames};
 use crate::theme::palette;
 
@@ -270,7 +271,7 @@ impl Canvas {
     pub(super) fn badge_box(
         &self,
         id: &'static str,
-        label: String,
+        label: SharedString,
         area: Area,
         cx: &App,
     ) -> Stateful<Div> {
@@ -312,7 +313,7 @@ impl Canvas {
         }
         let scaled = |length: f64| px((length * self.view.zoom) as f32);
         let muted = cx.theme().muted_foreground;
-        let label = format!("Tags: {}", names.join(", "));
+        let label = tr!("card-tags", tags = names.join(", "));
         let (tags, shown) = (self.tags.clone(), names.to_vec());
         Some(
             self.badge_box("tags", label, area, cx)

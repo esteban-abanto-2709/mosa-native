@@ -7,6 +7,7 @@ use super::Canvas;
 use super::card::{PADDING, Placed};
 use super::draw::BORDER;
 use super::previews::SHAPE;
+use crate::i18n::tr;
 use crate::images::{self, Picture};
 use crate::note::{LINE_HEIGHT, TEXT_SIZE};
 use crate::theme::palette;
@@ -325,10 +326,10 @@ pub(super) fn draw_link(
                 .size(scaled(LINK_ICON)),
         )
         .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .child(link.site().unwrap_or_else(|| "Invalid link".into())),
+            div().min_w_0().truncate().child(
+                link.site()
+                    .unwrap_or_else(|| tr!("card-invalid-link").into()),
+            ),
         );
     let picture = picture.map(|picture| {
         let shown = div()

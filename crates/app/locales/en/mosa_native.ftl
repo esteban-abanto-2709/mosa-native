@@ -364,3 +364,64 @@ tags-empty = Select a card and choose Tags in the toolbar to add the first one
 tags-none = No cards have this tag
 tray-close-unsorted = Close Unsorted
 tray-unsorted = Unsorted
+
+## Cards and columns
+
+card-board-not-found = Board not found
+card-words =
+    { $count ->
+        [one] { $count } word
+       *[other] { $count } words
+    }
+card-boards =
+    { $count ->
+        [one] { $count } board
+       *[other] { $count } boards
+    }
+card-cards =
+    { $count ->
+        [one] { $count } card
+       *[other] { $count } cards
+    }
+card-documents =
+    { $count ->
+        [one] { $count } document
+       *[other] { $count } documents
+    }
+card-note-not-found = Note not found
+card-card-options = Card options
+card-cut = Cut
+card-copy = Copy
+card-duplicate = Duplicate
+card-move-to-board = Move to Board
+card-move-to-trash = Move to Trash
+card-key-delete = Del
+column-untitled = Untitled
+column-column-title = Column title
+column-drag-cards-here = Drag cards here
+column-expand = Expand
+column-collapse = Collapse
+comment = Comment
+comment-hint = Ctrl+Enter to save
+comment-label = Comment: { $text }
+card-locked = Locked
+card-synced-copies = Synced copies
+card-copies-here = There are { $count } synced copies of this card on the current board
+card-copies = There are { $count } synced copies of this card
+card-shortcut = Shortcut
+card-invalid-link = Invalid link
+card-line-label = Line label
+card-paste-a-link = Paste a link
+card-link-address = Address
+card-document-name = Document name
+card-board-name = Board name
+player-unmute = Unmute
+player-mute = Mute
+player-volume = Volume
+player-position = Position
+player-pause = Pause
+player-play = Play
+card-tags = Tags: { $tags }
+tray-hint = This board's cards are in Unsorted. Drag them onto the board to place them.
+card-add-a-caption = Add a caption
+card-image-caption = Image caption
