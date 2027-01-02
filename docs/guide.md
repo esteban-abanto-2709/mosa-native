@@ -7,6 +7,7 @@ Everything Mosa Native does, and how it keeps your ideas in files. To get the ap
 - [How ideas are stored](#how-ideas-are-stored)
 - [Projects](#projects)
 - [Light, dark and zoom](#light-dark-and-zoom)
+- [Language](#language)
 - [Controls](#controls)
 - [Moving between boards](#moving-between-boards)
 - [Search](#search)
@@ -132,6 +133,15 @@ The app is light or dark, like the rest of the system. `Ctrl` + `Shift` + `D` sw
 light and dark in every window, and the app remembers it. **View** has both, and a third choice
 that follows the system again. **View** also zooms the open board, and **Scale to fit** shows all of
 it.
+
+## Language
+
+The app is in English and Spanish. It starts in the language of the system, or in English if it does not
+have that one. To change it, use the list in **View**, or the one at the bottom right of the start window.
+Every window changes at once, and the app remembers it.
+
+The language never changes your files. New cards have the same names in every language, such as `Note.md`
+or `Untitled`. Your boards and notes stay as you wrote them.
 
 ## Controls
 
