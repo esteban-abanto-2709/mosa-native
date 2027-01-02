@@ -2,14 +2,18 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-pub fn create_folder(parent: &Path, typed: &str) -> Result<PathBuf, &'static str> {
+pub fn new_folder(parent: &Path, typed: &str) -> Result<PathBuf, &'static str> {
     if typed.trim().is_empty() {
         return Err("Write a name for the project.");
     }
     let Some(name) = board::clean_name(typed) else {
         return Err("A name can't start or end with a dot or have \\ / : * ? \" < > |");
     };
-    let folder = parent.join(name);
+    Ok(parent.join(name))
+}
+
+pub fn create_folder(parent: &Path, typed: &str) -> Result<PathBuf, &'static str> {
+    let folder = new_folder(parent, typed)?;
     match fs::create_dir(&folder) {
         Ok(()) => Ok(folder),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => {
@@ -37,7 +41,11 @@ mod tests {
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
         assert!(dir.path().join("Story/Note.md").exists());
 
-        let created = create_folder(dir.path(), " Diseño de niveles ").unwrap();
+        let typed = " Diseño de niveles ";
+        let expected = new_folder(dir.path(), typed).unwrap();
+        assert!(!expected.exists());
+        let created = create_folder(dir.path(), typed).unwrap();
+        assert_eq!(created, expected);
         assert_eq!(created, dir.path().join("Diseño de niveles"));
         assert!(created.is_dir());
     }
