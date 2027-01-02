@@ -7,7 +7,8 @@ use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use super::{Canvas, Source, file_name};
+use super::create::Source;
+use super::{Canvas, file_name};
 
 const WIDTH: Pixels = px(380.);
 

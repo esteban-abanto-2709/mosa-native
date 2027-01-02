@@ -12,6 +12,7 @@ use board::Content;
 
 use super::*;
 use crate::note::LINE_HEIGHT;
+use board::Style;
 
 impl Canvas {
     pub fn shown(&self) -> (View, Vec<(String, Spot)>) {

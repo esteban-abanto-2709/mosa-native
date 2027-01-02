@@ -12,10 +12,11 @@ use super::card::{
     PAGE_WIDTH, Placed, ROW_HEIGHT, ROW_TILE, SWATCH_COLOR, SWATCH_NAME,
 };
 use super::clip::FADED;
+use super::create::drop_offset;
 use super::files::{draw_file, draw_link, paper_box};
 use super::geometry::Area;
 use super::pan::keep_presses;
-use super::{Action, Canvas, SAME_HEIGHT, Side, columns, drop_offset};
+use super::{Action, Canvas, SAME_HEIGHT, Side, columns};
 use crate::images::{Picture, Want};
 use crate::note::editor::Editor;
 use crate::note::{HEADING_SIZE, LINE_HEIGHT, PageView};

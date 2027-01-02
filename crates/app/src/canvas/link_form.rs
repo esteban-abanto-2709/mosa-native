@@ -3,7 +3,8 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use super::{Canvas, Source};
+use super::Canvas;
+use super::create::Source;
 
 const WIDTH: Pixels = px(320.);
 
