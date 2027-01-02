@@ -13,8 +13,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::boards::viewed::Viewed;
-use crate::boards::{CRUMB, HOME};
+use crate::boards::{CRUMB, home};
 use crate::canvas::{Crumb, count_label};
+use crate::i18n::{self, tr};
 use crate::images::{Images, Want};
 use crate::tags::{TagList, chip};
 use crate::theme::{self, palette};
@@ -40,11 +41,19 @@ enum Order {
 impl Order {
     const ALL: [Order; 3] = [Order::Viewed, Order::Modified, Order::Relevance];
 
-    fn label(self) -> &'static str {
+    fn id(self) -> &'static str {
         match self {
             Order::Viewed => "Last viewed",
             Order::Modified => "Last modified",
             Order::Relevance => "Relevance",
+        }
+    }
+
+    fn label(self) -> SharedString {
+        match self {
+            Order::Viewed => tr!("search-last-viewed"),
+            Order::Modified => tr!("search-last-modified"),
+            Order::Relevance => tr!("search-relevance"),
         }
     }
 
@@ -101,7 +110,7 @@ impl SearchPanel {
         cx: &mut Context<Self>,
     ) -> Self {
         let field = cx.new(|cx| {
-            let field = InputState::new(window, cx).placeholder("Search");
+            let field = i18n::field(|| tr!("search"), window, cx);
             field.focus(window, cx);
             field
         });
@@ -325,7 +334,7 @@ impl SearchPanel {
     ) -> impl IntoElement + use<> {
         let (colors, hover) = (palette(cx), cx.theme().accent);
         let path = about.path.clone();
-        let label = format!("Open {}", about.titles.join(" / "));
+        let label = tr!("panel-open-board", board = about.titles.join(" / "));
         draw_board(&self.root, about, true, self.images.read(cx), cx)
             .test_support()
             .children(self.follow(is_chosen))
@@ -373,7 +382,7 @@ impl SearchPanel {
             .id(row_id(&row))
             .test_support()
             .role(Role::Button)
-            .aria_label(format!("Show {hidden} more"))
+            .aria_label(tr!("search-show-more", count = hidden))
             .relative()
             .py(px(4.))
             .pl(px(24.))
@@ -385,7 +394,7 @@ impl SearchPanel {
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(colors.muted)
             .on_click(cx.listener(move |this, _, _, cx| this.pick(row.clone(), cx)))
-            .child(format!("+ {hidden} more"))
+            .child(tr!("search-more", count = hidden))
             .children(self.follow(is_chosen))
     }
 
@@ -418,7 +427,7 @@ impl SearchPanel {
         }
         let shown: usize = self.groups().map(|(_, hits)| hits.len()).sum();
         if shown == MOST_ROWS {
-            let text = format!("Only the first {MOST_ROWS} are shown.");
+            let text = tr!("search-cut", count = MOST_ROWS);
             sections.push(self.render_message(text, cx).into_any_element());
         }
         sections
@@ -432,7 +441,7 @@ impl SearchPanel {
             .map(|(at, about)| self.render_board(about, at == chosen, cx))
             .collect();
         let is_empty = self.texts.is_some() && boards.is_empty();
-        let none = is_empty.then(|| self.render_message("No boards viewed yet.", cx));
+        let none = is_empty.then(|| self.render_message(tr!("search-none-viewed"), cx));
         div()
             .id("recent")
             .min_h_0()
@@ -446,7 +455,7 @@ impl SearchPanel {
                     .text_size(px(12.))
                     .line_height(px(16.))
                     .text_color(palette(cx).subtle)
-                    .child("Recently viewed"),
+                    .child(tr!("search-recently-viewed")),
             )
             .children(boards)
             .children(none)
@@ -454,12 +463,12 @@ impl SearchPanel {
 
     fn render_bar(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let (colors, hover) = (palette(cx), cx.theme().accent);
-        let choice = |id: &'static str, label: &'static str| {
+        let choice = |id: &'static str, label: SharedString| {
             div()
                 .id(id)
                 .test_support()
                 .role(Role::Button)
-                .aria_label(label)
+                .aria_label(label.clone())
                 .tab_index(0)
                 .flex()
                 .items_center()
@@ -476,7 +485,7 @@ impl SearchPanel {
         };
         let menu = self.is_ordering.then(|| {
             let orders = Order::ALL.map(|order| {
-                choice(order.label(), order.label())
+                choice(order.id(), order.label())
                     .when(order == self.order, |it| it.bg(colors.track))
                     .px(px(8.))
                     .py(px(5.))
@@ -492,7 +501,7 @@ impl SearchPanel {
                 .children(orders)
         });
         let open = choice("order", self.order.label())
-            .aria_label(format!("Sort results: {}", self.order.label()))
+            .aria_label(tr!("search-sort", order = self.order.label().to_string()))
             .child(Icon::new(IconName::ChevronDown).size(px(12.)))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.is_ordering = !this.is_ordering;
@@ -539,21 +548,21 @@ impl SearchPanel {
         })
     }
 
-    fn render_message(&self, text: impl Into<SharedString>, cx: &App) -> Div {
+    fn render_message(&self, text: SharedString, cx: &App) -> Div {
         div()
             .p(px(12.))
             .text_size(px(14.))
             .text_color(palette(cx).subtle)
-            .child(text.into())
+            .child(text)
     }
 
-    fn count(&self) -> String {
+    fn count(&self) -> SharedString {
         match &self.found {
-            None => "Searching…".into(),
-            Some(groups) => match groups.iter().map(|group| group.hits.len()).sum() {
-                1 => "1 match".into(),
-                total => format!("{total} matches"),
-            },
+            None => tr!("search-working"),
+            Some(groups) => {
+                let total: usize = groups.iter().map(|group| group.hits.len()).sum();
+                tr!("search-matches", count = total)
+            }
         }
     }
 }
@@ -567,13 +576,14 @@ pub fn draw_board(
 ) -> Stateful<Div> {
     let colors = palette(cx);
     let count = count_label(about.boards, about.cards, 0);
-    let name = about.titles.last().map_or(HOME, String::as_str);
+    let home = home();
+    let name = about.titles.last().map_or(home.as_ref(), String::as_str);
     let square = (!about.path.is_empty()).then(|| {
         let look = crumb_of(root, about, 1.0);
         look.draw(images, CRUMB)
     });
     let above = about.titles.split_last().map(|(_, above)| {
-        let names = [HOME]
+        let names = [home.as_ref()]
             .into_iter()
             .chain(above.iter().map(String::as_str))
             .collect::<Vec<_>>();
@@ -618,6 +628,14 @@ pub fn draw_board(
         )
 }
 
+pub fn label_of(hit: &Hit) -> Marked {
+    let mut label = hit.label.clone();
+    if label.text.is_empty() {
+        label.text = tr!("column-untitled").into();
+    }
+    label
+}
+
 pub fn draw_hit(
     id: SharedString,
     hit: &Hit,
@@ -627,6 +645,7 @@ pub fn draw_hit(
 ) -> Stateful<Div> {
     let colors = palette(cx);
     let hover = cx.theme().accent;
+    let label = label_of(hit);
     let icon = match hit.kind {
         Kind::Note => "icons/sticky-note.svg",
         Kind::Board => "icons/layout-dashboard.svg",
@@ -669,7 +688,7 @@ pub fn draw_hit(
     });
     div()
         .id(id)
-        .aria_label(hit.label.text.clone())
+        .aria_label(label.text.clone())
         .relative()
         .flex()
         .gap(px(10.))
@@ -701,7 +720,7 @@ pub fn draw_hit(
                         .truncate()
                         .text_size(px(14.))
                         .line_height(px(20.))
-                        .child(draw_marked(&hit.label, colors.found)),
+                        .child(draw_marked(&label, colors.found)),
                 )
                 .children(chips)
                 .children(comment)
@@ -776,7 +795,7 @@ impl Render for SearchPanel {
             .text_color(colors.subtle);
         let field = Input::new(&self.field)
             .id("search-boards")
-            .aria_label("Search all boards")
+            .aria_label(tr!("search-all"))
             .appearance(false)
             .cleanable(true)
             .h_full()
@@ -784,11 +803,11 @@ impl Render for SearchPanel {
             .prefix(glass);
         let results = is_ready.then(|| {
             let is_empty = self.found.as_ref().is_some_and(Vec::is_empty);
-            let none = is_empty.then(|| self.render_message("No results.", cx));
+            let none = is_empty.then(|| self.render_message(tr!("search-none"), cx));
             div()
                 .id("results")
                 .role(Role::ListBox)
-                .aria_label("Results")
+                .aria_label(tr!("search-results"))
                 .min_h_0()
                 .flex()
                 .flex_col()
@@ -803,7 +822,7 @@ impl Render for SearchPanel {
         toolbar::popover(false, cx)
             .id("search-panel")
             .role(Role::Group)
-            .aria_label("Search")
+            .aria_label(tr!("search"))
             .on_action(cx.listener(|this, _: &Escape, window, cx| this.escape(window, cx)))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
@@ -843,7 +862,7 @@ impl SearchPanel {
 
     pub fn labels(&self) -> Vec<String> {
         let hits = self.groups().flat_map(|(_, hits)| hits);
-        hits.map(|hit| hit.label.text.clone()).collect()
+        hits.map(|hit| label_of(hit).text).collect()
     }
 
     pub fn type_and_enter(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {

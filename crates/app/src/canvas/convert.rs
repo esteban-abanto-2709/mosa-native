@@ -6,6 +6,7 @@ use gpui_kit::*;
 
 use super::history::{Step, Way};
 use super::{Canvas, Commented, TrashedCard};
+use crate::i18n::{explain, tr};
 use crate::icons;
 
 type Made<T> = Result<(T, Result<Contents, Error>), Error>;
@@ -71,7 +72,7 @@ impl Canvas {
                     Err(error) => {
                         this.waits_for_new = false;
                         this.put_down(lifted, cx);
-                        this.warn(format!("Couldn't convert the column: {error}"), cx);
+                        this.warn(tr!("warn-cant-convert", error = explain(&error)), cx);
                         None
                     }
                 };
@@ -124,12 +125,7 @@ impl Canvas {
                         if reverted.keeps_board {
                             names.push(name.clone());
                             let title = board::board_title(&this.folder.join(&name));
-                            this.warn(
-                                format!(
-                                    "{title} stays above the column, because it has something new."
-                                ),
-                                cx,
-                            );
+                            this.warn(tr!("warn-board-stays", board = title), cx);
                         }
                         for card in &reverted.cards {
                             let wanted = &wanted[&card.was];
@@ -137,7 +133,14 @@ impl Canvas {
                                 let path = this.path();
                                 this.history.renamed(way, &path, wanted, &card.name);
                                 if !card.is_board {
-                                    this.warn(format!("{wanted} came back as {}", card.name), cx);
+                                    this.warn(
+                                        tr!(
+                                            "warn-renamed",
+                                            name = wanted.as_str(),
+                                            new = card.name.as_str()
+                                        ),
+                                        cx,
+                                    );
                                 }
                             }
                             names.push(card.name.clone());
@@ -154,11 +157,14 @@ impl Canvas {
                     }
                     Err(error) => {
                         this.put_down(lifted, cx);
-                        let verb = match way {
+                        let action = match way {
                             Way::Undo => "undo",
                             Way::Redo => "redo",
                         };
-                        this.warn(format!("Couldn't {verb}: {error}"), cx);
+                        this.warn(
+                            tr!("warn-cant", action = action, error = explain(&error)),
+                            cx,
+                        );
                         None
                     }
                 };
@@ -196,7 +202,7 @@ impl Canvas {
                 let lines: Vec<_> = lines.into_iter().filter(is_new).collect();
                 self.lines.extend(lines);
             }
-            Err(error) => self.warn(format!("Couldn't read the board: {error}"), cx),
+            Err(error) => self.warn(tr!("warn-unread", error = explain(&error)), cx),
         }
     }
 }

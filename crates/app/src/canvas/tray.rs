@@ -10,6 +10,7 @@ use super::draw::{SELECTION_WIDTH, draw_still, selection_ring};
 use super::files::draw_link;
 use super::geometry::Spot;
 use super::mouse::{Action, Drag, Grabbed, Pressed, adds_to_selection};
+use crate::i18n::tr;
 use crate::panels::{draw_header, draw_panel, header_button, title};
 use crate::theme::palette;
 
@@ -203,7 +204,7 @@ impl Canvas {
                 .when(is_aimed, |button| button.border_color(focus).bg(hover))
                 .child(Self::measure_tray(cx))
                 .child(number)
-                .child("Unsorted")
+                .child(tr!("tray-unsorted"))
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.settle_down(window, cx);
                     this.tray.is_open = true;
@@ -226,9 +227,7 @@ impl Canvas {
                 .text_size(px(14.))
                 .line_height(px(20.))
                 .text_color(palette(cx).subtle)
-                .child(
-                    "This board's cards are in Unsorted. Drag them onto the board to place them.",
-                )
+                .child(tr!("tray-hint"))
         })
     }
 
@@ -236,7 +235,7 @@ impl Canvas {
         if !self.tray.is_open {
             return None;
         }
-        let close = header_button("close-unsorted", "Close Unsorted", cx)
+        let close = header_button("close-unsorted", tr!("tray-close-unsorted"), cx)
             .on_click(cx.listener(|this, _, window, cx| this.close_tray(window, cx)));
         let cards = self.unsorted().map(|card| self.render_unsorted(card, cx));
         let list = div()
@@ -261,7 +260,7 @@ impl Canvas {
             edge.border_color(colors.focus)
         });
         Some(
-            draw_panel("unsorted-panel", "Unsorted", cx)
+            draw_panel("unsorted-panel", tr!("tray-unsorted"), cx)
                 .test_support()
                 .relative()
                 .bg(paper)
@@ -273,7 +272,12 @@ impl Canvas {
                         cx.notify();
                     }),
                 )
-                .child(draw_header(None::<Div>, title("Unsorted"), close, cx))
+                .child(draw_header(
+                    None::<Div>,
+                    title(tr!("tray-unsorted")),
+                    close,
+                    cx,
+                ))
                 .child(list)
                 .children(ring)
                 .child(Self::measure_tray(cx)),

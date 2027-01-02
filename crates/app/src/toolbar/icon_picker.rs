@@ -6,6 +6,7 @@ use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use crate::i18n::tr;
 use crate::icons::{self, Glyph};
 use crate::theme::palette;
 
@@ -39,11 +40,19 @@ enum Tab {
 impl Tab {
     const ALL: [Tab; 3] = [Tab::Recommended, Tab::Letters, Tab::Upload];
 
-    fn label(self) -> &'static str {
+    fn id(self) -> &'static str {
         match self {
             Tab::Recommended => "Recommended",
             Tab::Letters => "Letters & numbers",
             Tab::Upload => "Upload an image",
+        }
+    }
+
+    fn label(self) -> SharedString {
+        match self {
+            Tab::Recommended => tr!("icon-recommended"),
+            Tab::Letters => tr!("icon-letters-numbers"),
+            Tab::Upload => tr!("icon-upload-an-image"),
         }
     }
 }
@@ -62,7 +71,7 @@ impl EventEmitter<IconEvent> for IconPicker {}
 impl IconPicker {
     pub fn new(choice: Choice, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let field = cx.new(|cx| {
-            let field = InputState::new(window, cx).placeholder("Search icons...");
+            let field = InputState::new(window, cx).placeholder(tr!("icon-search-placeholder"));
             field.focus(window, cx);
             field
         });
@@ -140,10 +149,10 @@ impl IconPicker {
         let (colors, hover) = (palette(cx), cx.theme().accent);
         let label = tab.label();
         div()
-            .id(label)
+            .id(tab.id())
             .test_support()
             .role(Role::Tab)
-            .aria_label(label)
+            .aria_label(label.clone())
             .aria_selected(is_open)
             .tab_index(0)
             .px(px(8.))
@@ -210,13 +219,16 @@ impl IconPicker {
     }
 
     fn render_upload(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
-        let action = |label: &'static str, icon: &'static str, event: fn() -> IconEvent| {
+        let action = |id: &'static str,
+                      label: SharedString,
+                      icon: &'static str,
+                      event: fn() -> IconEvent| {
             let (colors, hover) = (palette(cx), cx.theme().accent);
             div()
-                .id(label)
+                .id(id)
                 .test_support()
                 .role(Role::Button)
-                .aria_label(label)
+                .aria_label(label.clone())
                 .tab_index(0)
                 .flex()
                 .items_center()
@@ -237,9 +249,12 @@ impl IconPicker {
                 .child(label)
         };
         let remove = self.choice.has_cover.then(|| {
-            action("Remove image", "icons/image-off.svg", || {
-                IconEvent::RemoveCover
-            })
+            action(
+                "Remove image",
+                tr!("icon-remove-image"),
+                "icons/image-off.svg",
+                || IconEvent::RemoveCover,
+            )
         });
         div()
             .flex_1()
@@ -247,9 +262,12 @@ impl IconPicker {
             .flex_col()
             .items_start()
             .gap(px(4.))
-            .child(action("Upload image", "icons/image-up.svg", || {
-                IconEvent::Upload
-            }))
+            .child(action(
+                "Upload image",
+                tr!("icon-upload-image"),
+                "icons/image-up.svg",
+                || IconEvent::Upload,
+            ))
             .children(remove)
     }
 
@@ -263,12 +281,12 @@ impl IconPicker {
                 .text_center()
                 .text_size(px(12.))
                 .text_color(palette(cx).subtle)
-                .child("No icons found")
+                .child(tr!("icon-no-icons-found"))
         });
         div()
             .id("icons")
             .role(Role::Group)
-            .aria_label("Icons")
+            .aria_label(tr!("icon-group"))
             .flex_1()
             .h_full()
             .overflow_y_scroll()
@@ -297,14 +315,14 @@ impl Render for IconPicker {
             .text_color(palette(cx).subtle);
         let field = Input::new(&self.field)
             .id("search-icons")
-            .aria_label("Search icons")
+            .aria_label(tr!("icon-search"))
             .h(px(32.))
             .text_size(px(12.))
             .prefix(glass);
         div()
             .id("icon-picker")
             .role(Role::Group)
-            .aria_label("Icon")
+            .aria_label(tr!("tool-icon"))
             .on_action(cx.listener(|_, _: &Escape, _, cx| cx.emit(IconEvent::Close)))
             .flex()
             .flex_col()

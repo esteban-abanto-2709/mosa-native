@@ -7,6 +7,8 @@ const HAND_CURSORS: &str = r#"
 
 fn main() -> io::Result<()> {
     println!("cargo::rerun-if-changed=build.rs");
+    println!("cargo::rerun-if-changed=i18n.toml");
+    println!("cargo::rerun-if-changed=locales");
     println!("cargo::rerun-if-changed=assets/icon.ico");
     println!("cargo::rerun-if-changed=assets/hand_grab.cur");
     println!("cargo::rerun-if-changed=assets/hand_grabbing.cur");

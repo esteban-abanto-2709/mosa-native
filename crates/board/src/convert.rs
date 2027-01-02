@@ -10,8 +10,8 @@ use crate::title::clean_title;
 use crate::transfer::{Carry, Names, join_ends, line_id};
 use crate::trash::{ENDS, board_dir};
 use crate::{
-    CarriedCard, Column, Error, LAYOUT_FILE, Layout, Parcel, card_names, end_name, entry_name,
-    normalized, set, write_color,
+    CarriedCard, Column, Error, LAYOUT_FILE, Layout, Parcel, Where, card_names, end_name,
+    entry_name, normalized, set, write_color,
 };
 
 const KEPT_ABOVE: f64 = 180.0;
@@ -23,7 +23,7 @@ pub struct Converted {
     pub icon: String,
     pub color: u32,
     pub cards: Vec<CarriedCard>,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
     before: Layout,
     after: Layout,
     inside: Layout,
@@ -32,7 +32,7 @@ pub struct Converted {
 #[derive(Clone, Debug)]
 pub struct Reverted {
     pub cards: Vec<CarriedCard>,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
     pub keeps_board: bool,
 }
 

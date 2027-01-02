@@ -2,24 +2,26 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-pub fn new_folder(parent: &Path, typed: &str) -> Result<PathBuf, &'static str> {
+use gpui_kit::SharedString;
+
+use crate::i18n::tr;
+
+pub fn new_folder(parent: &Path, typed: &str) -> Result<PathBuf, SharedString> {
     if typed.trim().is_empty() {
-        return Err("Write a name for the project.");
+        return Err(tr!("start-no-name"));
     }
     let Some(name) = board::clean_name(typed) else {
-        return Err("A name can't start or end with a dot or have \\ / : * ? \" < > |");
+        return Err(tr!("start-bad-name"));
     };
     Ok(parent.join(name))
 }
 
-pub fn create_folder(parent: &Path, typed: &str) -> Result<PathBuf, &'static str> {
+pub fn create_folder(parent: &Path, typed: &str) -> Result<PathBuf, SharedString> {
     let folder = new_folder(parent, typed)?;
     match fs::create_dir(&folder) {
         Ok(()) => Ok(folder),
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-            Err("Something with that name already exists there.")
-        }
-        Err(_) => Err("The project can't be created in that location."),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(tr!("start-taken")),
+        Err(_) => Err(tr!("start-cant-create")),
     }
 }
 

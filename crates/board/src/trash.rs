@@ -13,7 +13,8 @@ use crate::references::{entries_at, follow, follow_since, inside};
 use crate::synced::{hand_over, reclaim, take_look};
 use crate::title::{free_folder, keep_title, read_title, read_titles};
 use crate::{
-    Card, Error, Layout, end_name, entry_name, normalized, rename_ends, replace, set, write_file,
+    Card, Error, Flaw, Layout, Where, end_name, entry_name, normalized, rename_ends, replace, set,
+    write_file,
 };
 
 pub(crate) const TRASH: &str = ".mosa/trash";
@@ -41,21 +42,21 @@ impl Trashed {
 pub struct Restored {
     pub path: Vec<String>,
     pub name: String,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
 }
 
 #[derive(Clone, Debug)]
 pub struct Dropped {
     pub name: String,
     pub spot: (i64, i64),
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
     saved: Value,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Returned {
     pub id: String,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
 }
 
 enum Goal<'a> {
@@ -67,7 +68,7 @@ enum Goal<'a> {
 #[derive(Clone, Debug)]
 pub struct Removed {
     pub id: String,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
     name: String,
     before: Layout,
     after: Layout,
@@ -133,8 +134,8 @@ fn read_list(trash: &Path) -> Result<Vec<Value>, Error> {
     };
     match serde_json::from_slice(&bytes) {
         Ok(Value::Array(entries)) => Ok(entries),
-        Ok(_) => Err(Error::DamagedTrash("it is not a list".into())),
-        Err(error) => Err(Error::DamagedTrash(error.to_string())),
+        Ok(_) => Err(Error::DamagedTrash(Flaw::NotList)),
+        Err(error) => Err(Error::DamagedTrash(Flaw::Syntax(error.to_string()))),
     }
 }
 
@@ -369,12 +370,12 @@ pub fn undo_restore_at(root: &Path, path: &[String], dropped: &Dropped) -> Resul
     let Removed { id, mut left, .. } = trash(root, path, &dropped.name, &[])?;
     match return_entry(root, &id, dropped) {
         Ok(others) => left.extend(others),
-        Err(_) => left.push("the trash".into()),
+        Err(_) => left.push(Where::Trash),
     }
     Ok(Returned { id, left })
 }
 
-fn return_entry(root: &Path, id: &str, dropped: &Dropped) -> Result<Vec<String>, Error> {
+fn return_entry(root: &Path, id: &str, dropped: &Dropped) -> Result<Vec<Where>, Error> {
     let old = entries_at(root);
     let mut entries = read_index(root)?;
     let (now, _) = find(&entries, id)?;

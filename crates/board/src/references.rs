@@ -8,7 +8,7 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_perc
 use regex::{Captures, Regex};
 
 use crate::trash::{Entry, board_dir, is_plain, move_entries, read_entries};
-use crate::{is_card, normalized, write_file};
+use crate::{Where, is_card, normalized, write_file};
 
 const KEPT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
@@ -103,7 +103,7 @@ pub(crate) fn pointer(target: &[String]) -> String {
 
 pub type Trip = (Vec<String>, Vec<String>);
 
-pub(crate) fn follow(root: &Path, trips: &[Trip], everywhere: bool) -> Vec<String> {
+pub(crate) fn follow(root: &Path, trips: &[Trip], everywhere: bool) -> Vec<Where> {
     if trips.iter().all(|(from, to)| from == to) {
         return Vec::new();
     }
@@ -122,7 +122,7 @@ pub(crate) fn follow_since(
     trips: &[Trip],
     everywhere: bool,
     old: &HashMap<String, Vec<String>>,
-) -> Vec<String> {
+) -> Vec<Where> {
     let mut left = Vec::new();
     let mut holders = Vec::new();
     find_holders(root, Vec::new(), &mut holders, &mut left);
@@ -130,7 +130,7 @@ pub(crate) fn follow_since(
         holder.before = came_from(&holder.at, trips);
     }
     if everywhere && move_entries(root, |path| arrives(path, trips)).is_err() {
-        left.push("the trash".into());
+        left.push(Where::Trash);
     }
     let entries = read_entries(root);
     for entry in &entries {
@@ -187,7 +187,7 @@ pub(crate) fn move_pointers(dir: &Path, to: &[String]) -> io::Result<()> {
     Ok(())
 }
 
-pub(crate) fn follow_copy(root: &Path, trip: Trip) -> Vec<String> {
+pub(crate) fn follow_copy(root: &Path, trip: Trip) -> Vec<Where> {
     let (mut holders, mut left) = (Vec::new(), Vec::new());
     let to = trip.1.clone();
     find_inside(board_dir(root, &to), to, &mut holders, &mut left);
@@ -204,7 +204,7 @@ fn relink(
     holders: Vec<Holder>,
     entries: &[Entry],
     trips: &[Trip],
-    left: &mut Vec<String>,
+    left: &mut Vec<Where>,
 ) {
     let find = |target: &[String]| {
         let target = arrives(target, trips).unwrap_or_else(|| target.to_vec());
@@ -221,7 +221,7 @@ fn relink(
             }
         });
         if corrected.is_err() {
-            left.push(at.join("/"));
+            left.push(Where::Inside(at.join("/")));
         }
     }
 }
@@ -272,10 +272,10 @@ pub(crate) fn find_holders(
     dir: &Path,
     at: Vec<String>,
     found: &mut Vec<Holder>,
-    left: &mut Vec<String>,
+    left: &mut Vec<Where>,
 ) {
     let Ok(files) = fs::read_dir(dir) else {
-        left.push(at.join("/"));
+        left.push(Where::Inside(at.join("/")));
         return;
     };
     for file in files.flatten() {
@@ -298,7 +298,7 @@ pub(crate) fn find_holders(
     }
 }
 
-fn find_inside(file: PathBuf, at: Vec<String>, found: &mut Vec<Holder>, left: &mut Vec<String>) {
+fn find_inside(file: PathBuf, at: Vec<String>, found: &mut Vec<Holder>, left: &mut Vec<Where>) {
     if is_folder(&file) {
         find_holders(&file, at, found, left);
     } else {

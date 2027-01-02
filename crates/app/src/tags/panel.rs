@@ -7,6 +7,7 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use crate::i18n::tr;
 use crate::images::Images;
 use crate::panels::search::crumb_of;
 use crate::panels::{
@@ -107,16 +108,19 @@ impl TagPanel {
 
     fn render_header(&self, tag: Option<&Tag>, cx: &Context<Self>) -> Div {
         let back = tag.map(|_| {
-            header_button("all-tags", "All tags", cx)
+            header_button("all-tags", tr!("tags-all-tags"), cx)
                 .test_support()
                 .left(px(12.))
                 .p(px(3.))
                 .on_click(cx.listener(|this, _, _, cx| this.show(None, cx)))
                 .child(Icon::default().path("icons/chevron-left.svg").size(px(20.)))
         });
-        let close = header_button("close-tags", "Close", cx)
+        let close = header_button("close-tags", tr!("panel-close"), cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close)));
-        let title = tag.map_or_else(|| title("Tags"), |tag| chip(&tag.name, tag.color, true));
+        let title = tag.map_or_else(
+            || title(tr!("tags")),
+            |tag| chip(&tag.name, tag.color, true),
+        );
         draw_header(back, title, close, cx)
     }
 
@@ -166,10 +170,8 @@ impl Render for TagPanel {
         let groups = self.found.as_ref().filter(|_| tag.is_some());
         let all = self.tags.read(cx).all().to_vec();
         let message = match (&tag, groups) {
-            (None, _) if all.is_empty() => {
-                Some("Select a card and choose Tags in the toolbar to add the first one")
-            }
-            (Some(_), Some(groups)) if groups.is_empty() => Some("No cards have this tag"),
+            (None, _) if all.is_empty() => Some(tr!("tags-empty")),
+            (Some(_), Some(groups)) if groups.is_empty() => Some(tr!("tags-none")),
             _ => None,
         };
         let message = message.map(|message| draw_message(message, cx));
@@ -193,7 +195,7 @@ impl Render for TagPanel {
                 })
                 .collect(),
         };
-        draw_panel("tag-panel", "Tags", cx)
+        draw_panel("tag-panel", tr!("tags"), cx)
             .child(self.render_header(tag.as_ref(), cx))
             .child(
                 draw_list("tagged", &self.list)
@@ -202,6 +204,9 @@ impl Render for TagPanel {
             )
     }
 }
+
+#[cfg(test)]
+use crate::panels::search::label_of;
 
 #[cfg(test)]
 impl TagPanel {
@@ -218,7 +223,7 @@ impl TagPanel {
             group
                 .hits
                 .iter()
-                .map(move |hit| format!("{path}:{}", hit.label.text))
+                .map(move |hit| format!("{path}:{}", label_of(hit).text))
         });
         hits.collect()
     }

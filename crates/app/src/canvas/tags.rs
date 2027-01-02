@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use board::search::Place;
-use board::{Error, Tags, tag_key};
+use board::{Error, Tags, Where, tag_key};
 use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -11,10 +11,11 @@ use super::card::{BOARD_WIDTH, Placed};
 use super::geometry::{Area, Spot};
 use super::history::{Changes, Step, TagChange, Way};
 use super::{Canvas, OpenTags, Released};
+use crate::i18n::{self, explain, tr};
 use crate::tags::{TagList, TagNames};
 use crate::theme::palette;
 
-type Edited = (TagChange, Vec<String>);
+type Edited = (TagChange, Vec<Where>);
 
 pub(super) const SIZE: f64 = 24.0;
 pub(super) const OUT: f64 = 10.0;
@@ -169,11 +170,11 @@ impl Canvas {
         cx: &mut Context<Self>,
     ) {
         let (root, this, tags) = (self.root.clone(), cx.weak_entity(), self.tags.clone());
-        let verb = match &change {
-            TagChange::Rename { .. } => "rename the tag",
-            TagChange::Recolor { .. } => "change the color of the tag",
-            TagChange::Remove(_) => "delete the tag",
-            TagChange::Restore(_) => "bring the tag back",
+        let action = match &change {
+            TagChange::Rename { .. } => "rename",
+            TagChange::Recolor { .. } => "color",
+            TagChange::Remove(_) => "delete",
+            TagChange::Restore(_) => "restore",
         };
         let done_to = change.clone();
         let work = move || {
@@ -189,13 +190,16 @@ impl Canvas {
                     Ok((back, left)) => {
                         this.follow_tag(&done_to);
                         if !left.is_empty() {
-                            let left = left.join(", ");
-                            this.warn(format!("Couldn't {verb} in {left}"), cx);
+                            let left = i18n::list(&left);
+                            this.warn(tr!("warn-cant-tag-in", action = action, boards = left), cx);
                         }
                         Some(Step::Tag(back))
                     }
                     Err(error) => {
-                        this.warn(format!("Couldn't {verb}: {error}"), cx);
+                        this.warn(
+                            tr!("warn-cant-tag", action = action, error = explain(&error)),
+                            cx,
+                        );
                         if let Some(way) = way {
                             this.history.keep(way, Step::Tag(done_to));
                         }
@@ -270,7 +274,7 @@ impl Canvas {
     pub(super) fn badge_box(
         &self,
         id: &'static str,
-        label: String,
+        label: SharedString,
         area: Area,
         cx: &App,
     ) -> Stateful<Div> {
@@ -312,7 +316,7 @@ impl Canvas {
         }
         let scaled = |length: f64| px((length * self.view.zoom) as f32);
         let muted = cx.theme().muted_foreground;
-        let label = format!("Tags: {}", names.join(", "));
+        let label = tr!("card-tags", tags = names.join(", "));
         let (tags, shown) = (self.tags.clone(), names.to_vec());
         Some(
             self.badge_box("tags", label, area, cx)

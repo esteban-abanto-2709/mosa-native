@@ -9,9 +9,9 @@ fn the_view_menu_chooses_the_theme(cx: &mut TestAppContext) {
     let before = shown(&boards, cx);
     click("view", cx);
     for (id, choice) in [
-        ("Dark", Choice::Dark),
-        ("Light", Choice::Light),
-        ("System", Choice::System),
+        ("dark", Choice::Dark),
+        ("light", Choice::Light),
+        ("system", Choice::System),
     ] {
         click(id, cx);
         assert_eq!(cx.update(|_, cx| theme::choice(cx)), choice);
@@ -20,7 +20,7 @@ fn the_view_menu_chooses_the_theme(cx: &mut TestAppContext) {
     }
     cx.simulate_keystrokes("escape");
     settle(cx);
-    assert!(cx.update(|window, _| window.try_find("Dark").is_none()));
+    assert!(cx.update(|window, _| window.try_find("dark").is_none()));
     assert_eq!(shown(&boards, cx), before);
 }
 

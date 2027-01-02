@@ -7,6 +7,7 @@ use super::Canvas;
 use super::card::{PADDING, Placed};
 use super::draw::BORDER;
 use super::previews::SHAPE;
+use crate::i18n::tr;
 use crate::images::{self, Picture};
 use crate::note::{LINE_HEIGHT, TEXT_SIZE};
 use crate::theme::palette;
@@ -152,16 +153,13 @@ impl Canvas {
         if let Some(link) = &card.link {
             match &link.url {
                 Some(url) => cx.open_url(url),
-                None => self.warn(
-                    "This link has no web address that can be opened.".into(),
-                    cx,
-                ),
+                None => self.warn(tr!("warn-no-address"), cx),
             }
             return;
         }
         let (name, file) = (card.name.clone(), self.folder.join(&card.name));
         if !file.is_file() {
-            self.warn(format!("{name} is no longer in the folder."), cx);
+            self.warn(tr!("warn-file-gone", file = name), cx);
             return;
         }
         if !runs_programs(&name) {
@@ -170,9 +168,9 @@ impl Canvas {
         }
         let answer = window.prompt(
             PromptLevel::Warning,
-            &format!("{name} can run a program"),
-            Some("Open it only if you trust where it came from."),
-            &["Cancel", "Open"],
+            &tr!("card-runs", file = name),
+            Some(&tr!("card-runs-detail")),
+            &[tr!("card-cancel").as_ref(), tr!("card-open").as_ref()],
             cx,
         );
         cx.spawn(async move |_, cx| {
@@ -328,10 +326,10 @@ pub(super) fn draw_link(
                 .size(scaled(LINK_ICON)),
         )
         .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .child(link.site().unwrap_or_else(|| "Invalid link".into())),
+            div().min_w_0().truncate().child(
+                link.site()
+                    .unwrap_or_else(|| tr!("card-invalid-link").into()),
+            ),
         );
     let picture = picture.map(|picture| {
         let shown = div()

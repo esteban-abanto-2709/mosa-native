@@ -11,6 +11,7 @@ use super::geometry::{Area, Spot};
 use super::history::Seat;
 use super::sheet::document_name;
 use super::{caption, player};
+use crate::i18n::tr;
 use crate::icons::Glyph;
 use crate::images::Want;
 use crate::note::{LINE_HEIGHT, Page, Print, TEXT_SIZE};
@@ -56,7 +57,7 @@ pub(super) struct Placed {
 
 #[derive(PartialEq)]
 pub(super) struct BoardLook {
-    pub(super) count: SharedString,
+    pub(super) count: Option<(usize, usize)>,
     pub(super) glyph: Glyph,
     pub(super) color: u32,
     pub(super) cover: Option<Cover>,
@@ -73,7 +74,7 @@ pub(super) enum Leads {
 impl BoardLook {
     pub(super) fn new(board: Board, color: Option<u32>, leads: Leads) -> Self {
         Self {
-            count: count_label(board.boards, board.cards, 0).into(),
+            count: Some((board.boards, board.cards)),
             glyph: Glyph::new(board.icon.as_deref()),
             color: color.unwrap_or(theme::BOARD),
             cover: board.cover,
@@ -84,7 +85,7 @@ impl BoardLook {
     fn of_shortcut(original: Option<Original>) -> Self {
         let Some(original) = original else {
             return Self {
-                count: "Board not found".into(),
+                count: None,
                 ..Self::new(Board::default(), None, Leads::Nowhere)
             };
         };
@@ -115,7 +116,7 @@ impl Placed {
                 source = Some(File { folder, name });
                 clean(note.text)
             }
-            Content::Synced(None) => ("Note not found".into(), false),
+            Content::Synced(None) => (tr!("card-note-not-found").into(), false),
             Content::Board(board) => {
                 let title = board.title.clone();
                 look = Some(BoardLook::new(board, card.color, Leads::Inside));
@@ -306,9 +307,12 @@ impl Placed {
 
     pub(super) fn detail(&self) -> SharedString {
         if let Some(look) = &self.look {
-            return look.count.clone();
+            return match look.count {
+                Some((boards, cards)) => count_label(boards, cards, 0),
+                None => tr!("card-board-not-found"),
+            };
         }
-        plural(self.page.words(), "word").into()
+        tr!("card-words", count = self.page.words())
     }
 
     pub(super) fn is_board(&self) -> bool {
@@ -414,19 +418,13 @@ impl Placed {
     }
 }
 
-fn plural(count: usize, noun: &str) -> String {
-    let end = if count == 1 { "" } else { "s" };
-    format!("{count} {noun}{end}")
-}
-
-pub fn count_label(boards: usize, cards: usize, documents: usize) -> String {
-    let counts = [(boards, "board"), (cards, "card"), (documents, "document")];
-    let counts = counts.into_iter().filter(|(count, _)| *count > 0);
-    let counts: Vec<_> = counts.map(|(count, noun)| plural(count, noun)).collect();
-    if counts.is_empty() {
-        return plural(0, "card");
-    }
-    counts.join(", ")
+pub fn count_label(boards: usize, cards: usize, documents: usize) -> SharedString {
+    let boards = (boards > 0).then(|| tr!("card-boards", count = boards));
+    let documents = (documents > 0).then(|| tr!("card-documents", count = documents));
+    let is_bare = boards.is_none() && documents.is_none();
+    let cards = (cards > 0 || is_bare).then(|| tr!("card-cards", count = cards));
+    let counts: Vec<_> = [boards, cards, documents].into_iter().flatten().collect();
+    counts.join(", ").into()
 }
 
 pub(super) fn arrange(cards: Vec<Card>, columns: &[Column]) -> Vec<Placed> {

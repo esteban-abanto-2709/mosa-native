@@ -37,10 +37,9 @@ impl Canvas {
     }
 
     pub fn board_count(&self, name: &str) -> String {
-        let look = self
-            .index_of(name)
-            .and_then(|at| self.cards[at].look.as_ref());
-        look.unwrap().count.to_string()
+        self.cards[self.index_of(name).unwrap()]
+            .detail()
+            .to_string()
     }
 
     pub fn note(&self, name: &str) -> (String, Place) {

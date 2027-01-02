@@ -14,6 +14,7 @@ use super::card::{BOARD_WIDTH, Placed};
 use super::geometry::{Area, Spot};
 use super::history::Changes;
 use super::tags::{OUT, SIZE};
+use crate::i18n::tr;
 use crate::theme::palette;
 use crate::toolbar::popover;
 
@@ -316,7 +317,7 @@ impl Canvas {
         let field = &self.commenting.as_ref()?.field;
         let small = || div().text_size(px(12.)).line_height(px(16.));
         let field = Textarea::new(field)
-            .aria_label("Comment")
+            .aria_label(tr!("comment"))
             .h(px(94.))
             .text_size(px(14.))
             .line_height(px(20.));
@@ -325,7 +326,7 @@ impl Canvas {
                 .id("comment-field")
                 .test_support()
                 .role(Role::Group)
-                .aria_label("Comment")
+                .aria_label(tr!("comment"))
                 .on_action(cx.listener(|this, _: &Escape, window, cx| {
                     this.commenting = None;
                     this.focus(window, cx);
@@ -341,13 +342,13 @@ impl Canvas {
                     small()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(cx.theme().muted_foreground)
-                        .child("Comment"),
+                        .child(tr!("comment")),
                 )
                 .child(field)
                 .child(
                     small()
                         .text_color(palette(cx).subtle)
-                        .child("Ctrl+Enter to save"),
+                        .child(tr!("comment-hint")),
                 ),
         )
     }
@@ -360,7 +361,7 @@ impl Canvas {
         cx: &Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let text = SharedString::from(comment?);
-        let label = format!("Comment: {text}");
+        let label = tr!("comment-label", text = text.as_ref());
         let icon = Icon::default()
             .path("icons/message-square.svg")
             .size(px((14.0 * self.view.zoom) as f32))
@@ -388,8 +389,8 @@ impl Canvas {
         Some(
             padlock
                 .role(Role::Image)
-                .aria_label("Locked")
-                .tooltip(|window, cx| Tooltip::new("Locked").build(window, cx))
+                .aria_label(tr!("card-locked"))
+                .tooltip(|window, cx| Tooltip::new(tr!("card-locked")).build(window, cx))
                 .child(icon),
         )
     }

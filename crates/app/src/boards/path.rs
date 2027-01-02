@@ -4,9 +4,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use super::trail::Level;
-use super::{Boards, CRUMB, HOME, PATH_HEIGHT, Page, view_menu};
+use super::{Boards, CRUMB, PATH_HEIGHT, Page, home, view_menu};
 use crate::canvas::Crumb;
 use crate::canvas::history::Way;
+use crate::i18n::tr;
 use crate::project::windows;
 use crate::theme::palette;
 
@@ -16,24 +17,30 @@ impl Boards {
             return None;
         };
         let button =
-            |way, id: &'static str, label: &'static str, keys: &str, icon: &'static str| {
+            |way, id: &'static str, label: SharedString, keys: &str, icon: &'static str| {
                 let page = canvas.clone();
                 Button::new(id)
                     .ghost()
                     .size(px(28.))
                     .icon(Icon::default().path(icon).size_4())
-                    .accessibility_label(label)
-                    .tooltip(format!("{label} ({keys})"))
+                    .accessibility_label(label.clone())
+                    .tooltip(tr!("board-tool-hint", tool = label.as_ref(), keys = keys))
                     .disabled(!canvas.read(cx).can_travel(way))
                     .on_click(move |_, window, cx| {
                         page.update(cx, |canvas, cx| canvas.click_travel(way, window, cx));
                     })
             };
-        let undo = button(Way::Undo, "undo", "Undo", "Ctrl+Z", "icons/undo-2.svg");
+        let undo = button(
+            Way::Undo,
+            "undo",
+            tr!("board-undo"),
+            "Ctrl+Z",
+            "icons/undo-2.svg",
+        );
         let redo = button(
             Way::Redo,
             "redo",
-            "Redo",
+            tr!("board-redo"),
             "Ctrl+Shift+Z",
             "icons/redo-2.svg",
         );
@@ -61,7 +68,7 @@ impl Boards {
 
     pub(super) fn title(&self, path: &[String], cx: &App) -> String {
         let Some((name, above)) = path.split_last() else {
-            return HOME.into();
+            return home().into();
         };
         let mut folder = self.root.clone();
         folder.extend(above);
@@ -149,8 +156,8 @@ impl Boards {
             .size(px(28.))
             .ml(px(-6.))
             .icon(Icon::new(IconName::FolderOpen).size_4())
-            .accessibility_label("Open another project")
-            .tooltip("Open another project (Ctrl+O)")
+            .accessibility_label(tr!("board-open-another-project"))
+            .tooltip(tr!("board-open-another-hint"))
             .on_click(|_, _, cx| windows::open_start(None, cx));
         div()
             .flex_none()

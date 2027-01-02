@@ -44,8 +44,13 @@ fn a_board_shows_its_title_wherever_it_is_read() {
     );
 
     let texts = Texts::read(root);
-    assert_eq!(texts.named("quien mato")[0].path, path("ana"));
-    assert!(texts.named("ana").iter().all(|about| about.path == ["ana"]));
+    assert_eq!(texts.named("quien mato", "Home")[0].path, path("ana"));
+    assert!(
+        texts
+            .named("ana", "Home")
+            .iter()
+            .all(|about| about.path == ["ana"])
+    );
     let hits = &texts.search("quien")[0].hits;
     let labels: Vec<_> = hits.iter().map(|hit| hit.label.text.as_str()).collect();
     assert_eq!(labels, [TITLE, TITLE]);

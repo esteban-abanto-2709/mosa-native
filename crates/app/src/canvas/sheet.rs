@@ -12,6 +12,7 @@ use super::card::Placed;
 use super::history::{Step, Way};
 use super::{Canvas, Released};
 use crate::boards::describe_left;
+use crate::i18n::{explain, tr};
 use crate::note::editor::Editor;
 use crate::panels::header_button;
 use crate::project::windows::TITLE_BAR;
@@ -200,7 +201,10 @@ impl Canvas {
                     }
                     Err(error) => {
                         let typed = document_name(&typed);
-                        this.warn(format!("Couldn't rename to \"{typed}\": {error}"), cx);
+                        this.warn(
+                            tr!("warn-cant-rename", name = typed, error = explain(&error)),
+                            cx,
+                        );
                         None
                     }
                 };
@@ -267,7 +271,7 @@ impl Canvas {
         let is_focused = field.focus_handle(cx).is_focused(window);
         let input = Input::new(field)
             .id("document-name")
-            .aria_label("Document name")
+            .aria_label(tr!("card-document-name"))
             .appearance(false)
             .p_0()
             .text_center()
@@ -324,7 +328,7 @@ impl Canvas {
             .occlude()
             .bg(SCRIM.opacity(0.7))
             .on_click(cx.listener(|this, _, window, cx| this.close_sheet(window, cx)));
-        let close = header_button("close-sheet", "Close", cx)
+        let close = header_button("close-sheet", tr!("panel-close"), cx)
             .test_support()
             .right(px(16.))
             .size(px(32.))

@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use crate::canvas::Canvas;
 use crate::canvas::geometry::{Area, Spot};
+use crate::i18n::tr;
 use crate::images::{self, Images, Picture, Want};
 use crate::theme::{KNOB, SCRIM, palette};
 
@@ -63,12 +64,12 @@ impl Tool {
         }
     }
 
-    fn label(self) -> &'static str {
+    fn label(self) -> SharedString {
         match self {
-            Tool::Crop => "Crop",
-            Tool::RotateLeft => "Rotate left",
-            Tool::FlipHorizontal => "Flip horizontal",
-            Tool::FlipVertical => "Flip vertical",
+            Tool::Crop => tr!("image-crop"),
+            Tool::RotateLeft => tr!("image-rotate-left"),
+            Tool::FlipHorizontal => tr!("image-flip-horizontal"),
+            Tool::FlipVertical => tr!("image-flip-vertical"),
         }
     }
 
@@ -442,7 +443,7 @@ impl ImageEditor {
         let tools = div()
             .id("image-edit-tools")
             .role(Role::Toolbar)
-            .aria_label("Edit image")
+            .aria_label(tr!("image-edit-image"))
             .flex()
             .items_center()
             .gap(px(4.))
@@ -457,14 +458,18 @@ impl ImageEditor {
                 Button::new("edit-cancel")
                     .ml(px(20.))
                     .h(px(32.))
-                    .label(if is_changed { "Discard" } else { "Cancel" })
+                    .label(if is_changed {
+                        tr!("image-discard")
+                    } else {
+                        tr!("image-cancel")
+                    })
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(CloseImageEditor))),
             )
             .child(
                 Button::new("edit-save")
                     .primary()
                     .h(px(32.))
-                    .label("Save")
+                    .label(tr!("image-save"))
                     .disabled(!is_changed)
                     .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
             );
@@ -579,7 +584,7 @@ impl Render for ImageEditor {
             .id("image-editor")
             .test_support()
             .role(Role::Dialog)
-            .aria_label(format!("Edit {}", self.name))
+            .aria_label(tr!("image-edit-named", image = self.name.as_str()))
             .occlude()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::press_key))

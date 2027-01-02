@@ -10,6 +10,7 @@ use super::start::Start;
 use super::{instructions, recent};
 use crate::boards::viewed;
 use crate::boards::{Boards, is_missing, read_patiently};
+use crate::i18n::{explain, tr};
 use crate::icons::logo;
 use crate::saver::board_name;
 use crate::theme;
@@ -187,9 +188,13 @@ pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), Share
     let shown = root.display();
     let contents = reading.await.map_err(|error| {
         if is_missing(&error) {
-            format!("Folder not found: {shown}")
+            tr!("project-not-found", folder = shown.to_string())
         } else {
-            format!("Could not open {shown}: {error}")
+            tr!(
+                "project-unopened",
+                folder = shown.to_string(),
+                error = explain(&error)
+            )
         }
     })?;
     let preparing = cx.background_spawn({
@@ -206,11 +211,10 @@ pub async fn open_folder(folder: PathBuf, cx: &mut AsyncApp) -> Result<(), Share
     let (window, boards) = cx
         .update(|cx| open_board(root.clone(), real, contents, chosen, cx))
         .await
-        .map_err(|error| format!("Could not open a window: {error}"))?;
+        .map_err(|error| tr!("project-no-window", error = error.to_string()))?;
     cx.update(|cx| bring_to_front(window, cx));
     if let Err(error) = prepared {
-        let problem =
-            format!("The trash and the tags of an earlier version can't be moved: {error}");
+        let problem = tr!("project-unprepared", error = explain(&error));
         boards.update(cx, |boards, cx| boards.warn(problem, cx));
     }
     cx.background_spawn({

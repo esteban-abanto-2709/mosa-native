@@ -7,6 +7,8 @@ use gpui_kit::component::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::*;
 use serde_json::{Value, json};
 
+use crate::i18n::tr;
+
 const SWITCH_KEY: &str = if cfg!(target_os = "macos") {
     "cmd-shift-d"
 } else {
@@ -27,15 +29,15 @@ pub enum Choice {
 impl Choice {
     pub const ALL: [Self; 3] = [Self::Light, Self::Dark, Self::System];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> SharedString {
         match self {
-            Self::Light => "Light",
-            Self::Dark => "Dark",
-            Self::System => "System",
+            Self::Light => tr!("theme-light"),
+            Self::Dark => tr!("theme-dark"),
+            Self::System => tr!("theme-system"),
         }
     }
 
-    fn key(self) -> &'static str {
+    pub fn key(self) -> &'static str {
         match self {
             Self::Light => "light",
             Self::Dark => "dark",

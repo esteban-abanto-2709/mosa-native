@@ -19,8 +19,8 @@ use crate::tags::{TAGS_FILE, TagFile, read_tags, tag_key};
 use crate::title::board_title;
 use crate::trash::{board_dir, is_plain};
 use crate::{
-    Error, LAYOUT_FILE, Layout, entry_name, is_card, is_cover, is_link, normalized, preview_name,
-    replace, set, temporary_beside,
+    Error, LAYOUT_FILE, Layout, Where, entry_name, is_card, is_cover, is_link, normalized,
+    preview_name, replace, set, temporary_beside,
 };
 
 pub(crate) const CARD_FILE: &str = ".mosa/card.json";
@@ -142,8 +142,8 @@ impl<'a> Pack<'a> {
         }
         let damaged = |error| match error {
             Error::Damaged(_) => Error::Unreadable(vec![match path {
-                [] => "Home".into(),
-                path => path.join("/"),
+                [] => Where::Home,
+                path => Where::Inside(path.join("/")),
             }]),
             error => error,
         };

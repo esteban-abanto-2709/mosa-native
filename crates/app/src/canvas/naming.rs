@@ -14,6 +14,7 @@ use super::pan::keep_presses;
 use super::sheet::new_name;
 use super::{CARET_WIDTH, CLICK_DISTANCE, Canvas, DOUBLE_CLICK_WAIT, RenamedBoard};
 use crate::boards::describe_left;
+use crate::i18n::{explain, tr};
 use crate::icons;
 use crate::note::LINE_HEIGHT;
 
@@ -153,7 +154,11 @@ impl Canvas {
                 let (retitled, look) = match named {
                     Ok(named) => named,
                     Err(error) => {
-                        let problem = format!("Couldn't rename to \"{typed}\": {error}");
+                        let problem = tr!(
+                            "warn-cant-rename",
+                            name = typed.to_string(),
+                            error = explain(&error)
+                        );
                         this.warn(problem, cx);
                         if let Some(card) = this.cards.iter_mut().find(|card| card.name == from) {
                             card.text = was;
@@ -303,9 +308,9 @@ impl Canvas {
         let field = Input::new(&naming.field)
             .id("board-name")
             .aria_label(if self.cards[index].is_document() {
-                "Document name"
+                tr!("card-document-name")
             } else {
-                "Board name"
+                tr!("card-board-name")
             })
             .appearance(false)
             .p_0()

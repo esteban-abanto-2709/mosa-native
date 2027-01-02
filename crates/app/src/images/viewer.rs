@@ -10,6 +10,7 @@ use gpui_kit::*;
 
 use crate::canvas::Canvas;
 use crate::canvas::geometry::{Area, Spot};
+use crate::i18n::tr;
 use crate::images::{self, Images, Picture, Want};
 use crate::theme::SCRIM;
 
@@ -199,7 +200,7 @@ impl Viewer {
         let Some((path, image)) = self.image(cx) else {
             return;
         };
-        self.notice = Some("Copying the image…".into());
+        self.notice = Some(tr!("image-copying"));
         self.hiding = None;
         cx.notify();
         let renderer = cx.svg_renderer();
@@ -207,7 +208,7 @@ impl Viewer {
         let canvas = self.canvas.downgrade();
         cx.spawn(async move |this, cx| {
             let failure = copying.await.err();
-            let failure = failure.map(|error| format!("The image could not be copied: {error}"));
+            let failure = failure.map(|error| tr!("image-uncopied", error = error.to_string()));
             let shown = this.update(cx, |this, cx| this.copied(failure.clone(), cx));
             if let (Err(_), Some(failure)) = (shown, failure) {
                 let _ = canvas.update(cx, |canvas, cx| canvas.warn(failure, cx));
@@ -216,13 +217,13 @@ impl Viewer {
         .detach();
     }
 
-    fn copied(&mut self, failure: Option<String>, cx: &mut Context<Self>) {
+    fn copied(&mut self, failure: Option<SharedString>, cx: &mut Context<Self>) {
         let shown_for = if failure.is_none() {
             NOTICE_TIME
         } else {
             FAILURE_TIME
         };
-        self.notice = Some(failure.map_or("Image copied".into(), SharedString::from));
+        self.notice = Some(failure.unwrap_or_else(|| tr!("image-copied")));
         self.hiding = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(shown_for).await;
             let _ = this.update(cx, |this, cx| {
@@ -276,7 +277,7 @@ impl Viewer {
                     .children(shown)
                     .context_menu(move |menu, _, _| {
                         let viewer = viewer.clone();
-                        let copy = PopupMenuItem::new("Copy image")
+                        let copy = PopupMenuItem::new(tr!("image-copy-image"))
                             .icon(Icon::default().path("icons/copy.svg"))
                             .on_click(move |_, _, cx| {
                                 let _ = viewer.update(cx, |viewer, cx| viewer.copy(cx));
@@ -289,19 +290,19 @@ impl Viewer {
 
     fn render_tools(&self, frame: &Frame, cx: &Context<Self>) -> impl IntoElement + use<> {
         let scale = self.zoomed.map_or(frame.fit, |zoomed| zoomed.scale);
-        let tool = |id: &'static str, label: &'static str, icon: &'static str| {
+        let tool = |id: &'static str, label: SharedString, icon: &'static str| {
             Button::new(id)
                 .ghost()
                 .size(px(32.))
                 .icon(Icon::default().path(icon).size_5())
-                .accessibility_label(label)
+                .accessibility_label(label.clone())
                 .tooltip(label)
         };
         let real = frame.real;
         let tools = div()
             .id("viewer-tools")
             .role(Role::Toolbar)
-            .aria_label("Large image")
+            .aria_label(tr!("image-large-image"))
             .block_mouse_except_scroll()
             .flex()
             .items_center()
@@ -313,7 +314,7 @@ impl Viewer {
             .text_color(cx.theme().popover_foreground)
             .shadow_lg()
             .child(
-                tool("zoom-out", "Zoom out", "icons/minus.svg")
+                tool("zoom-out", tr!("image-zoom-out"), "icons/minus.svg")
                     .disabled(scale <= frame.fit)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.zoom_by(1.0 / ZOOM_STEP, None, window, cx);
@@ -325,20 +326,20 @@ impl Viewer {
                     .h(px(32.))
                     .w(px(56.))
                     .label(format!("{:.0}%", scale / real * 100.0))
-                    .tooltip("Real size")
+                    .tooltip(tr!("image-real-size"))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.zoom_to(real, None, window, cx);
                     })),
             )
             .child(
-                tool("zoom-in", "Zoom in", "icons/plus.svg")
+                tool("zoom-in", tr!("image-zoom-in"), "icons/plus.svg")
                     .disabled(scale >= frame.largest())
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.zoom_by(ZOOM_STEP, None, window, cx);
                     })),
             )
             .child(
-                tool("fit", "Fit to the window", "icons/maximize.svg")
+                tool("fit", tr!("image-fit-to-the-window"), "icons/maximize.svg")
                     .disabled(self.zoomed.is_none())
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.zoomed = None;
@@ -349,8 +350,8 @@ impl Viewer {
                 Button::new("edit-shown")
                     .ml(px(20.))
                     .h(px(32.))
-                    .label("Edit")
-                    .tooltip("Crop, rotate or flip")
+                    .label(tr!("image-edit"))
+                    .tooltip(tr!("image-edit-hint"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.held = None;
                         cx.emit(EditShown(this.name.clone()));

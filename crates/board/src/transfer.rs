@@ -13,7 +13,7 @@ use crate::synced::{free_copy, is_synced, note_of, noted, pointer, take_look};
 use crate::temporary_beside;
 use crate::title::{free_folder, keep_title, read_title};
 use crate::trash::{ENDS, board_dir};
-use crate::{Error, Layout, Line, end_card, end_name, entry_name, normalized, replace, set};
+use crate::{Error, Layout, Line, Where, end_card, end_name, entry_name, normalized, replace, set};
 
 #[derive(Clone, Debug, Default)]
 pub struct Parcel {
@@ -26,7 +26,7 @@ pub struct Parcel {
 pub struct Copied {
     pub cards: Vec<String>,
     pub lines: Vec<String>,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
 }
 
 #[derive(Clone, Debug)]
@@ -43,7 +43,7 @@ pub struct Carried {
     pub from: Vec<String>,
     pub cards: Vec<CarriedCard>,
     pub lines: Vec<String>,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
     taken: Vec<Value>,
     pub(crate) here: Sides,
     pub(crate) there: Sides,

@@ -267,12 +267,12 @@ impl Texts {
         boards.find(|about| about.path == path)
     }
 
-    pub fn named(&self, typed: &str) -> Vec<&About> {
+    pub fn named(&self, typed: &str, home: &str) -> Vec<&About> {
         let wanted = fold(typed.trim()).0;
         let boards = self.boards.iter().map(|(about, _)| about);
         boards
             .filter(|about| {
-                let name = about.titles.last().map_or("Home", String::as_str);
+                let name = about.titles.last().map_or(home, String::as_str);
                 fold(name).0.contains(&wanted)
             })
             .collect()
@@ -326,7 +326,7 @@ impl Entry {
     fn label(&self, wanted: &str) -> Marked {
         if self.label.shown.is_empty() {
             return Marked {
-                text: "Untitled".into(),
+                text: String::new(),
                 marks: Vec::new(),
             };
         }

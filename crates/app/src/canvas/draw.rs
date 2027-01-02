@@ -18,6 +18,7 @@ use super::geometry::Area;
 use super::mouse::{Action, Side};
 use super::pan::keep_presses;
 use super::{Canvas, SAME_HEIGHT, columns};
+use crate::i18n::tr;
 use crate::images::{self, Picture, Want};
 use crate::note::editor::Editor;
 use crate::note::{HEADING_SIZE, LINE_HEIGHT, PageView};
@@ -437,8 +438,8 @@ fn draw_icon(
     let arrow = div()
         .id("shortcut")
         .role(Role::Image)
-        .aria_label("Shortcut")
-        .tooltip(|window, cx| Tooltip::new("Shortcut").build(window, cx))
+        .aria_label(tr!("card-shortcut"))
+        .tooltip(|window, cx| Tooltip::new(tr!("card-shortcut")).build(window, cx))
         .absolute()
         .left(scaled(-4.0))
         .bottom(scaled(-4.0))

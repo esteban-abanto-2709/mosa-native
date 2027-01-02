@@ -17,6 +17,7 @@ use board::Weight;
 use note::{Format, List};
 
 use self::format_bar::{TextEdit, TextTools};
+use crate::i18n::tr;
 use crate::icons::{Glyph, logo};
 use crate::theme::{Palette, TOOL_NONE, TOOL_PINK, TOOL_TEAL, palette};
 
@@ -110,7 +111,7 @@ impl Kind {
     ];
     const MORE: [Kind; 3] = [Kind::Swatch, Kind::Document, Kind::Heading];
 
-    pub fn label(self) -> &'static str {
+    pub fn id(self) -> &'static str {
         match self {
             Kind::Note => "Note",
             Kind::Link => "Link",
@@ -122,6 +123,21 @@ impl Kind {
             Kind::Swatch => "Color",
             Kind::Document => "Document",
             Kind::Heading => "Heading",
+        }
+    }
+
+    pub fn label(self) -> SharedString {
+        match self {
+            Kind::Note => tr!("tool-note"),
+            Kind::Link => tr!("tool-link"),
+            Kind::Todo => tr!("tool-to-do"),
+            Kind::Table => tr!("tool-table"),
+            Kind::Line => tr!("tool-line"),
+            Kind::Board => tr!("tool-board"),
+            Kind::Column => tr!("tool-column"),
+            Kind::Swatch => tr!("tool-color"),
+            Kind::Document => tr!("tool-document"),
+            Kind::Heading => tr!("tool-heading"),
         }
     }
 }
@@ -145,7 +161,7 @@ pub enum CardAction {
 }
 
 impl CardAction {
-    pub fn label(self) -> &'static str {
+    fn id(self) -> &'static str {
         match self {
             CardAction::ConvertToBoard => "Convert to Board",
             CardAction::ConvertToDocument => "Convert to Document",
@@ -154,6 +170,18 @@ impl CardAction {
             CardAction::CreateShortcut => "Create a Shortcut to This Board",
             CardAction::CreateSynced => "Create Synced Copy",
             CardAction::FindOriginal => "Find Original Board",
+        }
+    }
+
+    pub fn label(self) -> SharedString {
+        match self {
+            CardAction::ConvertToBoard => tr!("card-convert-to-board"),
+            CardAction::ConvertToDocument => tr!("card-convert-to-document"),
+            CardAction::ConvertToHeading => tr!("card-convert-to-heading"),
+            CardAction::ConvertToNote => tr!("card-convert-to-note"),
+            CardAction::CreateShortcut => tr!("card-create-a-shortcut-to-this-board"),
+            CardAction::CreateSynced => tr!("card-create-synced-copy"),
+            CardAction::FindOriginal => tr!("card-find-original-board"),
         }
     }
 
@@ -413,7 +441,7 @@ pub fn draw(
                 .children(cards),
         )
         .child(
-            button("Trash", &rail)
+            button("Trash", tr!("tool-trash"), &rail)
                 .test_support()
                 .on_click(move |_, window, cx| on_event(ToolEvent::Trash, window, cx))
                 .child(
@@ -422,7 +450,7 @@ pub fn draw(
                         .flex_col()
                         .items_center()
                         .child(trash_icon(&rail))
-                        .child(name("Trash", &rail)),
+                        .child(name(tr!("tool-trash"), &rail)),
                 ),
         )
 }
@@ -444,18 +472,19 @@ pub fn draw_sheet_tools(
 }
 
 fn more_button(
-    label: &'static str,
+    id: &'static str,
+    label: SharedString,
     is_on: bool,
     popover: Option<Deferred>,
     rail: &Rail,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Div {
     let is_open = popover.is_some();
-    let more = button(label, rail)
+    let more = button(id, label.clone(), rail)
         .test_support()
         .aria_expanded(is_open)
         .when(!is_open, |more| {
-            more.tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
+            more.tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
         })
         .on_click(move |_, window, cx| on_click(window, cx))
         .child(
@@ -492,10 +521,14 @@ pub fn card_menu(
     on_event: impl Fn(ToolEvent, &mut Window, &mut App) + Clone + 'static,
     cx: &App,
 ) -> Option<Stateful<Div>> {
-    let (label, icon) = if tools.locks? {
-        ("Unlock Position", "icons/lock-open.svg")
+    let (id, label, icon) = if tools.locks? {
+        (
+            "Unlock Position",
+            tr!("card-unlock-position"),
+            "icons/lock-open.svg",
+        )
     } else {
-        ("Lock Position", "icons/lock.svg")
+        ("Lock Position", tr!("card-lock-position"), "icons/lock.svg")
     };
     let sync = tools.can_sync.then_some(CardAction::CreateSynced);
     let act = on_event.clone();
@@ -509,7 +542,7 @@ pub fn card_menu(
             let click = move |window: &mut Window, cx: &mut App| {
                 on_event(ToolEvent::Act(action), window, cx);
             };
-            menu_item(action.label(), action.icon(), click, cx)
+            menu_item(action.id(), action.label(), action.icon(), click, cx)
         });
     let front = {
         let on_event = on_event.clone();
@@ -521,34 +554,47 @@ pub fn card_menu(
     };
     let layers = tools.can_restack.then(|| {
         [
-            menu_item("Bring to Front", "icons/bring-to-front.svg", front, cx),
-            menu_item("Send to Back", "icons/send-to-back.svg", back, cx),
+            menu_item(
+                "Bring to Front",
+                tr!("card-bring-to-front"),
+                "icons/bring-to-front.svg",
+                front,
+                cx,
+            ),
+            menu_item(
+                "Send to Back",
+                tr!("card-send-to-back"),
+                "icons/send-to-back.svg",
+                back,
+                cx,
+            ),
         ]
     });
     let click = move |window: &mut Window, cx: &mut App| on_event(ToolEvent::Lock, window, cx);
     let menu = div()
         .id("card-menu")
         .role(Role::Menu)
-        .aria_label("More options")
+        .aria_label(tr!("tool-more-options"))
         .min_w(px(224.))
         .p(px(8.))
         .children(actions)
         .children(layers.into_iter().flatten())
-        .child(menu_item(label, icon, click, cx));
+        .child(menu_item(id, label, icon, click, cx));
     Some(menu)
 }
 
 fn menu_item(
-    label: &'static str,
+    id: &'static str,
+    label: SharedString,
     icon: &'static str,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
     let (hover, focus) = (cx.theme().accent, palette(cx).focus);
     div()
-        .id(label)
+        .id(id)
         .role(Role::MenuItem)
-        .aria_label(label)
+        .aria_label(label.clone())
         .tab_index(0)
         .flex()
         .items_center()
@@ -583,11 +629,11 @@ pub fn weight_menu(
 ) -> Stateful<Div> {
     let (hover, colors) = (cx.theme().accent, palette(cx));
     let weights = [
-        ("Thin", Weight::Thin, THIN),
-        ("Medium", Weight::Medium, MEDIUM),
-        ("Thick", Weight::Thick, THICK),
+        ("Thin", tr!("tool-thin"), Weight::Thin, THIN),
+        ("Medium", tr!("tool-medium"), Weight::Medium, MEDIUM),
+        ("Thick", tr!("tool-thick"), Weight::Thick, THICK),
     ];
-    let weights = weights.map(|(label, weight, icon)| {
+    let weights = weights.map(|(id, label, weight, icon)| {
         let on_event = on_event.clone();
         let edge = if weight == current {
             colors.text
@@ -595,10 +641,10 @@ pub fn weight_menu(
             transparent_black()
         };
         div()
-            .id(label)
+            .id(id)
             .test_support()
             .role(Role::Button)
-            .aria_label(label)
+            .aria_label(label.clone())
             .aria_toggled(Toggled::from(weight == current))
             .tab_index(0)
             .flex()
@@ -614,7 +660,7 @@ pub fn weight_menu(
             })
             .hover(move |button| button.bg(hover))
             .cursor_pointer()
-            .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
+            .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
             .on_click(move |_, window, cx| {
                 on_event(ToolEvent::Line(LineEdit::Weight(weight)), window, cx);
             })
@@ -623,7 +669,7 @@ pub fn weight_menu(
     div()
         .id("weights")
         .role(Role::Group)
-        .aria_label("Weight")
+        .aria_label(tr!("tool-weight"))
         .flex()
         .gap(px(4.))
         .p(px(8.))
@@ -662,6 +708,7 @@ fn create_tools(
     let more = on_event.clone();
     let more = more_button(
         "More",
+        tr!("tool-more"),
         false,
         bar.popover(Menu::CreateMore),
         rail,
@@ -684,10 +731,10 @@ fn create_tools(
                 .border_color(rail.tool_rule),
         )
         .child(
-            button("Upload", rail)
+            button("Upload", tr!("tool-upload"), rail)
                 .test_support()
                 .tooltip(|window, cx| {
-                    let text = "Upload a file (you can also drag it from your computer)";
+                    let text = tr!("tool-upload-hint");
                     Tooltip::new(text).build(window, cx)
                 })
                 .on_click(move |_, window, cx| on_event(ToolEvent::Upload, window, cx))
@@ -697,7 +744,7 @@ fn create_tools(
                         .flex_col()
                         .items_center()
                         .child(tile(UPLOAD, rail))
-                        .child(name("Upload", rail)),
+                        .child(name(tr!("tool-upload"), rail)),
                 ),
         )
 }
@@ -712,7 +759,7 @@ fn kinds<const COUNT: usize>(
 ) -> [AnyElement; COUNT] {
     kinds.map(|kind| {
         let target = if hovered == Some(kind) { 1.0 } else { 0.0 };
-        let id = SharedString::from(format!("lift-{}", kind.label()));
+        let id = SharedString::from(format!("lift-{}", kind.id()));
         let lift = transition(id, target, Transition::new(LIFT_TIME), window, cx);
         draw_tool(kind, lift, rail, on_event.clone())
     })
@@ -747,11 +794,11 @@ fn card_tools(
     let color = on_event.clone();
     let popover = bar.popover(Menu::Color);
     let is_open = popover.is_some();
-    let color = button("Color", rail)
+    let color = button("Color", tr!("tool-color"), rail)
         .test_support()
         .aria_expanded(is_open)
         .when(!is_open, |color| {
-            color.tooltip(|window, cx| Tooltip::new("Color").build(window, cx))
+            color.tooltip(|window, cx| Tooltip::new(tr!("tool-color")).build(window, cx))
         })
         .on_click(move |_, window, cx| color(ToolEvent::Color, window, cx))
         .child(
@@ -760,17 +807,17 @@ fn card_tools(
                 .flex_col()
                 .items_center()
                 .child(color_icon(&tools, is_open, rail))
-                .child(name("Color", rail)),
+                .child(name(tr!("tool-color"), rail)),
         );
     let icon = tools.board_icon.as_ref().map(|glyph| {
         let popover = bar.popover(Menu::Icon);
         let is_open = popover.is_some();
         let icon = on_event.clone();
-        let button = button("Icon", rail)
+        let button = button("Icon", tr!("tool-icon"), rail)
             .test_support()
             .aria_expanded(is_open)
             .when(!is_open, |button| {
-                button.tooltip(|window, cx| Tooltip::new("Icon").build(window, cx))
+                button.tooltip(|window, cx| Tooltip::new(tr!("tool-icon")).build(window, cx))
             })
             .on_click(move |_, window, cx| icon(ToolEvent::Icon, window, cx))
             .child(
@@ -788,20 +835,28 @@ fn card_tools(
                             .bg(tile_color(is_open, rail))
                             .child(glyph.draw(px(20.), rail.text)),
                     )
-                    .child(name("Icon", rail)),
+                    .child(name(tr!("tool-icon"), rail)),
             );
         div().relative().child(button).children(popover)
     });
     let tags = tools.takes_tags.then(|| {
         let (popover, on_event) = (bar.popover(Menu::Tags), on_event.clone());
-        menu_tool("Tags", ink(TAGS, rail), popover, rail, move |window, cx| {
-            on_event(ToolEvent::Tags, window, cx);
-        })
+        menu_tool(
+            "Tags",
+            tr!("tool-tags"),
+            ink(TAGS, rail),
+            popover,
+            rail,
+            move |window, cx| {
+                on_event(ToolEvent::Tags, window, cx);
+            },
+        )
     });
     let comment = tools.takes_comment.then(|| {
         let (popover, on_event) = (bar.popover(Menu::Comment), on_event.clone());
         menu_tool(
             "Comment",
+            tr!("tool-comment"),
             ink(COMMENT, rail),
             popover,
             rail,
@@ -812,9 +867,9 @@ fn card_tools(
     });
     let more = on_event.clone();
     let edit = on_event.clone();
-    let edit = button("Edit", rail)
+    let edit = button("Edit", tr!("tool-edit"), rail)
         .test_support()
-        .tooltip(|window, cx| Tooltip::new("Edit").build(window, cx))
+        .tooltip(|window, cx| Tooltip::new(tr!("tool-edit")).build(window, cx))
         .on_click(move |_, window, cx| edit(ToolEvent::EditImage, window, cx))
         .child(
             div()
@@ -822,12 +877,12 @@ fn card_tools(
                 .flex_col()
                 .items_center()
                 .child(tile(EDIT, rail))
-                .child(name("Edit", rail)),
+                .child(name(tr!("tool-edit"), rail)),
         );
     let caption = on_event.clone();
-    let caption = button("Caption", rail)
+    let caption = button("Caption", tr!("tool-caption"), rail)
         .test_support()
-        .tooltip(|window, cx| Tooltip::new("Caption").build(window, cx))
+        .tooltip(|window, cx| Tooltip::new(tr!("tool-caption")).build(window, cx))
         .on_click(move |_, window, cx| caption(ToolEvent::Caption, window, cx))
         .child(
             div()
@@ -835,7 +890,7 @@ fn card_tools(
                 .flex_col()
                 .items_center()
                 .child(caption_icon(rail))
-                .child(name("Caption", rail)),
+                .child(name(tr!("tool-caption"), rail)),
         );
     let text_tools = tools.text.as_ref();
     let text_tools = text_tools.map(|text| format_tools(text, bar, rail, on_event.clone()));
@@ -856,9 +911,16 @@ fn card_tools(
             .rounded(px(4.))
             .bg(rail.tool_tile)
             .child(icon);
-        toggle_tool("Loop", icon, is_on, rail, move |window, cx| {
-            on_event(ToolEvent::Loop, window, cx);
-        })
+        toggle_tool(
+            "Loop",
+            tr!("tool-loop"),
+            icon,
+            is_on,
+            rail,
+            move |window, cx| {
+                on_event(ToolEvent::Loop, window, cx);
+            },
+        )
     });
     let (focus, text) = (rail.focus, rail.text);
     div()
@@ -871,7 +933,7 @@ fn card_tools(
                 .id("Back")
                 .test_support()
                 .role(Role::Button)
-                .aria_label("Back")
+                .aria_label(tr!("tool-back"))
                 .tab_index(0)
                 .group("back")
                 .flex()
@@ -883,7 +945,7 @@ fn card_tools(
                 .border_color(rail.tool_rule)
                 .focus_visible(move |button| button.border_color(focus))
                 .cursor_pointer()
-                .tooltip(|window, cx| Tooltip::new("Back").build(window, cx))
+                .tooltip(|window, cx| Tooltip::new(tr!("tool-back")).build(window, cx))
                 .on_click(move |_, window, cx| on_event(ToolEvent::Back, window, cx))
                 .child(
                     svg()
@@ -908,14 +970,22 @@ fn card_tools(
         .children(text_tools.into_iter().flatten())
         .children(tools.locks.map(|_| {
             let popover = bar.popover(Menu::CardMore);
-            more_button("More options", false, popover, rail, move |window, cx| {
-                more(ToolEvent::CardMore, window, cx);
-            })
+            more_button(
+                "More options",
+                tr!("tool-more-options"),
+                false,
+                popover,
+                rail,
+                move |window, cx| {
+                    more(ToolEvent::CardMore, window, cx);
+                },
+            )
         }))
 }
 
 fn menu_tool(
-    label: &'static str,
+    id: &'static str,
+    label: SharedString,
     drawing: impl IntoElement,
     popover: Option<Deferred>,
     rail: &Rail,
@@ -926,11 +996,12 @@ fn menu_tool(
         .size(rail.px(32.))
         .rounded(px(4.))
         .child(drawing);
-    let button = button(label, rail)
+    let tip = label.clone();
+    let button = button(id, label.clone(), rail)
         .test_support()
         .aria_expanded(is_open)
         .when(!is_open, |button| {
-            button.tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
+            button.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
         })
         .on_click(move |_, window, cx| on_click(window, cx))
         .child(
@@ -945,7 +1016,8 @@ fn menu_tool(
 }
 
 fn toggle_tool(
-    label: &'static str,
+    id: &'static str,
+    label: SharedString,
     icon: impl IntoElement,
     is_on: bool,
     rail: &Rail,
@@ -957,10 +1029,11 @@ fn toggle_tool(
         .rounded(px(4.))
         .border_2()
         .border_color(rail.text);
-    let tool = button(label, rail)
+    let tip = label.clone();
+    let tool = button(id, label.clone(), rail)
         .test_support()
         .aria_toggled(Toggled::from(is_on))
-        .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
+        .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
         .on_click(move |_, window, cx| on_click(window, cx))
         .child(
             div()
@@ -980,21 +1053,21 @@ fn line_tools(
     on_event: impl Fn(ToolEvent, &mut Window, &mut App) + Clone + 'static,
 ) -> Vec<Div> {
     let text = rail.text;
-    let toggle = |label: &'static str, icon, is_on: bool, edit| {
+    let toggle = |id: &'static str, label: SharedString, icon, is_on: bool, edit| {
         let on_event = on_event.clone();
         let on_click = move |window: &mut Window, cx: &mut App| {
             on_event(ToolEvent::Line(edit), window, cx);
         };
-        toggle_tool(label, tile(icon, rail), is_on, rail, on_click)
+        toggle_tool(id, label, tile(icon, rail), is_on, rail, on_click)
     };
     let popover = bar.popover(Menu::Weight);
     let is_open = popover.is_some();
     let open = on_event.clone();
-    let weight = button("Weight", rail)
+    let weight = button("Weight", tr!("tool-weight"), rail)
         .test_support()
         .aria_expanded(is_open)
         .when(!is_open, |weight| {
-            weight.tooltip(|window, cx| Tooltip::new("Weight").build(window, cx))
+            weight.tooltip(|window, cx| Tooltip::new(tr!("tool-weight")).build(window, cx))
         })
         .on_click(move |_, window, cx| open(ToolEvent::Weight, window, cx))
         .child(
@@ -1009,14 +1082,32 @@ fn line_tools(
                         .bg(tile_color(is_open, rail))
                         .child(svg().data(WEIGHT).size_full().text_color(text)),
                 )
-                .child(name("Weight", rail)),
+                .child(name(tr!("tool-weight"), rail)),
         );
     let label = line.shows_label;
     [
-        Some(toggle("Start", START, line.has_start, LineEdit::Start)),
-        Some(toggle("End", END, line.has_end, LineEdit::End)),
-        label.map(|is_on| toggle("Label", LABEL, is_on, LineEdit::Label)),
-        Some(toggle("Dashed", DASHED, line.is_dashed, LineEdit::Dashed)),
+        Some(toggle(
+            "Start",
+            tr!("tool-start"),
+            START,
+            line.has_start,
+            LineEdit::Start,
+        )),
+        Some(toggle(
+            "End",
+            tr!("tool-end"),
+            END,
+            line.has_end,
+            LineEdit::End,
+        )),
+        label.map(|is_on| toggle("Label", tr!("tool-label"), LABEL, is_on, LineEdit::Label)),
+        Some(toggle(
+            "Dashed",
+            tr!("tool-dashed"),
+            DASHED,
+            line.is_dashed,
+            LineEdit::Dashed,
+        )),
         Some(div().relative().child(weight).children(popover)),
     ]
     .into_iter()
@@ -1025,7 +1116,8 @@ fn line_tools(
 }
 
 fn rich_tool(
-    label: &'static str,
+    id: &'static str,
+    label: SharedString,
     icon: &'static [u8],
     is_on: bool,
     popover: Option<Deferred>,
@@ -1039,11 +1131,11 @@ fn rich_tool(
         (false, false) => (rail.text, transparent_black()),
     };
     let icon = svg().data(icon).size(rail.px(32.)).text_color(color);
-    let tool = button(label, rail)
+    let tool = button(id, label.clone(), rail)
         .test_support()
         .aria_toggled(Toggled::from(is_on))
         .when(!is_open, |tool| {
-            tool.tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
+            tool.tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
         })
         .on_click(move |_, window, cx| on_click(window, cx))
         .flex()
@@ -1062,21 +1154,23 @@ fn format_tools(
         let on_event = on_event.clone();
         move |window: &mut Window, cx: &mut App| on_event(event(), window, cx)
     };
-    let toggle = |label: &'static str, icon: &'static [u8], is_on: bool, edit| {
+    let toggle = |id: &'static str, label: SharedString, icon: &'static [u8], is_on: bool, edit| {
         let on_event = on_event.clone();
         let on_click = move |window: &mut Window, cx: &mut App| {
             on_event(ToolEvent::Text(edit), window, cx);
         };
-        rich_tool(label, icon, is_on, None, rail, on_click).into_any_element()
+        rich_tool(id, label, icon, is_on, None, rail, on_click).into_any_element()
     };
-    let list = |label, icon, list| {
+    let list = |id, label, icon, list| {
         let is_on = text.list == Some(list);
-        toggle(label, icon, is_on, TextEdit::List(list))
+        toggle(id, label, icon, is_on, TextEdit::List(list))
     };
-    let format = |label, icon, is_on, format| toggle(label, icon, is_on, TextEdit::Format(format));
+    let format =
+        |id, label, icon, is_on, format| toggle(id, label, icon, is_on, TextEdit::Format(format));
     let style = bar.popover(Menu::TextStyle);
     let style = menu_tool(
         "Text style",
+        tr!("tool-text-style"),
         style_icon(rail),
         style,
         rail,
@@ -1085,6 +1179,7 @@ fn format_tools(
     let insert = bar.popover(Menu::Insert);
     let insert = menu_tool(
         "Insert",
+        tr!("tool-insert"),
         ink(INSERT, rail),
         insert,
         rail,
@@ -1092,6 +1187,7 @@ fn format_tools(
     );
     let link = rich_tool(
         "Link",
+        tr!("tool-link"),
         TEXT_LINK,
         text.link.is_some(),
         bar.popover(Menu::TextLink),
@@ -1100,32 +1196,41 @@ fn format_tools(
     );
     let more = bar.popover(Menu::TextMore);
     let table = [
-        ("Row", "icons/between-horizontal-end.svg", TextEdit::AddRow),
+        (
+            "Row",
+            tr!("tool-row"),
+            "icons/between-horizontal-end.svg",
+            TextEdit::AddRow,
+        ),
         (
             "Column",
+            tr!("tool-column"),
             "icons/between-vertical-end.svg",
             TextEdit::AddColumn,
         ),
         (
             "Delete row",
+            tr!("tool-delete-row"),
             "icons/table-rows-split.svg",
             TextEdit::DeleteRow,
         ),
         (
             "Delete column",
+            tr!("tool-delete-column"),
             "icons/table-columns-split.svg",
             TextEdit::DeleteColumn,
         ),
     ];
-    let table = table.map(|(label, icon, edit)| {
+    let table = table.map(|(id, label, icon, edit)| {
         let on_event = on_event.clone();
         let icon = Icon::default()
             .path(icon)
             .size(rail.px(20.))
             .text_color(rail.text);
-        button(label, rail)
+        let tip = label.clone();
+        button(id, label.clone(), rail)
             .test_support()
-            .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
+            .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
             .on_click(move |_, window, cx| on_event(ToolEvent::Text(edit), window, cx))
             .child(
                 div()
@@ -1149,20 +1254,28 @@ fn format_tools(
     let tools = [
         style.into_any_element(),
         insert.into_any_element(),
-        format("Bold", BOLD, text.is_bold, Format::Bold),
-        format("Italic", ITALIC, text.is_italic, Format::Italic),
+        format("Bold", tr!("tool-bold"), BOLD, text.is_bold, Format::Bold),
+        format(
+            "Italic",
+            tr!("tool-italic"),
+            ITALIC,
+            text.is_italic,
+            Format::Italic,
+        ),
         format(
             "Strikethrough",
+            tr!("tool-strikethrough"),
             STRIKETHROUGH,
             text.is_strike,
             Format::Strike,
         ),
-        list("List", LIST, List::Bullet),
-        list("Numbered", NUMBERED, List::Number),
-        list("To-do", TODO, List::Task),
+        list("List", tr!("tool-list"), LIST, List::Bullet),
+        list("Numbered", tr!("tool-numbered"), NUMBERED, List::Number),
+        list("To-do", tr!("tool-to-do"), TODO, List::Task),
         link.into_any_element(),
         more_button(
             "More options",
+            tr!("tool-more-options"),
             text.is_code,
             more,
             rail,
@@ -1195,10 +1308,11 @@ fn draw_tool(
         Kind::Heading => heading_icon(rail).into_any_element(),
     };
     let label = kind.label();
-    button(label, rail)
+    let tip = label.clone();
+    button(kind.id(), label.clone(), rail)
         .test_support()
         .tooltip(move |window, cx| {
-            Tooltip::new(format!("Click or drag to add: {label}")).build(window, cx)
+            Tooltip::new(tr!("tool-add-hint", tool = tip.as_ref())).build(window, cx)
         })
         .on_hover(move |is_over, window, cx| hover(ToolEvent::Hover(kind, *is_over), window, cx))
         .on_mouse_down(MouseButton::Left, move |event, window, cx| {
@@ -1222,10 +1336,10 @@ fn draw_tool(
         .into_any_element()
 }
 
-fn button(label: &'static str, rail: &Rail) -> Stateful<Div> {
+fn button(id: &'static str, label: SharedString, rail: &Rail) -> Stateful<Div> {
     let focus = rail.focus;
     div()
-        .id(label)
+        .id(id)
         .role(Role::Button)
         .aria_label(label)
         .tab_index(0)
@@ -1239,7 +1353,7 @@ fn button(label: &'static str, rail: &Rail) -> Stateful<Div> {
         .cursor_pointer()
 }
 
-fn name(label: &'static str, rail: &Rail) -> impl IntoElement + use<> {
+fn name(label: SharedString, rail: &Rail) -> impl IntoElement + use<> {
     let size = rail.fit.name_size();
     div()
         .when(size.is_none(), |name| name.hidden())

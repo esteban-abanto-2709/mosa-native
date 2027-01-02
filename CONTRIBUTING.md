@@ -55,6 +55,56 @@ Only one copy of the app runs at a time. To try a change in the code, close the 
 | `examples`     | Two projects to try the app. The tests use one    |
 | `target`       | What Cargo builds. It is created on its own       |
 
+## Translate the app
+
+You don't need to know Rust. Every text of the app is in one file for each language:
+`crates/app/locales/<language>/mosa_native.ftl`. The one in `en` is in English and has all of them.
+
+**To add a language:**
+
+1. Create a folder in `crates/app/locales` with the code of the language, such as `fr` or `pt-BR`.
+2. In it, create `mosa_native.ftl` with the name of the language, written in that language. This is all
+   the app needs to show it in the list:
+
+   ```ftl
+   language-name = Français
+   ```
+
+3. Copy texts from the English file and translate what goes after the `=`. Do as many as you want: the
+   ones you leave out are shown in English.
+
+**To complete a language,** ask which texts it still needs, and add them to its file:
+
+```sh
+cargo test -p mosa-native every_translation -- --nocapture
+```
+
+The same command says if something in a file is badly written, and near which line.
+
+**To see it,** [run the app](#run-the-app) and choose the language in **View**, or at the bottom right of
+the start window. The list appears when there is more than one language.
+
+The files use [Fluent](https://projectfluent.org/fluent/guide/):
+
+- Never translate the name before the `=`, or what goes inside `{ }`. You can move `{ $board }` to
+  wherever your language needs it.
+- If a text changes with a number, write the forms that your language has. The one with `*` is for the
+  rest:
+
+  ```ftl
+  tags-cards =
+      { $count ->
+          [one] { $count } carte
+         *[other] { $count } cartes
+      }
+  ```
+
+- Leave shortcuts such as `Ctrl+0`, and names of files such as `board.json`, as they are.
+
+**If you write code,** no text that people read goes in it. Add it to the English file and use it with
+`tr!("its-name")`. Write whole sentences, never parts that the code joins: other languages have
+another order.
+
 ## Take an issue
 
 - The ones marked [`good first issue`](https://github.com/esteban-abanto-2709/mosa-native/labels/good%20first%20issue)
@@ -89,7 +139,8 @@ maintainer starts them.
 
 ## Rules
 
-- **Everything is in English:** code, interface, docs, commits, issues and pull requests.
+- **Everything is in English:** code, docs, commits, issues and pull requests. Only the
+  [translations](#translate-the-app) of the app are in other languages.
 - **No `unsafe` code.** The project does not compile with it, and that rule is never turned off. Look
   for a safe way, or a well-known library.
 - **Tests use made-up content.** Never your own boards, notes or images.

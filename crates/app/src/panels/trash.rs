@@ -8,8 +8,9 @@ use gpui_kit::*;
 use jiff::ZonedDateTime;
 use jiff::tz::TimeZone;
 
-use crate::boards::describe_left;
+use crate::boards::{describe_left, home};
 use crate::canvas::Preview;
+use crate::i18n::{explain, tr};
 use crate::images::Images;
 use crate::saver::Saver;
 use crate::theme::palette;
@@ -77,7 +78,7 @@ impl TrashPanel {
                     }
                     Err(error) => {
                         this.cards = None;
-                        this.problem = Some(format!("Couldn't read the trash: {error}").into());
+                        this.problem = Some(tr!("trash-unread", error = explain(&error)));
                     }
                 }
                 cx.notify();
@@ -88,7 +89,7 @@ impl TrashPanel {
     fn change<T: Send + 'static>(
         &mut self,
         work: impl FnOnce(PathBuf) -> Result<T, Error> + Send + 'static,
-        failed: &'static str,
+        failed: fn(&Error) -> SharedString,
         done: impl FnOnce(&mut Self, T, &mut Context<Self>) + Send + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -100,7 +101,7 @@ impl TrashPanel {
             let _ = this.update(cx, |this, cx| {
                 match result {
                     Ok(result) => done(this, result, cx),
-                    Err(error) => this.problem = Some(format!("{failed} {error}").into()),
+                    Err(error) => this.problem = Some(failed(&error)),
                 }
                 this.read(cx);
             });
@@ -115,9 +116,9 @@ impl TrashPanel {
         at.x < self.area.right()
     }
 
-    pub fn untrashed(&mut self, problem: Option<String>, cx: &mut Context<Self>) {
+    pub fn untrashed(&mut self, problem: Option<SharedString>, cx: &mut Context<Self>) {
         self.notice = None;
-        self.problem = problem.map(SharedString::from);
+        self.problem = problem;
         self.read(cx);
         cx.notify();
     }
@@ -136,18 +137,19 @@ impl TrashPanel {
         let (id, name, path) = (card.id.clone(), card.card.name.clone(), card.path.clone());
         let done = move |this: &mut Self, (restored, titles): Done, cx: &mut Context<Self>| {
             let place = place(&titles);
-            let gone = if restored.path == path {
-                ""
+            let has_moved = restored.path != path;
+            let restored_to = if is_board || restored.name == name {
+                tr!("trash-restored", place = place.as_str())
             } else {
-                "Its board no longer exists. "
+                let name = restored.name.as_str();
+                tr!("trash-restored-as", place = place.as_str(), name = name)
             };
-            let renamed = if is_board || restored.name == name {
-                String::new()
+            this.problem = describe_left(&restored.left);
+            this.notice = Some(if has_moved {
+                tr!("trash-board-gone", restored = restored_to.as_ref())
             } else {
-                format!(" as {}", restored.name)
-            };
-            this.problem = describe_left(&restored.left).map(SharedString::from);
-            this.notice = Some(format!("{gone}Restored to {place}{renamed}").into());
+                restored_to
+            });
             cx.emit(TrashEvent::Restored);
         };
         let work = move |root: PathBuf| {
@@ -155,13 +157,19 @@ impl TrashPanel {
             let titles = board::read_titles(&root, &restored.path);
             Ok((restored, titles))
         };
-        self.change(work, "Couldn't restore:", done, window, cx);
+        self.change(
+            work,
+            |error| tr!("trash-cant-restore", error = explain(error)),
+            done,
+            window,
+            cx,
+        );
     }
 
     fn ask(
-        title: &'static str,
-        text: String,
-        ok: &'static str,
+        title: SharedString,
+        text: SharedString,
+        ok: SharedString,
         accepted: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -174,11 +182,11 @@ impl TrashPanel {
                 .confirm()
                 .width(px(320.))
                 .centered()
-                .title(title)
+                .title(title.clone())
                 .description(text.clone())
-                .ok_text(ok)
+                .ok_text(ok.clone())
                 .ok_variant(ButtonVariant::Danger)
-                .cancel_text("Cancel")
+                .cancel_text(tr!("trash-cancel"))
                 .on_ok(move |_, window, cx| {
                     let _ = this.update(cx, |this, cx| accepted(this, window, cx));
                     true
@@ -187,23 +195,28 @@ impl TrashPanel {
     }
 
     fn ask_to_delete(&mut self, card: &Trashed, window: &mut Window, cx: &mut Context<Self>) {
-        let inside = match card.card.content {
-            board::Content::Board(_) => " and everything inside it",
-            _ => "",
-        };
         let name = card.card.title();
-        let text = format!("{name}{inside} will be deleted forever. This can't be undone.");
+        let text = match card.card.content {
+            board::Content::Board(_) => tr!("trash-delete-board", name = name.to_string()),
+            _ => tr!("trash-delete-card", name = name.to_string()),
+        };
         let id = card.id.clone();
         let accepted = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             this.hide(&id);
             let id = id.clone();
             let work = move |root: PathBuf| board::delete_forever(&root, &id);
-            this.change(work, "Couldn't delete:", |_, (), _| {}, window, cx);
+            this.change(
+                work,
+                |error| tr!("trash-cant-delete", error = explain(error)),
+                |_, (), _| {},
+                window,
+                cx,
+            );
         };
         Self::ask(
-            "Delete forever?",
+            tr!("trash-delete-title"),
             text,
-            "Delete forever",
+            tr!("trash-delete-forever"),
             accepted,
             window,
             cx,
@@ -211,15 +224,21 @@ impl TrashPanel {
     }
 
     fn ask_to_empty(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = "Everything in the trash will be deleted forever. This can't be undone.";
+        let text = tr!("trash-empty-detail");
         let accepted = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
             let work = |root: PathBuf| board::empty_trash(&root);
-            this.change(work, "Couldn't empty the trash:", |_, (), _| {}, window, cx);
+            this.change(
+                work,
+                |error| tr!("trash-cant-empty", error = explain(error)),
+                |_, (), _| {},
+                window,
+                cx,
+            );
         };
         Self::ask(
-            "Empty trash?",
-            text.into(),
-            "Empty trash",
+            tr!("trash-empty-title"),
+            text,
+            tr!("trash-empty-trash"),
             accepted,
             window,
             cx,
@@ -257,7 +276,7 @@ impl TrashPanel {
                 div()
                     .text_size(px(11.))
                     .text_color(palette(cx).subtle)
-                    .child(format!("From {}", place(&card.titles))),
+                    .child(tr!("trash-from", place = place(&card.titles))),
             )
             .child(
                 div()
@@ -265,7 +284,7 @@ impl TrashPanel {
                     .justify_between()
                     .child(
                         Button::new(("restore", index))
-                            .label("Restore")
+                            .label(tr!("trash-restore"))
                             .xsmall()
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.restore(&restored, window, cx);
@@ -273,7 +292,7 @@ impl TrashPanel {
                     )
                     .child(
                         Button::new(("delete-forever", index))
-                            .label("Delete forever")
+                            .label(tr!("trash-delete-forever"))
                             .xsmall()
                             .ghost()
                             .on_click(cx.listener(move |this, _, window, cx| {
@@ -311,24 +330,30 @@ impl TrashPanel {
 }
 
 fn place(titles: &[String]) -> String {
-    let names = ["Home"]
+    let home = home();
+    let names = [home.as_ref()]
         .into_iter()
         .chain(titles.iter().map(String::as_str));
     names.collect::<Vec<_>>().join(" / ")
 }
 
-fn day(card: &Trashed) -> String {
+fn day(card: &Trashed) -> SharedString {
     let Some(deleted_at) = card.deleted_at else {
-        return "Unknown date".into();
+        return tr!("trash-unknown-date");
     };
     let now = ZonedDateTime::now();
     let deleted = deleted_at.to_zoned_datetime(TimeZone::system());
     if deleted.date() == now.date() {
-        "Today".into()
+        tr!("trash-today")
     } else if now.date().yesterday().ok() == Some(deleted.date()) {
-        "Yesterday".into()
+        tr!("trash-yesterday")
     } else {
-        deleted.strftime("%b %-d, %Y").to_string()
+        tr!(
+            "trash-date",
+            month = deleted.month(),
+            day = deleted.day(),
+            year = deleted.year()
+        )
     }
 }
 
@@ -356,7 +381,7 @@ impl Render for TrashPanel {
                 .text_center()
                 .text_size(px(14.))
                 .text_color(colors.subtle)
-                .child("The trash is empty")
+                .child(tr!("trash-is-empty"))
         });
         let this = cx.entity();
         div()
@@ -408,7 +433,7 @@ impl Render for TrashPanel {
                     .text_center()
                     .text_size(px(17.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Trash"),
+                    .child(tr!("trash")),
             )
             .children(self.problem.clone().map(|text| message(text, colors.error)))
             .children(self.notice.clone().map(|text| message(text, colors.muted)))
@@ -434,7 +459,7 @@ impl Render for TrashPanel {
                     .border_color(colors.rule)
                     .child(
                         Button::new("empty-trash")
-                            .label("Empty trash")
+                            .label(tr!("trash-empty-trash"))
                             .w_full()
                             .disabled(self.cards.as_ref().is_none_or(Vec::is_empty))
                             .on_click(cx.listener(|this, _, window, cx| {

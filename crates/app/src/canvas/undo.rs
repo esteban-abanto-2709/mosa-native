@@ -7,6 +7,7 @@ use super::history::{Changes, Moved, Seat, Step, Way};
 use super::naming::Dress;
 use super::options::cover_back;
 use super::{Canvas, Commented, Released};
+use crate::i18n::{explain, tr};
 use crate::saver::File;
 
 impl Canvas {
@@ -139,15 +140,18 @@ impl Canvas {
                         if let Some(order) = &changes.order {
                             this.refuse_order(order);
                         }
-                        let verb = match way {
+                        let action = match way {
                             Some(Way::Undo) => "undo",
                             Some(Way::Redo) => "redo",
-                            None if changes.order.is_some() => "change the layers",
-                            None if !changes.cards.is_empty() => "change the card",
-                            None if !changes.columns.is_empty() => "change the column",
-                            None => "change the line",
+                            None if changes.order.is_some() => "layers",
+                            None if !changes.cards.is_empty() => "card",
+                            None if !changes.columns.is_empty() => "column",
+                            None => "line",
                         };
-                        this.warn(format!("Couldn't {verb}: {error}"), cx);
+                        this.warn(
+                            tr!("warn-cant", action = action, error = explain(&error)),
+                            cx,
+                        );
                         None
                     }
                 };

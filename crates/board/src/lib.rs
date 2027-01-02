@@ -23,7 +23,6 @@ mod trash;
 mod unpack;
 
 use std::collections::{HashMap, HashSet};
-use std::fmt;
 use std::fs;
 use std::io;
 use std::io::Write;
@@ -78,7 +77,7 @@ pub use trash::{
 };
 pub use unpack::{import_zip, is_exported, open_zip};
 
-const LAYOUT_FILE: &str = "board.json";
+pub const LAYOUT_FILE: &str = "board.json";
 const BYTE_ORDER_MARK: char = '\u{feff}';
 const IGNORED: [&str; 3] = [LAYOUT_FILE, "CLAUDE.md", "CLAUDE.local.md"];
 
@@ -269,10 +268,10 @@ impl Note {
 #[derive(Debug)]
 pub enum Error {
     Io(io::Error),
-    Damaged(String),
-    DamagedTrash(String),
-    DamagedTags(String),
-    Unreadable(Vec<String>),
+    Damaged(Flaw),
+    DamagedTrash(Flaw),
+    DamagedTags(Flaw),
+    Unreadable(Vec<Where>),
     NoTag(String),
     TagTaken(String),
     Changed,
@@ -286,54 +285,33 @@ pub enum Error {
     Gone(String),
     InsideItself,
     NotCover,
-    BadZip(&'static str),
+    BadZip(ZipFlaw),
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            Error::Io(error) => write!(f, "{error}"),
-            Error::Damaged(reason) => write!(f, "{LAYOUT_FILE} is damaged: {reason}"),
-            Error::DamagedTrash(reason) => write!(f, "the trash index is damaged: {reason}"),
-            Error::DamagedTags(reason) => write!(f, "{TAGS_FILE} is damaged: {reason}"),
-            Error::Unreadable(boards) => write!(
-                f,
-                "nothing was changed, because the board.json of {} can't be read",
-                boards.join(", ")
-            ),
-            Error::NoTag(name) => write!(f, "there is no tag called \"{name}\""),
-            Error::TagTaken(name) => write!(f, "there is already a tag called \"{name}\""),
-            Error::Changed => write!(f, "the file was changed by another program"),
-            Error::Moved(name) => {
-                write!(f, "{name} was changed or deleted by another program")
-            }
-            Error::LineMoved => {
-                write!(f, "the line was changed or deleted by another program")
-            }
-            Error::ColumnMoved => {
-                write!(f, "the column was changed or deleted by another program")
-            }
-            Error::Restacked => {
-                write!(f, "the order of the cards was changed by another program")
-            }
-            Error::NotText => write!(f, "the file is not UTF-8 text"),
-            Error::BadName => write!(
-                f,
-                "a name can't be empty, start or end with a dot, or have \\ / : * ? \" < > |"
-            ),
-            Error::Taken => write!(f, "something with that name already exists"),
-            Error::Gone(name) => write!(f, "{name} is no longer in its board"),
-            Error::InsideItself => write!(f, "a board can't go inside itself"),
-            Error::NotCover => write!(
-                f,
-                "it is not a PNG, JPG, GIF or WebP image that can be read"
-            ),
-            Error::BadZip(reason) => write!(f, "{reason}"),
-        }
-    }
+#[derive(Debug)]
+pub enum Flaw {
+    NotObject,
+    NotList,
+    KeyNotList(&'static str),
+    NoTags,
+    Syntax(String),
 }
 
-impl std::error::Error for Error {}
+#[derive(Debug)]
+pub enum ZipFlaw {
+    Damaged,
+    UnsafeNames,
+    Foreign,
+    TooBig,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Where {
+    Home,
+    Inside(String),
+    InTrash(String),
+    Trash,
+}
 
 impl From<io::Error> for Error {
     fn from(error: io::Error) -> Self {
@@ -629,11 +607,11 @@ impl Layout {
         };
         let root = match serde_json::from_slice(&bytes) {
             Ok(Value::Object(root)) => root,
-            Ok(_) => return Err(Error::Damaged("it is not an object".into())),
-            Err(error) => return Err(Error::Damaged(error.to_string())),
+            Ok(_) => return Err(Error::Damaged(Flaw::NotObject)),
+            Err(error) => return Err(Error::Damaged(Flaw::Syntax(error.to_string()))),
         };
         if root.get("cards").is_some_and(|cards| !cards.is_array()) {
-            return Err(Error::Damaged("\"cards\" is not a list".into()));
+            return Err(Error::Damaged(Flaw::KeyNotList("cards")));
         }
         Ok(Self {
             root,
@@ -688,7 +666,7 @@ impl Layout {
         let columns = self.root.entry("columns").or_insert_with(|| json!([]));
         let columns = columns
             .as_array_mut()
-            .ok_or_else(|| Error::Damaged("\"columns\" is not a list".into()))?;
+            .ok_or(Error::Damaged(Flaw::KeyNotList("columns")))?;
         for change in changes {
             let is_it =
                 |column: &Value| column.get("id").and_then(Value::as_str) == Some(change.id());
@@ -761,7 +739,7 @@ impl Layout {
         let lines = self.root.entry("lines").or_insert_with(|| json!([]));
         let lines = lines
             .as_array_mut()
-            .ok_or_else(|| Error::Damaged("\"lines\" is not a list".into()))?;
+            .ok_or(Error::Damaged(Flaw::KeyNotList("lines")))?;
         let is_it = |line: &Value| line.get("id").and_then(Value::as_str) == Some(change.id());
         let index = lines.iter().position(is_it);
         match (&change.from, &change.to, index) {

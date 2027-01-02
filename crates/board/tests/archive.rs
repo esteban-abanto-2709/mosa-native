@@ -242,7 +242,7 @@ fn a_failed_export_leaves_the_file_that_was_there() {
     let file = out.path().join("out.zip");
     fs::write(&file, "older").unwrap();
     let error = export_zip(dir.path(), &everything(""), &file).unwrap_err();
-    assert!(error.to_string().contains("Crew"));
+    assert!(format!("{error:?}").contains("Crew"));
     assert_eq!(fs::read(&file).unwrap(), b"older");
     assert_eq!(fs::read_dir(out.path()).unwrap().count(), 1);
 }
@@ -300,7 +300,7 @@ fn a_project_opens_as_it_was() {
         files
     };
     assert_eq!(kept(&to), kept(&root));
-    assert_eq!(list_tags(&to), list_tags(copy(&root).path()));
+    assert_eq!(list_tags(&to).list, list_tags(copy(&root).path()).list);
 }
 
 #[test]

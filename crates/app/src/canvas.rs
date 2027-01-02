@@ -69,6 +69,7 @@ use self::player::Players;
 use self::previews::Previews;
 use self::tray::Tray;
 use self::writing::Editing;
+use crate::i18n::{Chosen, tr};
 use crate::images::{self, Images, Picture, Want};
 use crate::saver::{File, Saver};
 use crate::tags::TagList;
@@ -211,6 +212,12 @@ impl Canvas {
         let tray = Tray::new(&cards);
         cx.observe(&saver, |_, _, cx| cx.notify()).detach();
         cx.observe(&images, |_, _, cx| cx.notify()).detach();
+        cx.observe_global::<Chosen>(|this, _| {
+            for card in this.cards.iter_mut().filter(|card| card.is_lost) {
+                card.set_text(tr!("card-note-not-found").into());
+            }
+        })
+        .detach();
         cx.observe_window_activation(window, |_, _, cx| cx.notify())
             .detach();
         Self {
@@ -395,7 +402,7 @@ impl Canvas {
         self.selected.insert(self.cards[index].name.clone());
     }
 
-    pub fn warn(&mut self, notice: String, cx: &mut Context<Self>) {
+    pub fn warn(&mut self, notice: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.notice = Some(notice.into());
         cx.notify();
     }

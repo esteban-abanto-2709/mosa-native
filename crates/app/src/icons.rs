@@ -70,6 +70,7 @@ gpui_kit::assets::icon_assets!(
         ImageOff,
         ImageUp,
         Import,
+        Languages,
         LayoutDashboard,
         Link2,
         LocateFixed,

@@ -8,12 +8,14 @@ use super::mouse::{Action, Pressed};
 use super::naming::Naming;
 use super::sheet::Title;
 use super::{Canvas, FollowLink};
-use crate::boards::{HOME, is_missing};
+use crate::boards::is_missing;
+use crate::i18n::{explain, tr};
 use crate::note::Print;
 use crate::note::editor::{Editor, Follow};
 use crate::saver::File;
 use crate::toolbar::format_bar::TextEdit;
 
+const HOME: &str = "Home";
 const CARET_MARGIN: Pixels = px(24.);
 
 pub(super) struct Editing {
@@ -186,7 +188,8 @@ impl Canvas {
                     }
                     Some(Err(error)) => {
                         let name = file.name;
-                        this.notice = Some(format!("{name} cannot be edited: {error}").into());
+                        this.notice =
+                            Some(tr!("warn-cant-edit", note = name, error = explain(&error)));
                     }
                 }
                 cx.notify();
@@ -367,7 +370,11 @@ impl Canvas {
                         this.saver.update(cx, |saver, cx| saver.forget(&file, cx));
                     }
                     Err(error) => {
-                        this.notice = Some(format!("{file} cannot be read: {error}").into());
+                        this.notice = Some(tr!(
+                            "warn-cant-read",
+                            note = file.to_string(),
+                            error = explain(&error)
+                        ));
                     }
                 }
                 this.release(cx);
@@ -380,7 +387,7 @@ impl Canvas {
         let saver = self.saver.read(cx);
         let problem = saver
             .problem()
-            .map(|problem| format!("Your last changes are not saved. {problem}").into());
+            .map(|problem| tr!("save-failed", problem = problem.as_ref()));
         let tags = self.tags.read(cx).problem();
         let strip = || {
             div()
@@ -392,16 +399,20 @@ impl Canvas {
                 .text_color(cx.theme().danger_foreground)
         };
         let conflict = saver.conflict().cloned().map(|file| {
-            let text = format!("{file} was also changed by another program. Which one stays?");
+            let text = tr!("save-conflict", note = file.to_string());
             let mine = file.clone();
             strip()
                 .child(div().flex_1().min_w_0().child(text))
-                .child(Button::new("keep-mine").label("Keep mine").on_click(
-                    cx.listener(move |this, _, window, cx| this.keep_mine(&mine, window, cx)),
-                ))
+                .child(
+                    Button::new("keep-mine")
+                        .label(tr!("save-keep-mine"))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.keep_mine(&mine, window, cx)
+                        })),
+                )
                 .child(
                     Button::new("use-file")
-                        .label("Use the file")
+                        .label(tr!("save-use-the-file"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.use_file(file.clone(), window, cx);
                         })),
@@ -495,10 +506,7 @@ impl Canvas {
         let mail = Some(url).filter(|url| url.to_lowercase().starts_with("mailto:"));
         match board::web_address(url).or(mail.map(String::from)) {
             Some(url) => cx.open_url(&url),
-            None => self.warn(
-                "This link has no web address that can be opened.".into(),
-                cx,
-            ),
+            None => self.warn(tr!("warn-no-address"), cx),
         }
     }
 }

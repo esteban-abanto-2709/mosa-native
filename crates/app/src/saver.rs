@@ -12,6 +12,8 @@ use async_channel::Receiver;
 use board::{Error, Move, Note};
 use gpui_kit::*;
 
+use crate::i18n::{explain, tr};
+
 const RETRY: Duration = Duration::from_secs(1);
 const LAST_RETRY: Duration = Duration::from_millis(if cfg!(test) { 1 } else { 200 });
 const LAST_RETRIES: usize = 10;
@@ -434,7 +436,7 @@ impl Saver {
     fn keep_both(&mut self) {
         for (file, text) in mem::take(&mut self.conflicts) {
             if let Err(error) = board::keep_my_version(&file.folder, &file.name, &text) {
-                self.problem = Some(format!("{file}: {error}").into());
+                self.problem = Some(format!("{file}: {}", explain(&error)).into());
                 self.conflicts.insert(file, text);
             }
         }
@@ -469,7 +471,7 @@ impl Saver {
     fn unsaved(&self) -> Option<SharedString> {
         let conflict = || {
             let file = self.conflict()?;
-            Some(format!("{file} was also changed by another program.").into())
+            Some(tr!("save-changed-outside", note = file.to_string()))
         };
         self.problem().or_else(conflict)
     }
@@ -501,7 +503,8 @@ impl Saver {
         };
         for (folder, moves, result) in outcome.moves {
             if let Err(error) = result {
-                self.problem = Some(format!("{}: {error}", board::board_title(&folder)).into());
+                self.problem =
+                    Some(format!("{}: {}", board::board_title(&folder), explain(&error)).into());
                 again.moves.insert(folder, moves);
             }
         }
@@ -517,7 +520,7 @@ impl Saver {
                     self.conflicts.insert(file, text);
                 }
                 Err(error) => {
-                    self.problem = Some(format!("{file}: {error}").into());
+                    self.problem = Some(format!("{file}: {}", explain(&error)).into());
                     again.texts.insert(file, text);
                 }
             }
@@ -545,9 +548,12 @@ impl Saver {
         self.closing = false;
         let answer = window.prompt(
             PromptLevel::Warning,
-            "Your last changes are not saved",
+            tr!("save-unsaved").as_ref(),
             self.unsaved().as_ref().map(SharedString::as_ref),
-            &["Keep open", "Close without saving"],
+            &[
+                tr!("save-keep-open").as_ref(),
+                tr!("save-close-without-saving").as_ref(),
+            ],
             cx,
         );
         cx.spawn_in(window, async move |_, cx| {

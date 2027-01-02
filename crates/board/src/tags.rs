@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Map, Value, json};
 
@@ -10,8 +10,8 @@ use crate::project::make_folder;
 use crate::search::{Place, fold};
 use crate::trash::{TRASH, board_dir, read_entries, read_index, write_index};
 use crate::{
-    Error, Layout, card_names, entry_name, is_card, normalized, read_color, replace, set,
-    takes_tags, write_color, write_file,
+    Error, Flaw, Layout, Where, card_names, entry_name, is_card, normalized, read_color, replace,
+    set, takes_tags, write_color, write_file,
 };
 
 const TAG_LIMIT: usize = 60;
@@ -32,16 +32,16 @@ pub struct Tag {
     pub count: usize,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default)]
 pub struct Tags {
     pub list: Vec<Tag>,
-    pub problem: Option<String>,
+    pub problem: Option<Arc<Error>>,
 }
 
 #[derive(Clone, Debug)]
 pub struct RemovedTag {
     pub name: String,
-    pub left: Vec<String>,
+    pub left: Vec<Where>,
     entry: Value,
     places: Vec<(Holder, usize)>,
 }
@@ -110,7 +110,7 @@ pub fn list_tags(root: &Path) -> Tags {
     list.sort_by_cached_key(|tag| tag_key(&tag.name));
     Tags {
         list,
-        problem: problem.map(|error| error.to_string()),
+        problem: problem.map(Arc::new),
     }
 }
 
@@ -122,7 +122,7 @@ pub fn recolor_tag(root: &Path, name: &str, color: u32) -> Result<(), Error> {
     file.write(root)
 }
 
-pub fn rename_tag(root: &Path, from: &str, to: &str) -> Result<Vec<String>, Error> {
+pub fn rename_tag(root: &Path, from: &str, to: &str) -> Result<Vec<Where>, Error> {
     let _guard = lock();
     let (from_key, to) = (tag_key(from), clean_tag(to));
     if to.is_empty() {
@@ -166,7 +166,7 @@ pub fn remove_tag(root: &Path, name: &str) -> Result<RemovedTag, Error> {
     })
 }
 
-pub fn restore_tag(root: &Path, removed: &RemovedTag) -> Result<Vec<String>, Error> {
+pub fn restore_tag(root: &Path, removed: &RemovedTag) -> Result<Vec<Where>, Error> {
     let _guard = lock();
     let mut file = TagFile::open(root)?;
     check_boards(root)?;
@@ -257,8 +257,8 @@ impl TagFile {
             Ok(Value::Object(file)) if file.get(TAGS).is_some_and(Value::is_array) => {
                 Ok(Some(Self(file)))
             }
-            Ok(_) => Err(Error::DamagedTags("it has no list of tags".into())),
-            Err(error) => Err(Error::DamagedTags(error.to_string())),
+            Ok(_) => Err(Error::DamagedTags(Flaw::NoTags)),
+            Err(error) => Err(Error::DamagedTags(Flaw::Syntax(error.to_string()))),
         }
     }
 
@@ -398,11 +398,11 @@ fn all_boards(root: &Path) -> Vec<Vec<String>> {
     boards
 }
 
-fn shown_path(path: &[String]) -> String {
+fn shown_path(path: &[String]) -> Where {
     match path {
-        [] => "Home".into(),
-        [trash, _, inside @ ..] if trash == TRASH => format!("{} (in the trash)", inside.join("/")),
-        path => path.join("/"),
+        [] => Where::Home,
+        [trash, _, inside @ ..] if trash == TRASH => Where::InTrash(inside.join("/")),
+        path => Where::Inside(path.join("/")),
     }
 }
 
@@ -418,7 +418,7 @@ fn check_boards(root: &Path) -> Result<(), Error> {
     }
 }
 
-fn change_tags(root: &Path, mut change: impl FnMut(&mut Vec<String>, &Holder)) -> Vec<String> {
+fn change_tags(root: &Path, mut change: impl FnMut(&mut Vec<String>, &Holder)) -> Vec<Where> {
     let mut left = Vec::new();
     for path in all_boards(root) {
         let dir = board_dir(root, &path);
@@ -461,7 +461,7 @@ fn change_tags(root: &Path, mut change: impl FnMut(&mut Vec<String>, &Holder)) -
         Ok(())
     });
     if changed.is_err() {
-        left.push("the trash".into());
+        left.push(Where::Trash);
     }
     left
 }
