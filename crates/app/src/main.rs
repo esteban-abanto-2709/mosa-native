@@ -2,6 +2,7 @@
 
 mod boards;
 mod canvas;
+mod i18n;
 mod icons;
 mod images;
 mod note;

@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use crate::canvas::Canvas;
 use crate::canvas::geometry::{MAX_ZOOM, MIN_ZOOM};
+use crate::i18n::tr;
 use crate::theme::{self, Choice, palette};
 use crate::toolbar;
 
@@ -61,19 +62,19 @@ impl Zoom {
 impl Render for Zoom {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (muted, text) = (cx.theme().muted_foreground, cx.theme().foreground);
-        let step = |id: &'static str, label: &'static str, icon: &'static str| {
+        let step = |id: &'static str, label: SharedString, icon: &'static str| {
             Button::new(id)
                 .ghost()
                 .flex_none()
                 .size(px(28.))
                 .icon(Icon::empty().path(icon).size_4().text_color(muted))
-                .accessibility_label(label)
+                .accessibility_label(label.clone())
                 .tooltip(label)
         };
         let percent = format!("{:.0}%", percent(&self.canvas, cx));
         div()
-            .child(title("Zoom"))
-            .child(note("Hold Ctrl and scroll to zoom", cx))
+            .child(title(tr!("view-zoom")))
+            .child(note(tr!("view-zoom-hint"), cx))
             .child(
                 div()
                     .mt_3()
@@ -81,7 +82,7 @@ impl Render for Zoom {
                     .items_center()
                     .gap_1()
                     .child(
-                        step("zoom-out", "Zoom out", "icons/minus.svg").on_click(
+                        step("zoom-out", tr!("view-zoom-out"), "icons/minus.svg").on_click(
                             cx.listener(|this, _, _, cx| this.zoom_by(1.0 / ZOOM_STEP, cx)),
                         ),
                     )
@@ -97,8 +98,11 @@ impl Render for Zoom {
                                     .ghost()
                                     .h(px(16.))
                                     .px_1()
-                                    .accessibility_label(format!("{percent}, reset to 100%"))
-                                    .tooltip("Reset to 100% (Ctrl+0)")
+                                    .accessibility_label(tr!(
+                                        "view-zoom-level",
+                                        percent = percent.to_string()
+                                    ))
+                                    .tooltip(tr!("view-zoom-reset"))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.canvas
                                             .update(cx, |canvas, cx| canvas.zoom_to(1.0, cx));
@@ -107,13 +111,13 @@ impl Render for Zoom {
                             )
                             .child(
                                 Slider::new(&self.slider)
-                                    .accessibility_label("Zoom")
+                                    .accessibility_label(tr!("view-zoom"))
                                     .bg(text)
                                     .text_color(text),
                             ),
                     )
                     .child(
-                        step("zoom-in", "Zoom in", "icons/plus.svg")
+                        step("zoom-in", tr!("view-zoom-in"), "icons/plus.svg")
                             .on_click(cx.listener(|this, _, _, cx| this.zoom_by(ZOOM_STEP, cx))),
                     ),
             )
@@ -125,8 +129,8 @@ impl Render for Zoom {
                     .h(px(34.))
                     .border_1()
                     .border_color(cx.theme().border)
-                    .tooltip("Scale to fit (Shift+1)")
-                    .accessibility_label("Scale to fit")
+                    .tooltip(tr!("view-fit-hint"))
+                    .accessibility_label(tr!("view-fit"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.canvas.update(cx, |canvas, cx| canvas.scale_to_fit(cx));
                     }))
@@ -142,7 +146,7 @@ impl Render for Zoom {
                                     .size_4()
                                     .text_color(muted),
                             )
-                            .child("Scale to fit"),
+                            .child(tr!("view-fit")),
                     ),
             )
     }
@@ -152,19 +156,19 @@ fn percent(canvas: &Entity<Canvas>, cx: &App) -> f32 {
     (canvas.read(cx).zoom() * 100.0) as f32
 }
 
-fn title(text: &'static str) -> Div {
+fn title(text: impl Into<SharedString>) -> Div {
     div()
         .text_sm()
         .font_weight(FontWeight::SEMIBOLD)
-        .child(text)
+        .child(text.into())
 }
 
-fn note(text: &'static str, cx: &App) -> Div {
+fn note(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .mt(px(2.))
         .text_xs()
         .text_color(palette(cx).subtle)
-        .child(text)
+        .child(text.into())
 }
 
 pub fn draw(canvas: Option<Entity<Canvas>>, cx: &App) -> impl IntoElement + use<> {
@@ -173,7 +177,7 @@ pub fn draw(canvas: Option<Entity<Canvas>>, cx: &App) -> impl IntoElement + use<
         .ghost()
         .h(px(30.))
         .px_2()
-        .accessibility_label("View")
+        .accessibility_label(tr!("view"))
         .child(
             div()
                 .flex()
@@ -181,7 +185,7 @@ pub fn draw(canvas: Option<Entity<Canvas>>, cx: &App) -> impl IntoElement + use<
                 .gap_1()
                 .text_sm()
                 .text_color(muted)
-                .child("View")
+                .child(tr!("view"))
                 .child(Icon::new(IconName::ChevronDown).size(px(14.))),
         );
     Popover::new("view-menu")
@@ -199,11 +203,12 @@ pub fn draw(canvas: Option<Entity<Canvas>>, cx: &App) -> impl IntoElement + use<
 }
 
 fn draw_panel(zoom: Option<Entity<Zoom>>, cx: &App) -> Div {
-    let hint = if cfg!(target_os = "macos") {
-        "Cmd+Shift+D switches light and dark"
+    let key = if cfg!(target_os = "macos") {
+        "Cmd+Shift+D"
     } else {
-        "Ctrl+Shift+D switches light and dark"
+        "Ctrl+Shift+D"
     };
+    let hint = tr!("view-theme-hint", key = key);
     let line = cx.theme().border;
     toolbar::popover(false, cx)
         .w(px(256.))
@@ -212,13 +217,13 @@ fn draw_panel(zoom: Option<Entity<Zoom>>, cx: &App) -> Div {
             let rule = div().mt_4().mb_3().h(px(1.)).bg(line);
             div().child(zoom).child(rule)
         }))
-        .child(title("Theme"))
+        .child(title(tr!("view-theme")))
         .child(note(hint, cx))
         .child(
             div()
                 .id("themes")
                 .role(Role::RadioGroup)
-                .aria_label("Theme")
+                .aria_label(tr!("view-theme"))
                 .mt_3()
                 .flex()
                 .gap_1()
@@ -233,7 +238,7 @@ fn draw_choice(choice: Choice, cx: &App) -> impl IntoElement + use<> {
     let is_on = theme::choice(cx) == choice;
     let (theme, focus) = (cx.theme(), palette(cx).focus);
     div()
-        .id(choice.label())
+        .id(choice.key())
         .test_support()
         .role(Role::RadioButton)
         .aria_label(choice.label())
