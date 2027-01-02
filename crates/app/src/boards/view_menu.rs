@@ -8,7 +8,7 @@ use gpui_kit::*;
 
 use crate::canvas::Canvas;
 use crate::canvas::geometry::{MAX_ZOOM, MIN_ZOOM};
-use crate::i18n::tr;
+use crate::i18n::{self, tr};
 use crate::theme::{self, Choice, palette};
 use crate::toolbar;
 
@@ -232,6 +232,13 @@ fn draw_panel(zoom: Option<Entity<Zoom>>, cx: &App) -> Div {
                 .p_1()
                 .children(Choice::ALL.map(|choice| draw_choice(choice, cx))),
         )
+        .when(i18n::has_choice(), |panel| {
+            let button = Button::new("language").outline().w_full().mt_2();
+            panel
+                .child(div().mt_4().mb_3().h(px(1.)).bg(line))
+                .child(title(tr!("language")))
+                .child(i18n::draw_choice(button, false, Anchor::TopLeft, cx))
+        })
 }
 
 fn draw_choice(choice: Choice, cx: &App) -> impl IntoElement + use<> {

@@ -12,7 +12,7 @@ use super::{
     Chosen, PanelEvent, draw_group, draw_header, draw_list, draw_message, draw_panel,
     header_button, title,
 };
-use crate::i18n::tr;
+use crate::i18n::{self, tr};
 use crate::images::Images;
 use crate::tags::TagList;
 use crate::theme::palette;
@@ -40,8 +40,7 @@ impl CommentPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let field =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr!("comments-search-comments")));
+        let field = cx.new(|cx| i18n::field(|| tr!("comments-search-comments"), window, cx));
         let typing = cx.subscribe(&field, |this, _, event, cx| {
             if matches!(event, InputEvent::Change) {
                 this.list.set_offset(Point::default());

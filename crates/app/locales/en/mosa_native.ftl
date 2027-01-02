@@ -1,3 +1,7 @@
+## The name of this language, in this same language. It is shown in the list of languages
+
+language-name = English
+
 ## View menu
 
 view = View
@@ -14,6 +18,8 @@ view-theme-hint = { $key } switches light and dark
 theme-light = Light
 theme-dark = Dark
 theme-system = System
+language = Language
+language-current = Language: { $language }
 
 ## Toolbar
 
@@ -401,6 +407,8 @@ column-column-title = Column title
 column-drag-cards-here = Drag cards here
 column-expand = Expand
 column-collapse = Collapse
+column-collapse-label = Collapse column
+column-expand-label = Expand column
 comment = Comment
 comment-hint = Ctrl+Enter to save
 comment-label = Comment: { $text }

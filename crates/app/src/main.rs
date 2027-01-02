@@ -48,6 +48,7 @@ fn main() {
         .run(move |cx| {
             gpui_kit::init(cx);
             theme::add_fonts(cx);
+            i18n::init(i18n::default_file(), cx);
             theme::init(theme::default_file(), cx);
             editor::init(cx);
             windows::init(recent::default_file(), cx);

@@ -11,7 +11,7 @@ use gpui_kit::*;
 
 use super::create_folder::{create_folder, new_folder};
 use super::{recent, windows};
-use crate::i18n::{explain, tr};
+use crate::i18n::{self, explain, tr};
 use crate::icons::logo;
 use crate::saver::board_name;
 use crate::theme::{self, Palette, palette};
@@ -57,9 +57,8 @@ impl Start {
             folder,
             is_missing: false,
         });
-        let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr!("start-search-projects")));
-        let name = cx.new(|cx| InputState::new(window, cx).placeholder(tr!("start-project-name")));
+        let search = cx.new(|cx| i18n::field(|| tr!("start-search-projects"), window, cx));
+        let name = cx.new(|cx| i18n::field(|| tr!("start-project-name"), window, cx));
         search.update(cx, |search, cx| search.focus(window, cx));
         cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
             InputEvent::Change => {
@@ -732,6 +731,16 @@ impl Render for Start {
             .child(handle)
             .children(side)
             .child(main)
+            .when(i18n::has_choice(), |start| {
+                let button = Button::new("language").ghost().small();
+                start.child(
+                    div()
+                        .absolute()
+                        .right(px(12.))
+                        .bottom(px(12.))
+                        .child(i18n::draw_choice(button, true, Anchor::BottomRight, cx)),
+                )
+            })
             .when(!cfg!(target_os = "macos"), |start| {
                 start.child(window_buttons(&colors))
             })

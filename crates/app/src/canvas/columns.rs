@@ -807,10 +807,20 @@ impl Canvas {
 
     fn render_toggle(&self, column: &Column, ink: Hsla, cx: &Context<Self>) -> impl IntoElement {
         let scaled = |length: f64| px((length * self.view.zoom) as f32);
-        let (action, label, icon) = if column.is_collapsed {
-            ("Expand", tr!("column-expand"), "icons/chevrons-up-down.svg")
+        let (action, label, about, icon) = if column.is_collapsed {
+            (
+                "Expand",
+                tr!("column-expand"),
+                tr!("column-expand-label"),
+                "icons/chevrons-up-down.svg",
+            )
         } else {
-            ("Collapse", tr!("column-collapse"), "icons/minus.svg")
+            (
+                "Collapse",
+                tr!("column-collapse"),
+                tr!("column-collapse-label"),
+                "icons/minus.svg",
+            )
         };
         let id = column.id.clone();
         let tint = palette(cx).tint;
@@ -819,7 +829,7 @@ impl Canvas {
             .id(format!("{action}-{id}"))
             .test_support()
             .role(Role::Button)
-            .aria_label(format!("{label} column"))
+            .aria_label(about)
             .absolute()
             .top(scaled(8.0))
             .right(scaled(8.0))

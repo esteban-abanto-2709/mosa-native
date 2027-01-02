@@ -15,7 +15,7 @@ use gpui_kit::*;
 use crate::boards::viewed::Viewed;
 use crate::boards::{CRUMB, home};
 use crate::canvas::{Crumb, count_label};
-use crate::i18n::tr;
+use crate::i18n::{self, tr};
 use crate::images::{Images, Want};
 use crate::tags::{TagList, chip};
 use crate::theme::{self, palette};
@@ -110,7 +110,7 @@ impl SearchPanel {
         cx: &mut Context<Self>,
     ) -> Self {
         let field = cx.new(|cx| {
-            let field = InputState::new(window, cx).placeholder(tr!("search"));
+            let field = i18n::field(|| tr!("search"), window, cx);
             field.focus(window, cx);
             field
         });
