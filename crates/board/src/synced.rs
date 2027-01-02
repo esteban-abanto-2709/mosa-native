@@ -359,11 +359,15 @@ fn free_note(dir: &Path, own: &str, extension: &str) -> Result<String, Error> {
     free_stem(&taken, stem(own), extension)
 }
 
-fn stem(name: &str) -> &str {
+pub(crate) fn stem(name: &str) -> &str {
     name.rfind('.').map_or(name, |dot| &name[..dot])
 }
 
-fn free_stem(taken: &HashSet<String>, stem: &str, extension: &str) -> Result<String, Error> {
+pub(crate) fn free_stem(
+    taken: &HashSet<String>,
+    stem: &str,
+    extension: &str,
+) -> Result<String, Error> {
     let is_free = |stem: &String| {
         let mut names = [NOTE, EXTENSION].into_iter();
         names.all(|extension| !taken.contains(&format!("{stem}{extension}").to_lowercase()))
@@ -381,7 +385,7 @@ impl Layout {
         card?.as_object_mut()
     }
 
-    fn wear(&mut self, name: &str, look: Map<String, Value>) {
+    pub(crate) fn wear(&mut self, name: &str, look: Map<String, Value>) {
         if look.is_empty() {
             return;
         }

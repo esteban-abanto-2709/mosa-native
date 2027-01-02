@@ -30,9 +30,9 @@ static ID_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?im)^Id=[^\r\n]*(?:\r?\n)?").unwrap());
 static NOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?im)^Note=([^\r\n]*)").unwrap());
 
-struct Holder {
-    file: PathBuf,
-    at: Vec<String>,
+pub(crate) struct Holder {
+    pub(crate) file: PathBuf,
+    pub(crate) at: Vec<String>,
     before: Option<Vec<String>>,
 }
 
@@ -222,12 +222,12 @@ fn came_from(at: &[String], trips: &[Trip]) -> Option<Vec<String>> {
     swapped(at, to, from)
 }
 
-enum Kind {
+pub(crate) enum Kind {
     Note,
     Pointer(&'static Regex),
 }
 
-fn kind(file: &Path) -> Option<Kind> {
+pub(crate) fn kind(file: &Path) -> Option<Kind> {
     let extension = file.extension()?.to_string_lossy().to_lowercase();
     match extension.as_str() {
         "md" => Some(Kind::Note),
@@ -250,7 +250,12 @@ fn correct(file: &Path, change: impl FnOnce(&str) -> Option<String>) -> io::Resu
     }
 }
 
-fn find_holders(dir: &Path, at: Vec<String>, found: &mut Vec<Holder>, left: &mut Vec<String>) {
+pub(crate) fn find_holders(
+    dir: &Path,
+    at: Vec<String>,
+    found: &mut Vec<Holder>,
+    left: &mut Vec<String>,
+) {
     let Ok(files) = fs::read_dir(dir) else {
         left.push(at.join("/"));
         return;
@@ -315,7 +320,7 @@ fn folder(at: &[String]) -> &[String] {
     at.split_last().map_or(&[], |(_, folder)| folder)
 }
 
-fn read_target(line: &Regex, text: &str) -> Vec<String> {
+pub(crate) fn read_target(line: &Regex, text: &str) -> Vec<String> {
     let value = line.captures(text).map_or("", |found| {
         found.get(1).map_or("", |value| value.as_str().trim())
     });
@@ -323,7 +328,7 @@ fn read_target(line: &Regex, text: &str) -> Vec<String> {
     names.map(normalized).collect()
 }
 
-fn write_target(line: &Regex, text: &str, target: &[String]) -> Option<String> {
+pub(crate) fn write_target(line: &Regex, text: &str, target: &[String]) -> Option<String> {
     let value = line.captures(text)?.get(1)?;
     let (before, after) = (&text[..value.start()], &text[value.end()..]);
     Some(format!("{before}{}{after}", target.join("/")))
@@ -350,6 +355,51 @@ fn rebase(
         format!("{}{}{}", &found[1], board_link(to, &target), &href[end..])
     };
     Some(LINK.replace_all(text, link).into_owned())
+}
+
+pub(crate) fn cut_links(text: &str, from: &[String], base: &[String], to: &[String]) -> String {
+    let (mut cut, mut done) = (String::new(), 0);
+    for found in LINK.captures_iter(text) {
+        let all = found.get_match();
+        let Some(href) = found.get(2).or(found.get(3)) else {
+            continue;
+        };
+        if all.start() < done || href.is_empty() || ABSOLUTE.is_match(href.as_str()) {
+            continue;
+        }
+        cut.push_str(&text[done..all.start()]);
+        done = all.end();
+        let target = resolve(from, href.as_str());
+        if let Some(target) = target.as_ref().and_then(|target| inside(target, base)) {
+            let find = |_: &[String]| Some(target.to_vec());
+            cut.push_str(&rebase(all.as_str(), from, to, find).unwrap_or_default());
+            continue;
+        }
+        let line = text[done..].split('\n').next().unwrap_or_default();
+        let Some((open, close)) = opening(&cut).zip(line.find(')')) else {
+            cut.push_str("](");
+            continue;
+        };
+        cut.remove(open);
+        if cut[..open].ends_with('!') {
+            cut.remove(open - 1);
+        }
+        done += close + 1;
+    }
+    cut.push_str(&text[done..]);
+    cut
+}
+
+fn opening(text: &str) -> Option<usize> {
+    let mut closed = 0;
+    text.rmatch_indices(['[', ']']).find_map(|(at, bracket)| {
+        match bracket {
+            "]" => closed += 1,
+            _ if closed == 0 => return Some(at),
+            _ => closed -= 1,
+        }
+        None
+    })
 }
 
 pub fn linked_board(from: &[String], href: &str) -> Option<Vec<String>> {
@@ -444,6 +494,23 @@ mod tests {
         let same = |target: &[String]| Some(target.to_vec());
         let text = "[x](./D) [y](D/../D)";
         assert_eq!(rebase(text, &path("A"), &path("A"), same).unwrap(), text);
+    }
+
+    #[test]
+    fn a_link_that_leads_outside_is_left_as_text() {
+        let cut = |text: &str| cut_links(text, &path("A/B"), &path("A"), &path("B"));
+        for (text, left) in [
+            ("a [x](../../D) b", "a x b"),
+            ("![x [1]](<../../D d> \"t\") [y](../../../..)", "x [1] y"),
+            (
+                "[x](../C#a) [y](https://a.b)",
+                "[x](../C#a) [y](https://a.b)",
+            ),
+            ("[x](../../A/C)", "[x](../C)"),
+            ("`[x](../../D)` [x](..)", "`[x](../../D)` [x](..)"),
+        ] {
+            assert_eq!(cut(text), left);
+        }
     }
 
     #[test]

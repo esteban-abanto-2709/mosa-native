@@ -64,6 +64,12 @@ impl Link {
     }
 }
 
+pub fn preview_name(address: &str) -> String {
+    let mix = |hash: u64, byte: u8| (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+    let key = address.bytes().fold(0xcbf2_9ce4_8422_2325, mix);
+    format!("{key:016x}.jpg")
+}
+
 pub(crate) fn site(url: &str) -> Option<String> {
     let url = Url::parse(url).ok()?;
     let host = url.host_str()?;

@@ -223,7 +223,7 @@ fn read_name(entry: &Value) -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
-struct TagFile(Map<String, Value>);
+pub(crate) struct TagFile(pub(crate) Map<String, Value>);
 
 impl Default for TagFile {
     fn default() -> Self {
@@ -232,7 +232,7 @@ impl Default for TagFile {
 }
 
 impl TagFile {
-    fn read(root: &Path) -> Result<Self, Error> {
+    pub(crate) fn read(root: &Path) -> Result<Self, Error> {
         let file = match Self::load(&root.join(TAGS_FILE))? {
             None => Self::load(&root.join(OLD_TAGS_FILE))?,
             file => file,
@@ -280,7 +280,7 @@ impl TagFile {
         }
     }
 
-    fn tags(&self) -> Vec<Tag> {
+    pub(crate) fn tags(&self) -> Vec<Tag> {
         let entries = self.0.get(TAGS).and_then(Value::as_array);
         let mut tags: Vec<Tag> = Vec::new();
         for entry in entries.into_iter().flatten() {
@@ -300,6 +300,15 @@ impl TagFile {
         let is_it = |entry: &Value| read_name(entry).is_some_and(|name| tag_key(&name) == key);
         let at = self.entries().iter().position(is_it);
         at.ok_or_else(|| Error::NoTag(name.into()))
+    }
+
+    pub(crate) fn add<'a>(&mut self, tags: impl Iterator<Item = &'a Tag>) {
+        for Tag { name, color, .. } in tags {
+            if self.find(name).is_err() {
+                let entry = json!({ "name": name, "color": write_color(*color) });
+                self.entries().push(entry);
+            }
+        }
     }
 
     fn add_missing<'a>(&mut self, names: impl Iterator<Item = &'a str>) -> bool {

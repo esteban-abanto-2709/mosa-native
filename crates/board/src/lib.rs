@@ -1,3 +1,4 @@
+mod archive;
 mod column;
 mod convert;
 mod cover;
@@ -37,6 +38,7 @@ use unicode_normalization::UnicodeNormalization;
 use edit::number;
 use image::read_text;
 
+pub use archive::{Export, Outside, export_zip, find_outside};
 use column::Names;
 pub use column::{Column, ColumnChange};
 pub use convert::{Converted, Reverted, convert_column, revert_column};
@@ -52,7 +54,7 @@ pub use identity::{Settled, is_settled, settle};
 pub use image::{Image, Stamp, is_image, read as read_image};
 pub use layers::{Layers, Restack, restack};
 pub use line::{Arrow, Bend, End, Line, LineChange, Weight};
-pub use link::{Link, fill_link, is_link, web_address};
+pub use link::{Link, fill_link, is_link, preview_name, web_address};
 pub use project::{PREVIEWS, find_project, prepare_project};
 pub use references::{board_link, linked_board};
 use shortcut::is_shortcut;
