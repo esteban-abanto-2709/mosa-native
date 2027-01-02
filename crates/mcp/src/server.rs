@@ -4,6 +4,7 @@ use rmcp::handler::server::wrapper::Parameters;
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 
 use crate::cards::{self, AddCards, MoveCards};
+use crate::edit::{self, EditCard};
 use crate::read::{self, ReadBoard};
 
 pub struct Server {
@@ -49,6 +50,16 @@ impl Server {
     )]
     fn move_cards(&self, Parameters(asked): Parameters<MoveCards>) -> Result<String, String> {
         cards::move_cards(&self.folder, &asked)
+    }
+
+    #[tool(
+        description = "Change a card: a part of its text, its color, or the title and the icon of a \
+            board. Give only what changes. Returns the name of the card, because a board with a new \
+            title also gets a new folder name.",
+        annotations(read_only_hint = false, destructive_hint = true)
+    )]
+    fn edit_card(&self, Parameters(asked): Parameters<EditCard>) -> Result<String, String> {
+        edit::edit_card(&self.folder, &asked)
     }
 }
 
