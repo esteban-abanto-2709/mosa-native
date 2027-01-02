@@ -16,6 +16,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use note::Format;
 
+use self::trail::{Hop, Level};
+use self::viewed::Viewed;
+use self::watcher::Change;
 use crate::board_picker::{BoardPicker, PickBoard};
 use crate::canvas::{
     Canvas, Clip, Commented, CopyList, Crumb, FindCard, FollowLink, Importing, Marked, OpenBoard,
@@ -23,30 +26,31 @@ use crate::canvas::{
     sheet,
 };
 use crate::colors::{ColorEvent, ColorPanel};
-use crate::comment_panel::CommentPanel;
 use crate::format_bar::{self, TextEdit};
 use crate::history::Way;
 use crate::icon_picker::{IconEvent, IconPicker};
 use crate::image_editor::{CloseImageEditor, ImageEditor};
 use crate::images::Images;
+use crate::panels::PanelEvent;
+use crate::panels::comments::CommentPanel;
+use crate::panels::search::{SearchEvent, SearchPanel};
+use crate::panels::trash::{TrashEvent, TrashPanel};
 use crate::project::windows;
 use crate::saver::{Saver, moved_path};
-use crate::search::{SearchEvent, SearchPanel};
-use crate::side_panel::PanelEvent;
-use crate::tag_menu::{TagEvent, TagMenu};
-use crate::tag_panel::TagPanel;
 use crate::tags::TagList;
+use crate::tags::menu::{TagEvent, TagMenu};
+use crate::tags::panel::TagPanel;
 use crate::theme::palette;
 use crate::toolbar::{self, Bar, CardTools, Kind, Menu, Tool, ToolEvent};
-use crate::trail::{Hop, Level};
-use crate::trash::{TrashEvent, TrashPanel};
-use crate::view_menu;
-use crate::viewed::{self, Viewed};
 use crate::viewer::{CloseViewer, EditShown, Viewer};
-use crate::watcher::{self, Change};
 
 mod archive;
 mod export;
+pub mod picture;
+mod trail;
+mod view_menu;
+pub mod viewed;
+mod watcher;
 
 const PATH_HEIGHT: Pixels = px(44.);
 pub const HOME: &str = "Home";

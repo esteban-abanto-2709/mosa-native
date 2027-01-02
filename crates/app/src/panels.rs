@@ -1,3 +1,7 @@
+pub mod comments;
+pub mod search;
+pub mod trash;
+
 use std::path::Path;
 
 use board::search::{Group, Place};
@@ -5,8 +9,8 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use self::search::{draw_board, draw_hit, hit_id};
 use crate::images::Images;
-use crate::search::{draw_board, draw_hit, hit_id};
 use crate::tags::TagList;
 use crate::theme::{HEADING_FONT, palette};
 

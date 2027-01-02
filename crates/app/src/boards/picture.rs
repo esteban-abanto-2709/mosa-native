@@ -19,7 +19,7 @@ use crate::saver::Saver;
 use crate::{icons, theme};
 
 pub const COMMAND: &str = "picture";
-const USAGE: &str = include_str!("usage.txt");
+const USAGE: &str = include_str!("../usage.txt");
 const MARGIN: f64 = 32.0;
 const OPTIONS: Options = Options {
     scale: 1.0,

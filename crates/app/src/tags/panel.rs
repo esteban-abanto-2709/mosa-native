@@ -8,8 +8,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::images::Images;
-use crate::search::crumb_of;
-use crate::side_panel::{
+use crate::panels::search::crumb_of;
+use crate::panels::{
     Chosen, PanelEvent, draw_group, draw_header, draw_list, draw_message, draw_panel,
     header_button, title,
 };

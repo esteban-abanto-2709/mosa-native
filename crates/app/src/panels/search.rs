@@ -12,13 +12,13 @@ use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use crate::boards::viewed::Viewed;
 use crate::boards::{CRUMB, HOME};
 use crate::canvas::{Crumb, count_label};
 use crate::images::{Images, Want};
 use crate::tags::{TagList, chip};
 use crate::theme::{self, palette};
 use crate::toolbar;
-use crate::viewed::Viewed;
 
 const WIDTH: Pixels = px(420.);
 const SHOWN: usize = 5;

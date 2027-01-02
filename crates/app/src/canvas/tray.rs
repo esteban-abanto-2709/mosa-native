@@ -9,7 +9,7 @@ use super::{
     draw_still, selection_ring,
 };
 use crate::geometry::Spot;
-use crate::side_panel::{draw_header, draw_panel, header_button, title};
+use crate::panels::{draw_header, draw_panel, header_button, title};
 use crate::theme::palette;
 
 const WIDTH: f64 = 279.0;

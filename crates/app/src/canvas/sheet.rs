@@ -12,9 +12,9 @@ use super::{Canvas, Placed, Released};
 use crate::boards::describe_left;
 use crate::editor::Editor;
 use crate::history::{Step, Way};
+use crate::panels::header_button;
 use crate::project::windows::TITLE_BAR;
 use crate::saver::File;
-use crate::side_panel::header_button;
 use crate::theme::SCRIM;
 use crate::toolbar::CardTools;
 

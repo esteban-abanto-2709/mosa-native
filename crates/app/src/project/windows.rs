@@ -8,10 +8,11 @@ use gpui_kit::*;
 
 use super::start::Start;
 use super::{instructions, recent};
+use crate::boards::viewed;
 use crate::boards::{Boards, is_missing, read_patiently};
 use crate::icons::logo;
 use crate::saver::board_name;
-use crate::{theme, viewed};
+use crate::theme;
 
 const START_SIZE: Size<Pixels> = size(px(800.), px(650.));
 const BOARD_SIZE: Size<Pixels> = size(px(1440.), px(900.));

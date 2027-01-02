@@ -7,7 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::images::Images;
-use crate::search::{crumb_of, draw_board};
+use crate::panels::search::{crumb_of, draw_board};
 
 const WIDTH: Pixels = px(288.);
 const LIST_HEIGHT: Pixels = px(320.);

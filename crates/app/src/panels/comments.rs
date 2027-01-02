@@ -7,12 +7,12 @@ use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-use crate::images::Images;
-use crate::search::crumb_of;
-use crate::side_panel::{
+use super::search::crumb_of;
+use super::{
     Chosen, PanelEvent, draw_group, draw_header, draw_list, draw_message, draw_panel,
     header_button, title,
 };
+use crate::images::Images;
 use crate::tags::TagList;
 use crate::theme::palette;
 
