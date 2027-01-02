@@ -10,6 +10,7 @@ use super::sync::read_patiently;
 use super::trail::Level;
 use super::{Boards, PAUSE, Page, is_missing};
 use crate::canvas::{Canvas, RenamedBoard};
+use crate::i18n::tr;
 use crate::saver::moved_path;
 
 const RETRY: Duration = Duration::from_millis(500);
@@ -159,7 +160,7 @@ impl Boards {
                 let _ = this.update_in(cx, |this, window, cx| this.go(path, window, cx));
             } else {
                 let _ = canvas.update(cx, |canvas, cx| {
-                    canvas.warn("This board no longer exists.", cx);
+                    canvas.warn(tr!("board-gone"), cx);
                 });
             }
         })
@@ -270,8 +271,8 @@ impl Boards {
             (Err(error), Some(canvas)) => {
                 is_fresh = false;
                 self.look(RETRY, window, cx);
-                let trouble = format!("This is the last version that could be read. {error}");
-                (canvas, Some(trouble.into()))
+                let trouble = tr!("board-old", error = error.to_string());
+                (canvas, Some(trouble))
             }
         };
         canvas.update(cx, |canvas, cx| canvas.set_trouble(trouble, cx));
@@ -285,8 +286,12 @@ impl Boards {
 
 pub(super) fn describe(folder: &Path, error: &Error) -> SharedString {
     if is_missing(error) {
-        "The folder of this board is gone. It may have been renamed, moved or deleted.".into()
+        tr!("board-folder-gone")
     } else {
-        format!("Could not open {}: {error}", folder.display()).into()
+        tr!(
+            "project-unopened",
+            folder = folder.display().to_string(),
+            error = error.to_string()
+        )
     }
 }

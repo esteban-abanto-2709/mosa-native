@@ -12,6 +12,7 @@ use super::picture::{self, Options};
 use super::{Boards, Page};
 use crate::canvas::Canvas;
 use crate::canvas::geometry::Area;
+use crate::i18n::tr;
 use crate::saver::{Saver, board_name};
 use crate::theme::palette;
 use crate::{images, toolbar};
@@ -23,10 +24,7 @@ const SAVE_CHECK: Duration = Duration::from_millis(20);
 const NOTE_PAINT: Duration = Duration::from_millis(50);
 const NOTE_TIME: Duration = Duration::from_secs(3);
 const LONG_NOTE_TIME: Duration = Duration::from_secs(8);
-const HINT: &str = "Drag over the part to export. Press Escape to cancel.";
 const IMAGE: &str = "png";
-pub(super) const IMPORTING: &str = "Importing the ZIP...";
-const WORKING: &str = "Exporting the image...";
 const FORBIDDEN: &str = r#"\/:*?"<>|"#;
 
 #[derive(Default)]
@@ -78,7 +76,7 @@ impl Boards {
         canvas.update(cx, |canvas, cx| canvas.start_marking(window, cx));
         self.exporting.marking = Some(goal);
         self.exporting.hiding = None;
-        self.exporting.note = Some(HINT.into());
+        self.exporting.note = Some(tr!("export-mark-hint"));
         cx.notify();
     }
 
@@ -99,7 +97,7 @@ impl Boards {
         if areas.iter().any(|shown| shown.overlaps(&area)) {
             self.export(goal, Some(area), window, cx);
         } else {
-            self.tell("There is nothing in that part of the board".into(), cx);
+            self.tell(tr!("export-empty"), cx);
         }
     }
 
@@ -139,7 +137,7 @@ impl Boards {
                         _ => return Ok(None),
                     },
                 };
-                let _ = this.update(cx, |this, cx| this.show_working(WORKING, cx));
+                let _ = this.update(cx, |this, cx| this.show_working(tr!("export-working"), cx));
                 cx.background_executor().timer(NOTE_PAINT).await;
                 let mut folder = order.root.clone();
                 folder.extend(&order.path);
@@ -148,23 +146,23 @@ impl Boards {
                 order.fill(file, cx).await.map(Some)
             };
             let done = done.await;
-            let done = done.map_err(|problem| format!("The image was not exported. {problem}"));
+            let done = done.map_err(|problem| tr!("export-failed", problem = problem));
             let _ = this.update(cx, |this, cx| this.end_export(&canvas, done, cx));
         })
         .detach();
     }
 
-    pub(super) fn show_working(&mut self, note: &'static str, cx: &mut Context<Self>) {
+    pub(super) fn show_working(&mut self, note: SharedString, cx: &mut Context<Self>) {
         self.exporting.is_busy = true;
         self.exporting.hiding = None;
-        self.exporting.note = Some(note.into());
+        self.exporting.note = Some(note);
         cx.notify();
     }
 
     pub(super) fn end_export(
         &mut self,
         canvas: &WeakEntity<Canvas>,
-        done: Result<Option<SharedString>, String>,
+        done: Result<Option<SharedString>, SharedString>,
         cx: &mut Context<Self>,
     ) {
         self.exporting.is_busy = false;
@@ -227,7 +225,7 @@ impl Boards {
             .ghost()
             .h(px(30.))
             .px_2()
-            .accessibility_label("Export")
+            .accessibility_label(tr!("export"))
             .disabled(self.exporting.is_busy || matches!(self.page, Page::Problem(_)))
             .child(
                 div()
@@ -236,7 +234,7 @@ impl Boards {
                     .gap_1()
                     .text_sm()
                     .text_color(muted)
-                    .child("Export")
+                    .child(tr!("export"))
                     .child(Icon::new(IconName::ChevronDown).size(px(14.))),
             );
         let boards = cx.entity();
@@ -282,13 +280,13 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
     let zips = [
         zip(
             "export-zip",
-            "Export as ZIP...",
+            tr!("export-as-zip"),
             "icons/file-archive.svg",
             Boards::ask_to_export,
         ),
         zip(
             "import-zip",
-            "Import a ZIP...",
+            tr!("import-a-zip"),
             "icons/import.svg",
             Boards::choose_zip,
         ),
@@ -296,8 +294,14 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
     let items = |ids: [&'static str; 2], is_part| {
         let (image, copy) = ("icons/file-image.svg", "icons/copy.svg");
         [
-            item(ids[0], "Save as PNG", image, Goal::Save, is_part),
-            item(ids[1], "Copy image", copy, Goal::Copy, is_part),
+            item(
+                ids[0],
+                tr!("export-save-as-png"),
+                image,
+                Goal::Save,
+                is_part,
+            ),
+            item(ids[1], tr!("export-copy-image"), copy, Goal::Copy, is_part),
         ]
     };
     let whole = items(["save-board", "copy-board"], false);
@@ -306,7 +310,7 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
     let switch = Switch::new("clear-background")
         .small()
         .checked(is_clear)
-        .accessibility_label("Transparent background")
+        .accessibility_label(tr!("export-transparent"))
         .on_change(move |is_clear, _, cx| {
             boards.update(cx, |boards, cx| {
                 boards.exporting.is_clear = *is_clear;
@@ -316,11 +320,11 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
     toolbar::popover(false, cx)
         .id("export-formats")
         .role(Role::Menu)
-        .aria_label("Export")
+        .aria_label(tr!("export"))
         .w(px(290.))
-        .child(draw_section("Export the whole board", whole))
+        .child(draw_section(tr!("export-whole"), whole))
         .child(
-            draw_section("Export a part of the board", part)
+            draw_section(tr!("export-part"), part)
                 .border_t_1()
                 .border_color(cx.theme().border),
         )
@@ -335,17 +339,17 @@ fn draw_menu(boards: &Entity<Boards>, cx: &mut Context<PopoverState>) -> impl In
                 .border_color(cx.theme().border)
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child("Transparent background")
+                .child(tr!("export-transparent"))
                 .child(switch),
         )
         .child(
-            draw_section("Share as a ZIP", zips)
+            draw_section(tr!("export-share"), zips)
                 .border_t_1()
                 .border_color(cx.theme().border),
         )
 }
 
-fn draw_section<const N: usize>(title: &'static str, items: [AnyElement; N]) -> Div {
+fn draw_section<const N: usize>(title: SharedString, items: [AnyElement; N]) -> Div {
     div()
         .pt_6()
         .pb(px(13.))
@@ -363,7 +367,7 @@ fn draw_section<const N: usize>(title: &'static str, items: [AnyElement; N]) -> 
 
 fn draw_item(
     id: &'static str,
-    label: &'static str,
+    label: SharedString,
     icon: &'static str,
     is_disabled: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
@@ -378,7 +382,7 @@ fn draw_item(
         .id(id)
         .test_support()
         .role(Role::MenuItem)
-        .aria_label(label)
+        .aria_label(label.clone())
         .flex()
         .items_center()
         .gap(px(10.))
@@ -403,12 +407,12 @@ fn draw_item(
 }
 
 fn choose_image(chosen: PathBuf, root: &Path) -> Result<PathBuf, String> {
-    let file = with_ending(chosen, IMAGE, "an image")?;
+    let file = with_ending(chosen, IMAGE)?;
     picture::check_image(&file, root)?;
     Ok(file)
 }
 
-pub(super) fn with_ending(chosen: PathBuf, ending: &str, what: &str) -> Result<PathBuf, String> {
+pub(super) fn with_ending(chosen: PathBuf, ending: &str) -> Result<PathBuf, String> {
     let has_ending = chosen
         .extension()
         .is_some_and(|end| end.eq_ignore_ascii_case(ending));
@@ -418,9 +422,12 @@ pub(super) fn with_ending(chosen: PathBuf, ending: &str, what: &str) -> Result<P
     let name = board_name(&chosen);
     let file = chosen.with_file_name(format!("{name}.{ending}"));
     if file.exists() {
-        return Err(format!(
-            "There is already {what} called {name}.{ending} in that folder."
-        ));
+        return Err(tr!(
+            "export-taken",
+            kind = ending,
+            file = format!("{name}.{ending}")
+        )
+        .into());
     }
     Ok(file)
 }
@@ -436,7 +443,7 @@ pub(super) async fn wait_until_saved(
             (is_stuck, is_saved(saver))
         });
         if is_stuck {
-            return Err("Your last changes are not saved yet.".into());
+            return Err(tr!("export-unsaved").into());
         }
         if is_saved {
             return Ok(());
@@ -455,25 +462,26 @@ impl Order {
         };
         let drawn = picture::draw_board(self.root, self.path, self.area, &options, cx).await?;
         let (pixels, share) = (drawn.pixels, drawn.frame.scale / SCALE);
-        let done = if file.is_some() { "saved" } else { "copied" };
+        let is_saved = file.is_some();
         let working = cx.background_spawn(async move {
             match file {
                 Some(file) => picture::save(&pixels, &file),
                 None => images::copy_pixels(pixels)
-                    .map_err(|error| format!("It could not be copied: {error}")),
+                    .map_err(|error| tr!("export-uncopied", error = error.to_string()).into()),
             }
         });
         working.await?;
-        Ok(describe(done, share).into())
+        Ok(describe(is_saved, share))
     }
 }
 
-fn describe(done: &str, share: f64) -> String {
-    if share < 1.0 {
-        let percent = (share * 100.0).floor().max(1.0);
-        format!("Image {done}. It is too big for full quality, so its size is {percent}%.")
-    } else {
-        format!("Image {done}")
+fn describe(is_saved: bool, share: f64) -> SharedString {
+    let percent = (share * 100.0).floor().max(1.0);
+    match (is_saved, share < 1.0) {
+        (true, false) => tr!("export-saved"),
+        (false, false) => tr!("export-copied"),
+        (true, true) => tr!("export-saved-smaller", percent = percent),
+        (false, true) => tr!("export-copied-smaller", percent = percent),
     }
 }
 
@@ -501,7 +509,7 @@ mod tests {
 
     #[test]
     fn a_smaller_image_says_so() {
-        assert_eq!(describe("saved", 1.0), "Image saved");
-        assert!(describe("copied", 0.625).ends_with("its size is 62%."));
+        assert_eq!(describe(true, 1.0), "Image saved");
+        assert!(describe(false, 0.625).ends_with("its size is 62%."));
     }
 }

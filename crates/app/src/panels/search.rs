@@ -13,7 +13,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::boards::viewed::Viewed;
-use crate::boards::{CRUMB, HOME};
+use crate::boards::{CRUMB, home};
 use crate::canvas::{Crumb, count_label};
 use crate::images::{Images, Want};
 use crate::tags::{TagList, chip};
@@ -567,13 +567,14 @@ pub fn draw_board(
 ) -> Stateful<Div> {
     let colors = palette(cx);
     let count = count_label(about.boards, about.cards, 0);
-    let name = about.titles.last().map_or(HOME, String::as_str);
+    let home = home();
+    let name = about.titles.last().map_or(home.as_ref(), String::as_str);
     let square = (!about.path.is_empty()).then(|| {
         let look = crumb_of(root, about, 1.0);
         look.draw(images, CRUMB)
     });
     let above = about.titles.split_last().map(|(_, above)| {
-        let names = [HOME]
+        let names = [home.as_ref()]
             .into_iter()
             .chain(above.iter().map(String::as_str))
             .collect::<Vec<_>>();

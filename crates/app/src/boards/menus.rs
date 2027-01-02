@@ -7,6 +7,7 @@ use note::Format;
 
 use super::{Boards, DRAG_START, Page};
 use crate::canvas::{Canvas, draw_draft, sheet};
+use crate::i18n::tr;
 use crate::tags::menu::{TagEvent, TagMenu};
 use crate::toolbar::board_picker::{BoardPicker, PickBoard};
 use crate::toolbar::colors::{ColorEvent, ColorPanel};
@@ -565,16 +566,16 @@ impl Boards {
     }
 
     fn choose_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.pick_files("Upload", Canvas::add_files, window, cx);
+        self.pick_files(tr!("board-upload"), Canvas::add_files, window, cx);
     }
 
     pub(super) fn choose_zip(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.pick_files("Import", Canvas::import_zips, window, cx);
+        self.pick_files(tr!("board-import"), Canvas::import_zips, window, cx);
     }
 
     fn pick_files(
         &mut self,
-        prompt: &'static str,
+        prompt: SharedString,
         add: fn(&mut Canvas, Vec<PathBuf>, Point<Pixels>, &mut Window, &mut Context<Canvas>),
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -589,13 +590,15 @@ impl Boards {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some(prompt.into()),
+            prompt: Some(prompt),
         });
         cx.spawn_in(window, async move |_, cx| {
             let answer = answer.await;
             let _ = canvas.update_in(cx, |canvas, window, cx| match answer {
                 Ok(Ok(Some(files))) => add(canvas, files, canvas.center(), window, cx),
-                Ok(Err(error)) => canvas.warn(format!("Could not choose a file: {error}"), cx),
+                Ok(Err(error)) => {
+                    canvas.warn(tr!("board-file-unchosen", error = error.to_string()), cx)
+                }
                 _ => {}
             });
         })
@@ -612,7 +615,7 @@ impl Boards {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Upload".into()),
+            prompt: Some(tr!("board-upload")),
         });
         cx.spawn_in(window, async move |_, cx| {
             let answer = answer.await;
@@ -622,7 +625,9 @@ impl Boards {
                         canvas.choose_cover(names, file, window, cx);
                     }
                 }
-                Ok(Err(error)) => canvas.warn(format!("Could not choose an image: {error}"), cx),
+                Ok(Err(error)) => {
+                    canvas.warn(tr!("board-image-unchosen", error = error.to_string()), cx)
+                }
                 _ => {}
             });
         })

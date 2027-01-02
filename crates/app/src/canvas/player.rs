@@ -259,10 +259,7 @@ impl Canvas {
             self.start_sound(&name, cx);
         }
         if is_lost {
-            self.warn(
-                "The sound stopped: the speaker is no longer there.",
-                cx,
-            );
+            self.warn("The sound stopped: the speaker is no longer there.", cx);
         }
         let goes_on = self.players.tracks.values().any(Track::is_playing);
         if !goes_on || is_lost {

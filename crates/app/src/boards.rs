@@ -36,6 +36,7 @@ use crate::canvas::{
     Canvas, Clip, Commented, CopyList, FindCard, FollowLink, Importing, Marked, OpenBoard,
     OpenImage, OpenSwatch, OpenTags, Released, TrashedCard, Untrashed, sheet,
 };
+use crate::i18n::tr;
 use crate::images::Images;
 use crate::images::editor::{CloseImageEditor, ImageEditor};
 use crate::images::viewer::{CloseViewer, EditShown, Viewer};
@@ -47,11 +48,14 @@ use crate::tags::TagList;
 use crate::toolbar::{self, Bar, CardTools, Kind, Tool};
 
 const PATH_HEIGHT: Pixels = px(44.);
-pub const HOME: &str = "Home";
 pub const CRUMB: f64 = 14.0;
 pub const DRAG_START: f64 = 3.0;
 const PAUSE: Duration = Duration::from_millis(150);
 const READ_AGAIN: Duration = Duration::from_millis(200);
+
+pub fn home() -> SharedString {
+    tr!("board-home")
+}
 
 enum Page {
     Board(Entity<Canvas>),
@@ -258,7 +262,7 @@ impl Boards {
         })
         .detach();
         cx.subscribe(&canvas, |this, canvas, Importing(is_on), cx| match is_on {
-            true => this.show_working(export::IMPORTING, cx),
+            true => this.show_working(tr!("import-working"), cx),
             false => this.end_export(&canvas.downgrade(), Ok(None), cx),
         })
         .detach();
@@ -390,7 +394,7 @@ impl Boards {
         let back = self.level().above().map(|above| {
             let name = self.title(&above.path, cx);
             Button::new("go-back")
-                .label(format!("Back to {name}"))
+                .label(tr!("board-back-to", board = name))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.travel(above.clone(), window, cx);
                 }))
@@ -410,13 +414,13 @@ impl Boards {
     }
 }
 
-pub fn describe_left(left: &[String]) -> Option<String> {
+pub fn describe_left(left: &[String]) -> Option<SharedString> {
     let (first, others) = left.split_first()?;
-    let more = match others.len() {
-        0 => String::new(),
-        count => format!(" and {count} more"),
-    };
-    Some(format!("Couldn't correct the links in {first}{more}"))
+    Some(tr!(
+        "board-links-left",
+        board = first.as_str(),
+        more = others.len()
+    ))
 }
 
 pub fn is_missing(error: &Error) -> bool {

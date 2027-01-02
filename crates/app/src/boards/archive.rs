@@ -11,12 +11,12 @@ use gpui_kit::*;
 use super::export::{wait_until_saved, with_ending};
 use super::picture;
 use super::{Boards, Page};
+use crate::i18n::tr;
 use crate::saver::{Saver, board_name};
 use crate::theme::palette;
 
 const WIDTH: Pixels = px(380.);
 const ENDING: &str = "zip";
-const WORKING: &str = "Exporting the ZIP...";
 
 struct ZipForm {
     project: SharedString,
@@ -44,7 +44,7 @@ impl ZipForm {
     fn render_choice(
         &self,
         id: &'static str,
-        label: &'static str,
+        label: SharedString,
         is_whole: bool,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
@@ -54,7 +54,7 @@ impl ZipForm {
             .id(id)
             .test_support()
             .role(Role::RadioButton)
-            .aria_label(label)
+            .aria_label(label.clone())
             .aria_toggled(Toggled::from(is_on))
             .tab_index(0)
             .flex_1()
@@ -82,8 +82,8 @@ impl ZipForm {
 
     fn render_switch(
         id: &'static str,
-        label: &'static str,
-        detail: &'static str,
+        label: SharedString,
+        detail: SharedString,
         is_on: bool,
         change: fn(&mut Self, bool),
         cx: &Context<Self>,
@@ -91,7 +91,7 @@ impl ZipForm {
         let this = cx.entity();
         let switch = Switch::new(id)
             .checked(is_on)
-            .accessibility_label(label)
+            .accessibility_label(label.clone())
             .on_change(move |is_on, _, cx| {
                 this.update(cx, |this, cx| {
                     change(this, *is_on);
@@ -122,20 +122,20 @@ impl Render for ZipForm {
             div()
                 .id("zip-part")
                 .role(Role::RadioGroup)
-                .aria_label("What to export")
+                .aria_label(tr!("zip-what-to-export"))
                 .mb_2()
                 .flex()
                 .gap_1()
                 .rounded(px(8.))
                 .bg(cx.theme().secondary)
                 .p_1()
-                .child(self.render_choice("zip-board", "This board", false, cx))
-                .child(self.render_choice("zip-project", "Whole project", true, cx))
+                .child(self.render_choice("zip-board", tr!("zip-this-board"), false, cx))
+                .child(self.render_choice("zip-project", tr!("zip-whole-project"), true, cx))
         });
         let about = if self.is_whole {
-            format!("{}, with all its boards.", self.project)
+            tr!("zip-about-project", project = self.project.as_ref())
         } else {
-            format!("{}, with the boards inside it.", self.title)
+            tr!("zip-about-board", board = self.title.as_ref())
         };
         let warning = { (!self.is_whole).then(|| describe(self.outside)).flatten() };
         let (tags, comments) = (self.has_tags, self.has_comments);
@@ -150,16 +150,16 @@ impl Render for ZipForm {
             )
             .child(Self::render_switch(
                 "zip-tags",
-                "Tags",
-                "With their names and colors",
+                tr!("zip-tags"),
+                tr!("zip-tags-detail"),
                 tags,
                 |this, is_on| this.has_tags = is_on,
                 cx,
             ))
             .child(Self::render_switch(
                 "zip-comments",
-                "Comments",
-                "The ones on cards and columns",
+                tr!("zip-comments"),
+                tr!("zip-comments-detail"),
                 comments,
                 |this, is_on| this.has_comments = is_on,
                 cx,
@@ -177,23 +177,22 @@ impl Render for ZipForm {
     }
 }
 
-fn describe(outside: Outside) -> Option<String> {
-    let count = |count: usize, one: &str, many: &str| match count {
-        0 => None,
-        1 => Some(format!("1 {one}")),
-        count => Some(format!("{count} {many}")),
-    };
-    let all = [
-        count(outside.shortcuts, "shortcut", "shortcuts"),
-        count(outside.copies, "synced copy", "synced copies"),
-    ];
-    let all: Vec<_> = all.into_iter().flatten().collect();
-    let end = match outside.shortcuts + outside.copies {
-        0 => return None,
-        1 => "leads outside this board. It goes in as a note.",
-        _ => "lead outside this board. They go in as notes.",
-    };
-    Some(format!("{} {end}", all.join(" and ")))
+fn describe(outside: Outside) -> Option<SharedString> {
+    let Outside { shortcuts, copies } = outside;
+    match (shortcuts, copies) {
+        (0, 0) => None,
+        (_, 0) => Some(tr!("zip-outside-shortcuts", count = shortcuts)),
+        (0, _) => Some(tr!("zip-outside-copies", count = copies)),
+        _ => {
+            let shortcuts = tr!("zip-shortcuts", count = shortcuts);
+            let copies = tr!("zip-copies", count = copies);
+            Some(tr!(
+                "zip-outside-both",
+                shortcuts = shortcuts.as_ref(),
+                copies = copies.as_ref()
+            ))
+        }
+    }
 }
 
 impl Boards {
@@ -228,11 +227,11 @@ impl Boards {
                 .confirm()
                 .width(WIDTH)
                 .centered()
-                .title("Export as ZIP")
+                .title(tr!("zip-export-as-zip"))
                 .child(form.clone())
-                .ok_text("Export")
+                .ok_text(tr!("zip-export"))
                 .ok_variant(ButtonVariant::Primary)
-                .cancel_text("Cancel")
+                .cancel_text(tr!("zip-cancel"))
                 .on_ok(move |_, window, cx| {
                     let export = chosen.read(cx).export();
                     let _ = this.update(cx, |this, cx| this.export_zip(export, window, cx));
@@ -259,20 +258,22 @@ impl Boards {
         cx.spawn(async move |this, cx| {
             let done = async {
                 let file: PathBuf = match asked.await {
-                    Ok(Ok(Some(file))) => with_ending(file, ENDING, "a ZIP")?,
+                    Ok(Ok(Some(file))) => with_ending(file, ENDING)?,
                     Ok(Err(error)) => return Err(error.to_string()),
                     _ => return Ok(None),
                 };
-                picture::check_outside(&file, &root, "ZIP")?;
-                let _ = this.update(cx, |this, cx| this.show_working(WORKING, cx));
+                picture::check_outside(&file, &root, ENDING)?;
+                let _ = this.update(cx, |this, cx| {
+                    this.show_working(tr!("export-zip-working"), cx)
+                });
                 wait_until_saved(&saver, Saver::is_idle, cx).await?;
                 let packing =
                     cx.background_spawn(async move { board::export_zip(&root, &export, &file) });
                 packing.await.map_err(|error| format!("{error}."))?;
-                Ok(Some("ZIP saved".into()))
+                Ok(Some(tr!("zip-zip-saved")))
             };
             let done = done.await;
-            let done = done.map_err(|problem| format!("The ZIP was not exported. {problem}"));
+            let done = done.map_err(|problem| tr!("zip-failed", problem = problem));
             let _ = this.update(cx, |this, cx| this.end_export(&canvas, done, cx));
         })
         .detach();

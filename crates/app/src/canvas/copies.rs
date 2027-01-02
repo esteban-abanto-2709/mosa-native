@@ -13,7 +13,7 @@ use gpui_kit::*;
 use super::card::Placed;
 use super::geometry::Area;
 use super::{Canvas, FindCard};
-use crate::boards::{CRUMB, HOME};
+use crate::boards::{CRUMB, home};
 use crate::images::Want;
 use crate::panels::search::crumb_of;
 use crate::saver::File;
@@ -207,11 +207,16 @@ impl Canvas {
         };
         let rows = boards.iter().map(|(about, name)| {
             let (path, name) = (about.path.clone(), name.clone());
-            let names = [HOME]
+            let home = home();
+            let names = [home.as_ref()]
                 .into_iter()
                 .chain(about.titles.iter().map(String::as_str));
             let whole = SharedString::from(names.collect::<Vec<_>>().join(" / "));
-            let label = about.titles.last().map_or(HOME, String::as_str).to_string();
+            let label = about
+                .titles
+                .last()
+                .map_or(home.as_ref(), String::as_str)
+                .to_string();
             let hover = cx.theme().accent;
             div()
                 .id(whole.clone())

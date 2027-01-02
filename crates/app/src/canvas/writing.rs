@@ -8,12 +8,13 @@ use super::mouse::{Action, Pressed};
 use super::naming::Naming;
 use super::sheet::Title;
 use super::{Canvas, FollowLink};
-use crate::boards::{HOME, is_missing};
+use crate::boards::is_missing;
 use crate::note::Print;
 use crate::note::editor::{Editor, Follow};
 use crate::saver::File;
 use crate::toolbar::format_bar::TextEdit;
 
+const HOME: &str = "Home";
 const CARET_MARGIN: Pixels = px(24.);
 
 pub(super) struct Editing {
@@ -495,10 +496,7 @@ impl Canvas {
         let mail = Some(url).filter(|url| url.to_lowercase().starts_with("mailto:"));
         match board::web_address(url).or(mail.map(String::from)) {
             Some(url) => cx.open_url(&url),
-            None => self.warn(
-                "This link has no web address that can be opened.",
-                cx,
-            ),
+            None => self.warn("This link has no web address that can be opened.", cx),
         }
     }
 }

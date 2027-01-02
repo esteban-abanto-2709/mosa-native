@@ -5,6 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use super::{Boards, Page};
+use crate::i18n::tr;
 use crate::panels::PanelEvent;
 use crate::panels::comments::CommentPanel;
 use crate::panels::search::{SearchEvent, SearchPanel};
@@ -142,8 +143,8 @@ impl Boards {
             .size(px(28.))
             .selected(is_open)
             .icon(Icon::default().path("icons/tag.svg").size_4())
-            .accessibility_label("Tags")
-            .tooltip("Tags")
+            .accessibility_label(tr!("board-tags"))
+            .tooltip(tr!("board-tags"))
             .on_click(cx.listener(move |this, _, window, cx| {
                 if is_open {
                     this.close_panel(window, cx);
@@ -160,8 +161,8 @@ impl Boards {
             .size(px(28.))
             .selected(is_open)
             .icon(Icon::default().path("icons/message-square.svg").size_4())
-            .accessibility_label("Comments")
-            .tooltip("Comments")
+            .accessibility_label(tr!("board-comments"))
+            .tooltip(tr!("board-comments"))
             .on_click(cx.listener(move |this, _, window, cx| {
                 if is_open {
                     this.close_panel(window, cx);
@@ -181,7 +182,7 @@ impl Boards {
         let is_done = canvas.update(cx, |canvas, cx| {
             let is_found = canvas.reveal(place, window, cx);
             if is_fresh && !is_found {
-                canvas.warn("It is no longer on this board.", cx);
+                canvas.warn(tr!("board-card-gone"), cx);
             }
             is_fresh || is_found
         });
@@ -203,8 +204,8 @@ impl Boards {
             .size(px(28.))
             .selected(is_open)
             .icon(Icon::new(IconName::Search).size_4())
-            .accessibility_label("Search")
-            .tooltip("Search (Ctrl+K)")
+            .accessibility_label(tr!("board-search"))
+            .tooltip(tr!("board-search-hint"))
             .on_click(cx.listener(|this, _, window, cx| {
                 if this.search.is_some() {
                     this.close_search(window, cx);

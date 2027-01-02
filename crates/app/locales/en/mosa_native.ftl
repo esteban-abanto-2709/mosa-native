@@ -157,3 +157,112 @@ start-taken = Something with that name already exists there.
 project-unopened = Could not open { $folder }: { $error }
 project-no-window = Could not open a window: { $error }
 project-unprepared = The trash and the tags of an earlier version can't be moved: { $error }
+
+## Boards
+
+board-home = Home
+board-back-to = Back to { $board }
+board-links-left =
+    { $more ->
+        [0] Couldn't correct the links in { $board }
+       *[other] Couldn't correct the links in { $board } and { $more } more
+    }
+board-tool-hint = { $tool } ({ $keys })
+board-undo = Undo
+board-redo = Redo
+board-open-another-project = Open another project
+board-open-another-hint = Open another project (Ctrl+O)
+board-upload = Upload
+board-import = Import
+board-file-unchosen = Could not choose a file: { $error }
+board-image-unchosen = Could not choose an image: { $error }
+board-tags = Tags
+board-comments = Comments
+board-search = Search
+board-search-hint = Search (Ctrl+K)
+board-card-gone = It is no longer on this board.
+board-unwatched = Changes made by other programs won't show up: { $error }
+board-gone = This board no longer exists.
+board-old = This is the last version that could be read. { $error }
+board-folder-gone = The folder of this board is gone. It may have been renamed, moved or deleted.
+
+## Export and import
+
+export-zip-working = Exporting the ZIP...
+zip-what-to-export = What to export
+zip-this-board = This board
+zip-whole-project = Whole project
+zip-about-project = { $project }, with all its boards.
+zip-about-board = { $board }, with the boards inside it.
+zip-tags = Tags
+zip-tags-detail = With their names and colors
+zip-comments = Comments
+zip-comments-detail = The ones on cards and columns
+zip-outside-shortcuts =
+    { $count ->
+        [one] { $count } shortcut leads outside this board. It goes in as a note.
+       *[other] { $count } shortcuts lead outside this board. They go in as notes.
+    }
+zip-outside-copies =
+    { $count ->
+        [one] { $count } synced copy leads outside this board. It goes in as a note.
+       *[other] { $count } synced copies lead outside this board. They go in as notes.
+    }
+zip-shortcuts =
+    { $count ->
+        [one] { $count } shortcut
+       *[other] { $count } shortcuts
+    }
+zip-copies =
+    { $count ->
+        [one] { $count } synced copy
+       *[other] { $count } synced copies
+    }
+zip-outside-both = { $shortcuts } and { $copies } lead outside this board. They go in as notes.
+zip-export-as-zip = Export as ZIP
+zip-export = Export
+zip-cancel = Cancel
+zip-zip-saved = ZIP saved
+zip-failed = The ZIP was not exported. { $problem }
+export-working = Exporting the image...
+export-empty = There is nothing in that part of the board
+export-failed = The image was not exported. { $problem }
+export = Export
+export-as-zip = Export as ZIP...
+import-a-zip = Import a ZIP...
+export-save-as-png = Save as PNG
+export-copy-image = Copy image
+export-transparent = Transparent background
+export-whole = Export the whole board
+export-part = Export a part of the board
+export-share = Share as a ZIP
+export-taken =
+    { $kind ->
+        [zip] There is already a ZIP called { $file } in that folder.
+       *[png] There is already an image called { $file } in that folder.
+    }
+export-unsaved = Your last changes are not saved yet.
+export-uncopied = It could not be copied: { $error }
+export-saved = Image saved
+export-copied = Image copied
+export-saved-smaller = Image saved. It is too big for full quality, so its size is { $percent }%.
+export-copied-smaller = Image copied. It is too big for full quality, so its size is { $percent }%.
+export-not-png = The image must end in .png: { $file }
+export-no-folder =
+    { $kind ->
+        [zip] The folder for the ZIP does not exist: { $file }
+       *[png] The folder for the image does not exist: { $file }
+    }
+export-inside =
+    { $kind ->
+        [zip] Save the ZIP outside the project, or it would become a card.
+       *[png] Save the image outside the project, or it would become a card.
+    }
+export-no-cards = There are no cards on the board.
+export-no-cards-there = There are no cards in that area. All the cards are in { $area }
+export-undrawn = The board could not be drawn: { $error }
+export-uncreated = The image could not be created: { $error }
+export-image-unsaved = Could not save { $file }: { $error }
+export-wrong-window = its window is not the expected one
+export-mark-hint = Drag over the part to export. Press Escape to cancel.
+import-working = Importing the ZIP...

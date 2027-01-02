@@ -146,7 +146,7 @@ impl TrashPanel {
             } else {
                 format!(" as {}", restored.name)
             };
-            this.problem = describe_left(&restored.left).map(SharedString::from);
+            this.problem = describe_left(&restored.left);
             this.notice = Some(format!("{gone}Restored to {place}{renamed}").into());
             cx.emit(TrashEvent::Restored);
         };

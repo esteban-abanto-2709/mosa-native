@@ -9,6 +9,8 @@ use gpui_kit::*;
 use super::watcher::{self, Change};
 use super::{Boards, PAUSE, READ_AGAIN, describe_left, is_missing};
 
+use crate::i18n::tr;
+
 const EXTRA_READS: usize = 5;
 
 #[derive(Default)]
@@ -109,9 +111,10 @@ impl Boards {
         self.watching = Some(cx.spawn_in(window, async move |this, cx| {
             let started = starting.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                this.unwatched = started.as_ref().err().map(|error| {
-                    format!("Changes made by other programs won't show up: {error}").into()
-                });
+                this.unwatched = started
+                    .as_ref()
+                    .err()
+                    .map(|error| tr!("board-unwatched", error = error.to_string()));
                 this.settle(true, Duration::ZERO, window, cx);
                 this.tags.update(cx, |tags, cx| tags.read(cx));
                 this.read_copies(cx);

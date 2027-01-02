@@ -14,6 +14,7 @@ use image::{ImageFormat, Rgba, RgbaImage, imageops};
 use crate::boards::{is_missing, read_patiently};
 use crate::canvas::Canvas;
 use crate::canvas::geometry::{Area, Spot, View};
+use crate::i18n::tr;
 use crate::images::Images;
 use crate::saver::Saver;
 use crate::{icons, theme};
@@ -174,25 +175,23 @@ pub fn check_image(image: &Path, project: &Path) -> Result<(), String> {
         .extension()
         .is_some_and(|end| end.eq_ignore_ascii_case("png"));
     if !is_png {
-        return Err(format!("The image must end in .png: {}", image.display()));
+        return Err(tr!("export-not-png", file = image.display().to_string()).into());
     }
-    check_outside(image, project, "image")
+    check_outside(image, project, "png")
 }
 
-pub fn check_outside(file: &Path, project: &Path, what: &str) -> Result<(), String> {
+pub fn check_outside(file: &Path, project: &Path, kind: &str) -> Result<(), String> {
     let real = |path: &Path| absolute(path)?.canonicalize();
     let parent = absolute(file).ok().and_then(|path| {
         let parent = path.parent()?;
         real(parent).ok()
     });
     let Some(parent) = parent else {
-        let file = file.display();
-        return Err(format!("The folder for the {what} does not exist: {file}"));
+        let file = file.display().to_string();
+        return Err(tr!("export-no-folder", kind = kind, file = file).into());
     };
     if real(project).is_ok_and(|project| parent.starts_with(project)) {
-        return Err(format!(
-            "Save the {what} outside the project, or it would become a card."
-        ));
+        return Err(tr!("export-inside", kind = kind).into());
     }
     Ok(())
 }
@@ -252,7 +251,7 @@ impl Frame {
 }
 
 fn choose(asked: Option<Area>, cards: &[Area]) -> Result<Area, String> {
-    let all = surround(cards).ok_or("There are no cards on the board.")?;
+    let all = surround(cards).ok_or_else(|| String::from(tr!("export-no-cards")))?;
     let Some(area) = asked else {
         return Ok(all);
     };
@@ -260,9 +259,8 @@ fn choose(asked: Option<Area>, cards: &[Area]) -> Result<Area, String> {
         return Ok(area);
     }
     let Area { x, y, w, h } = all;
-    Err(format!(
-        "There are no cards in that area. All the cards are in {x},{y},{w},{h}"
-    ))
+    let all = format!("{x},{y},{w},{h}");
+    Err(tr!("export-no-cards-there", area = all).into())
 }
 
 fn describe_unsorted(count: usize) -> String {
@@ -274,7 +272,7 @@ fn describe_unsorted(count: usize) -> String {
 }
 
 fn undrawn(error: impl Display) -> String {
-    format!("The board could not be drawn: {error}")
+    tr!("export-undrawn", error = error.to_string()).into()
 }
 
 async fn take(
@@ -293,9 +291,15 @@ pub fn save(pixels: &RgbaImage, image: &Path) -> Result<(), String> {
     let mut bytes = Cursor::new(Vec::new());
     pixels
         .write_to(&mut bytes, ImageFormat::Png)
-        .map_err(|error| format!("The image could not be created: {error}"))?;
-    board::write_file(image, bytes.get_ref())
-        .map_err(|error| format!("Could not save {}: {error}", image.display()))
+        .map_err(|error| tr!("export-uncreated", error = error.to_string()))?;
+    board::write_file(image, bytes.get_ref()).map_err(|error| {
+        tr!(
+            "export-image-unsaved",
+            file = image.display().to_string(),
+            error = error.to_string()
+        )
+        .into()
+    })
 }
 
 pub async fn draw_board(
@@ -311,9 +315,14 @@ pub async fn draw_board(
     let reading = cx.update(|cx| read_patiently(root.clone(), path, cx));
     let mut contents = reading.await.map_err(|error| {
         if is_missing(&error) {
-            format!("Folder not found: {shown}")
+            String::from(tr!("project-not-found", folder = shown.as_str()))
         } else {
-            format!("Could not open {shown}: {error}")
+            tr!(
+                "project-unopened",
+                folder = shown.as_str(),
+                error = error.to_string()
+            )
+            .into()
         }
     })?;
     let columns = &contents.columns;
@@ -355,7 +364,7 @@ async fn draw_window(
     let frame = Frame::new(area, options);
     if options.is_clear {
         let root = window.downcast::<Root>();
-        let root = root.ok_or_else(|| undrawn("its window is not the expected one"))?;
+        let root = root.ok_or_else(|| undrawn(tr!("export-wrong-window")))?;
         root.update(cx, |root, _, cx| {
             root.style().background = Some(transparent_black().into());
             cx.notify();
