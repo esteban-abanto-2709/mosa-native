@@ -8,16 +8,16 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::card::{Placed, count_label};
 use super::comments::{column_bubble, column_padlock};
+use super::draw::{EDGE, GRIP, GRIP_SIZE, MIN_GRIP, SELECTION_WIDTH};
+use super::geometry::{Area, Spot, reading_order};
+use super::grid::snap;
+use super::history::{Changes, Moved, Seat};
+use super::mouse::{Action, Drag, Grabbed, Pressed, adds_to_selection};
 use super::pan::keep_presses;
 use super::tags::column_badge;
-use super::{
-    Action, CLICK_DISTANCE, Canvas, DOUBLE_CLICK_WAIT, Drag, EDGE, GRIP, GRIP_SIZE, Grabbed,
-    MIN_GRIP, Placed, Pressed, SELECTION_WIDTH, adds_to_selection, count_label, tray,
-};
-use crate::geometry::{Area, Spot, reading_order};
-use crate::grid::snap;
-use crate::history::{Changes, Moved, Seat};
+use super::{CLICK_DISTANCE, Canvas, DOUBLE_CLICK_WAIT, tray};
 use crate::theme::{HEADING_FONT, Paper, palette};
 
 const WIDTH: f64 = 338.0;
@@ -1021,7 +1021,9 @@ mod tests {
         click(400.0, 20.0, cx);
         restack(&canvas, false, cx);
         assert_eq!(text(), BOARD);
-        assert!(!canvas.read_with(cx, |canvas, _| canvas.can_travel(crate::history::Way::Undo)));
+        assert!(!canvas.read_with(cx, |canvas, _| {
+            canvas.can_travel(crate::canvas::history::Way::Undo)
+        }));
 
         restack(&canvas, true, cx);
         let front = ["A.md", "C.md", "2", "1", "B.md", "Inside"];

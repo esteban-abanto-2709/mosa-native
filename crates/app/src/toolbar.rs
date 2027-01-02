@@ -1,3 +1,8 @@
+pub mod board_picker;
+pub mod colors;
+pub mod format_bar;
+pub mod icon_picker;
+
 use std::ops::Deref;
 use std::time::Duration;
 
@@ -11,7 +16,7 @@ use board::Weight;
 
 use note::{Format, List};
 
-use crate::format_bar::{TextEdit, TextTools};
+use self::format_bar::{TextEdit, TextTools};
 use crate::icons::{Glyph, logo};
 use crate::theme::{Palette, TOOL_NONE, TOOL_PINK, TOOL_TEAL, palette};
 

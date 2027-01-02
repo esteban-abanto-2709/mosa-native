@@ -1,3 +1,5 @@
+mod audio;
+
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -6,9 +8,11 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use self::audio::{Sound, Speaker, clock};
+use super::Canvas;
+use super::card::Placed;
 use super::files::{about, inks, paper_box};
-use super::{Action, Canvas, Placed};
-use crate::audio::{self, Sound, Speaker, clock};
+use super::mouse::Action;
 use crate::theme::palette;
 
 pub(super) const WIDTH: f64 = 338.0;
@@ -615,7 +619,7 @@ impl Canvas {
             .flex()
             .items_center()
             .gap(scaled(16.0))
-            .h(scaled(STRIP_HEIGHT) - 2. * super::BORDER)
+            .h(scaled(STRIP_HEIGHT) - 2. * super::draw::BORDER)
             .px(scaled(24.0))
             .child(page)
             .child(
@@ -707,7 +711,7 @@ mod tests {
                 .map(|name| canvas.cards[canvas.index_of(name).unwrap()].drawn_height);
             (heights, canvas.shown().1)
         });
-        assert_eq!(heights, [HEIGHT, super::super::FILE_HEIGHT]);
+        assert_eq!(heights, [HEIGHT, super::super::files::FILE_HEIGHT]);
 
         let bar = canvas.read_with(cx, |canvas, _| canvas.players.tracks["Tone.wav"].bar);
         cx.simulate_click(bar.center(), Modifiers::default());

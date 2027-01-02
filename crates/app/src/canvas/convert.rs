@@ -4,8 +4,8 @@ use std::mem;
 use board::{Contents, Converted, Error, Line, Reverted};
 use gpui_kit::*;
 
+use super::history::{Step, Way};
 use super::{Canvas, Commented, TrashedCard};
-use crate::history::{Step, Way};
 use crate::icons;
 
 type Made<T> = Result<(T, Result<Contents, Error>), Error>;

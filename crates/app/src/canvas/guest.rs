@@ -5,14 +5,15 @@ use board::{Contents, Dropped, Error, Returned, Trashed};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::card::{BOARD_TILE, Placed};
+use super::draw::{card_box, draw_compact, draw_picture};
+use super::files::draw_link;
+use super::history::{Landing, Step, Way};
+use super::naming::board_names;
 use super::tray::DROP_OFFSET;
-use super::{
-    BOARD_TILE, Canvas, Placed, SAME_HEIGHT, TrashedCard, board_names, card_box, draw_compact,
-    draw_link, draw_picture,
-};
+use super::{Canvas, SAME_HEIGHT, TrashedCard};
 use crate::boards::{DRAG_START, describe_left, is_missing};
 use crate::canvas::caption::draw_caption;
-use crate::history::{Landing, Step, Way};
 use crate::images::Want;
 
 pub struct Untrashed(pub Option<String>);

@@ -5,9 +5,11 @@ use gpui_kit::component::{ActiveTheme, Sizable, Size};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::Canvas;
+use super::card::Placed;
 use super::lines::FIELD_MARGIN;
+use super::mouse::adds_to_selection;
 use super::pan::keep_presses;
-use super::{Canvas, Placed, adds_to_selection};
 use crate::note::{LINE_HEIGHT, TEXT_SIZE};
 
 pub(super) const SIDE: f64 = 24.0;
@@ -189,7 +191,7 @@ mod tests {
 
     use super::super::OpenImage;
     use super::*;
-    use crate::geometry::View;
+    use crate::canvas::geometry::View;
     use crate::images::Images;
     use crate::saver::Saver;
 
@@ -385,7 +387,9 @@ mod tests {
             fs::read_to_string(dir.path().join("board.json")).unwrap(),
             BOARD
         );
-        assert!(!canvas.read_with(cx, |canvas, _| canvas.can_travel(crate::history::Way::Undo)));
+        assert!(!canvas.read_with(cx, |canvas, _| {
+            canvas.can_travel(crate::canvas::history::Way::Undo)
+        }));
 
         double_click(on_caption(&canvas, "A.png", cx), cx);
         keys("secondary-a", cx);

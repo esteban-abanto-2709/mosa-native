@@ -1,51 +1,26 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod audio;
-mod board_picker;
 mod boards;
 mod canvas;
-mod colors;
-mod comment_panel;
-mod create;
-mod editor;
-mod format_bar;
-mod geometry;
-mod grid;
-mod history;
-mod icon_picker;
 mod icons;
-mod image_editor;
 mod images;
-mod instructions;
-mod lines;
 mod note;
-mod picture;
-mod previews;
-mod recent;
+mod panels;
+mod project;
 mod saver;
-mod search;
-mod side_panel;
-mod single;
-mod start;
-mod tag_menu;
-mod tag_panel;
 mod tags;
 mod theme;
 mod toolbar;
-mod trail;
-mod trash;
-mod view_menu;
-mod viewed;
-mod viewer;
-mod watcher;
-mod windows;
 
 use std::env;
 use std::path::{PathBuf, absolute};
 
 use gpui_kit::*;
 
-use crate::single::Copy;
+use crate::boards::picture;
+use crate::note::editor;
+use crate::project::single::{self, Copy};
+use crate::project::{recent, windows};
 
 fn main() {
     if env::args_os()

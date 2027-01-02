@@ -9,8 +9,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use super::export::{wait_until_saved, with_ending};
+use super::picture;
 use super::{Boards, Page};
-use crate::picture;
 use crate::saver::{Saver, board_name};
 use crate::theme::palette;
 

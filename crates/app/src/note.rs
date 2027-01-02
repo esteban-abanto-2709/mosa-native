@@ -1,4 +1,5 @@
 mod caret;
+pub mod editor;
 
 use std::mem;
 use std::ops::Range;

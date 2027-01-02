@@ -1,3 +1,6 @@
+pub mod menu;
+pub mod panel;
+
 use std::mem;
 use std::path::PathBuf;
 use std::time::Duration;
