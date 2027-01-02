@@ -10,6 +10,10 @@ use gpui_kit::test::TestWindowExt;
 use super::card::{CARD_WIDTH, PADDING, SWATCH_WIDTH};
 use board::Content;
 
+use board::{Height, Move, Place};
+
+use super::geometry::FIT;
+use super::history::Way;
 use super::*;
 use crate::note::LINE_HEIGHT;
 use board::Style;

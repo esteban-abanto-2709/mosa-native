@@ -15,8 +15,7 @@ use crate::icons::Glyph;
 use crate::images::Want;
 use crate::note::{LINE_HEIGHT, Page, Print, TEXT_SIZE};
 use crate::saver::File;
-use crate::theme;
-use crate::theme::Paper;
+use crate::theme::{self, Paper};
 
 pub(super) const CARD_WIDTH: f64 = 300.0;
 pub(super) const BOARD_WIDTH: f64 = 144.0;

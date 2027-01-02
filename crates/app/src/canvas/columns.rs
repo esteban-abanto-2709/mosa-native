@@ -14,12 +14,10 @@ use super::draw::{EDGE, GRIP, GRIP_SIZE, MIN_GRIP, SELECTION_WIDTH};
 use super::geometry::{Area, Spot, reading_order};
 use super::grid::snap;
 use super::history::{Changes, Moved, Seat};
+use super::mouse::{Action, Drag, Grabbed, Pressed, adds_to_selection};
 use super::pan::keep_presses;
 use super::tags::column_badge;
-use super::{
-    Action, CLICK_DISTANCE, Canvas, DOUBLE_CLICK_WAIT, Drag, Grabbed, Pressed, adds_to_selection,
-    tray,
-};
+use super::{CLICK_DISTANCE, Canvas, DOUBLE_CLICK_WAIT, tray};
 use crate::theme::{HEADING_FONT, Paper, palette};
 
 const WIDTH: f64 = 338.0;

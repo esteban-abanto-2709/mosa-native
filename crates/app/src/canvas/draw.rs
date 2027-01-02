@@ -15,14 +15,14 @@ use super::clip::FADED;
 use super::create::drop_offset;
 use super::files::{draw_file, draw_link, paper_box};
 use super::geometry::Area;
+use super::mouse::{Action, Side};
 use super::pan::keep_presses;
-use super::{Action, Canvas, SAME_HEIGHT, Side, columns};
-use crate::images::{Picture, Want};
+use super::{Canvas, SAME_HEIGHT, columns};
+use crate::images::{self, Picture, Want};
 use crate::note::editor::Editor;
 use crate::note::{HEADING_SIZE, LINE_HEIGHT, PageView};
-use crate::theme::{HEADING_FONT, ink_on, palette};
+use crate::theme::{self, HEADING_FONT, ink_on, palette};
 use crate::toolbar::Kind;
-use crate::{images, theme};
 
 const PAGE_MARGIN: f64 = 8.0;
 const HEADING_WIDTH: f64 = 400.0;

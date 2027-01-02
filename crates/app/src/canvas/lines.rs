@@ -17,9 +17,10 @@ use super::comments::{column_bubble, column_padlock};
 use super::draw::{LINE_HALF, SELECTION_WIDTH};
 use super::geometry::{Area, Spot};
 use super::history::Doomed;
+use super::mouse::{Action, Grabbed, Pressed, adds_to_selection};
 use super::pan::keep_presses;
 use super::tags::column_badge;
-use super::{Action, CARET_WIDTH, CLICK_DISTANCE, Canvas, Grabbed, Pressed, adds_to_selection};
+use super::{CARET_WIDTH, CLICK_DISTANCE, Canvas};
 use crate::theme::{KNOB, KNOB_INK, Paper, palette};
 use crate::toolbar::{CardTools, LineEdit, LineTools};
 

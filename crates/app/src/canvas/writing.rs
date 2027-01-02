@@ -4,9 +4,10 @@ use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use super::mouse::{Action, Pressed};
 use super::naming::Naming;
 use super::sheet::Title;
-use super::{Action, Canvas, FollowLink, Pressed};
+use super::{Canvas, FollowLink};
 use crate::boards::{HOME, is_missing};
 use crate::note::Print;
 use crate::note::editor::{Editor, Follow};

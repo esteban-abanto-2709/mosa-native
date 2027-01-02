@@ -9,9 +9,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use self::audio::{Sound, Speaker, clock};
+use super::Canvas;
 use super::card::Placed;
 use super::files::{about, inks, paper_box};
-use super::{Action, Canvas};
+use super::mouse::Action;
 use crate::theme::palette;
 
 pub(super) const WIDTH: f64 = 338.0;
